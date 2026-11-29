@@ -1,9 +1,9 @@
-import { h, clear, toast } from '../util.js?v=202611290743';
-import { db } from '../db.js?v=202611290743';
-import { S, ensure } from '../state.js?v=202611290743';
-import { recountMonths, recountTerminal, monthLabel, terminalByMonth, pondsByMonth } from '../recount.js?v=202611290743';
-import { lineChart, barChart } from '../charts.js?v=202611290743';
-import { chartEl, specOf, statKey } from './statistics.js?v=202611290743';
+import { h, clear, toast } from '../util.js?v=202611290958';
+import { db } from '../db.js?v=202611290958';
+import { S, ensure } from '../state.js?v=202611290958';
+import { recountMonths, recountTerminal, monthLabel, terminalByMonth, pondsByMonth } from '../recount.js?v=202611290958';
+import { lineChart, barChart } from '../charts.js?v=202611290958';
+import { chartEl, specOf, statKey } from './statistics.js?v=202611290958';
 const KEYS = ['day3_recounts', 'transfer_to_lake', 'salt_bath'];
 const ID = 'recount_terminal';
 const scrollChart = (charts, title) => h('div', { style: 'overflow-x:auto' }, ...charts.map(c => { const e = chartEl({ ...c, title }); if (c.w && c.w > 520) e.style.minWidth = c.w + 'px'; return e; }));   // wide graphs scroll sideways so every unit stays readable
@@ -16,7 +16,7 @@ export async function recountCard({ y, R = null, canEdit = false, locked = false
   const stored = (S.recountMonth && months.includes(S.recountMonth)) ? S.recountMonth : (saved()?.payload?.ym && months.includes(saved().payload.ym) ? saved().payload.ym : months[0]);
   if (stored) sel.value = stored;
   const body = h('div', {});
-  box.append(h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, 'Day-3 recount vs terminal survival'), h('span', { class: 'sp' }), months.length ? h('label', { class: 'muted' }, 'Month ', sel) : null), body);
+  box.append(h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, 'Day-3 recount vs terminal survival (by month of transfer to the lake)'), h('span', { class: 'sp' }), months.length ? h('label', { class: 'muted' }, 'Month ', sel) : null), body);
   const draw = async () => {
     clear(body); if (!months.length) { body.append(h('p', { class: 'muted' }, 'No hapas can be matched yet. Import the 3-Day Pond Survival file and the VF Hatchery Masterfile (Fingerling Transfer Worksheet tab, saved as .xlsx).')); return; }
     if (sel.value === 'ALL') { for (const m of months) { const x = recountTerminal(raw, m); body.append(h('h3', { style: 'margin:14px 0 4px' }, monthLabel(m)), h('div', { class: 'statchips' }, h('span', { class: 'chip' }, 'n = ' + (x.n ?? '–')), ...x.stats.map(([k, v]) => h('span', { class: 'chip' }, h('b', {}, k + ': '), String(v)))), x.charts ? scrollChart(x.charts, x.title) : h('p', { class: 'muted' }, x.comment)); } return; }

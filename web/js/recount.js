@@ -1,7 +1,7 @@
 // Day-3 recounts vs terminal (22-day) survival of the same hapas, by month.
 // Day-3 survival: 3-Day Pond Survival (Recounts). Terminal survival: VF Hatchery Masterfile, Fingerling Transfer Worksheet tab (matched on pond + hapa, the transfer
 // following the recount); the salt-bath file's terminal survival fills in hapas that are not in the Masterfile yet.
-import * as T from './stats.js?v=202611290743';
+import * as T from './stats.js?v=202611290958';
 const { fp, fn, fpc, describe } = T;
 const num = v => { if (v == null || v === '') return null; const x = Number(String(v).replace(/[^0-9.\-eE]/g, '')); return Number.isFinite(x) ? x : null; };
 const frac = v => { const x = num(v); return x == null ? null : x > 1.5 ? x / 100 : x; };
@@ -10,7 +10,7 @@ const key = (p, h) => `${String(p || '').trim().toUpperCase()}|${num(h)}`;
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const monthLabel = ym => { const [y, m] = ym.split('-'); return `${MONTHS[+m - 1]} ${y}`; };
 
-// all matched hapas (recount month = month of the day-3 recount)
+// all matched hapas (grouped by the month the hapa was transferred to the lake; the day-3 recount happened about 19 days earlier)
 export function recountPairs(D) {
   const lake = new Map(), bath = new Map();
   for (const r of D.transfer_to_lake || []) { const s = frac(r.survival), d = day(r.date_stocked_to_lake); if (s == null || d == null) continue; const k = key(r.pond, r.hapa_no); (lake.get(k) || lake.set(k, []).get(k)).push({ d, s }); }
@@ -19,10 +19,11 @@ export function recountPairs(D) {
   for (const r of D.day3_recounts || []) {
     const d3 = frac(r.survival), rd = day(r.recount_date); if (d3 == null || rd == null) continue;
     const k = key(r.pond, r.hapa);
-    let term = null, via = null;
+    let term = null, via = null, td = null;
     const c = (lake.get(k) || []).filter(x => x.d > rd && x.d <= rd + 45).sort((a, b) => a.d - b.d)[0];
-    if (c) { term = c.s; via = 'Masterfile'; } else if (bath.has(k + '|' + String(r.stocking_date || '').slice(0, 10))) { term = bath.get(k + '|' + String(r.stocking_date || '').slice(0, 10)); via = 'Salt bath file'; }
-    out.push({ rd: String(r.recount_date).slice(0, 10), ym: String(r.recount_date).slice(0, 7), id: `${String(r.pond).toUpperCase()}-${num(r.hapa) ?? r.hapa}`, pond: String(r.pond).toUpperCase(), d3, term, via });
+    if (c) { term = c.s; via = 'Masterfile'; td = c.d; } else if (bath.has(k + '|' + String(r.stocking_date || '').slice(0, 10))) { term = bath.get(k + '|' + String(r.stocking_date || '').slice(0, 10)); via = 'Salt bath file'; const sd = day(r.stocking_date); td = (sd ?? rd - 3) + 22; }
+    if (td == null) td = rd + 19;   // not transferred / not matched yet: expected transfer about 22 days after stocking
+    out.push({ rd: String(r.recount_date).slice(0, 10), td, ym: new Date(td * 864e5).toISOString().slice(0, 7), id: `${String(r.pond).toUpperCase()}-${num(r.hapa) ?? r.hapa}`, pond: String(r.pond).toUpperCase(), d3, term, via });
   }
   return out;
 }
@@ -32,22 +33,28 @@ export const recountMonths = D => { const m = new Map(); for (const p of recount
 export function recountTerminal(D, ym) {
   const all = recountPairs(D).filter(p => p.ym === ym), recounted = all.length, matched = all.filter(p => p.term != null);
   const ok = matched.filter(p => p.d3 > 0 && p.d3 <= 1 && p.term > 0 && p.term <= 1), over = matched.length - ok.length;
-  const title = `Day-3 recount vs terminal survival, ${monthLabel(ym)}`, objective = 'Compare the 3-day recount survival with the terminal (22-day) survival of the same hapas: variability of each (coefficient of variation) and the correlation between them.';
+  const title = `Day-3 recount vs terminal survival, hapas transferred to the lake in ${monthLabel(ym)}, by week`, objective = 'Compare the 3-day recount survival with the terminal (22-day) survival of the same hapas, week by week: variability of each curve (coefficient of variation) and the correlation between the two.';
   const base = { id: 'recount_terminal', group: 'Nursery', title, objective, ym };
   if (ok.length < 3) return { ...base, n: ok.length, stats: [['Hapas recounted', recounted], ['Matched to terminal survival', matched.length]], chart: null, table: null,
     comment: `Too few records (${ok.length} matched hapas with survival between 0 and 100%) to calculate the coefficient of variation and correlation. Hapas are matched when they appear in both the 3-Day Survival file and the Fingerling Transfer Worksheet tab; import both files to complete the month.` };
-  const d3 = ok.map(p => p.d3), tm = ok.map(p => p.term);
-  const mean = v => v.reduce((x, y) => x + y, 0) / v.length, sd = v => { const m = mean(v); return Math.sqrt(v.reduce((x, y) => x + (y - m) ** 2, 0) / (v.length - 1)); };
-  const cv = v => sd(v) / mean(v), m3 = mean(d3), mt = mean(tm), c3 = cv(d3), ct = cv(tm);
-  const sx = sd(d3), sy = sd(tm), r = sx && sy ? d3.reduce((acc, x, i) => acc + (x - m3) * (tm[i] - mt), 0) / ((ok.length - 1) * sx * sy) : null;
-  const strength = r == null ? '' : Math.abs(r) >= 0.7 ? 'strong' : Math.abs(r) >= 0.4 ? 'moderate' : Math.abs(r) >= 0.2 ? 'weak' : 'no clear';
-  const sorted = [...ok].sort((a, b) => a.rd < b.rd ? -1 : a.rd > b.rd ? 1 : a.id.localeCompare(b.id, undefined, { numeric: true })), shown = sorted;   // every recounted unit, in the order of its recount date
-  const pc1 = v => (v * 100).toFixed(1) + '%';
-  const comment = `Hapas recounted in ${monthLabel(ym)}: average day-3 survival ${pc1(m3)} (coefficient of variation ${pc1(c3)}) and average terminal (22-day) survival ${pc1(mt)} (coefficient of variation ${pc1(ct)}). Correlation between the two (r) is ${r == null ? '–' : r.toFixed(2)}, ${strength === 'no clear' ? 'no clear' : 'a ' + strength + (r < 0 ? ' negative' : '')} relationship across ${ok.length} hapas.` + (over ? ` ${over} matched hapa${over > 1 ? 's' : ''} with a survival above 100% (recount or entry error) were left out.` : '');
+  const mean = v => v.reduce((x, y) => x + y, 0) / v.length, sd = v => v.length > 1 ? Math.sqrt(v.reduce((x, y) => x + (y - mean(v)) ** 2, 0) / (v.length - 1)) : null;
+  const cv = v => (v.length > 1 && mean(v) ? sd(v) / mean(v) : null);
+  const corr = (x, y) => { if (x.length < 3) return null; const sx = sd(x), sy = sd(y); if (!sx || !sy) return null; const mx = mean(x), my = mean(y); return x.reduce((a, v, i) => a + (v - mx) * (y[i] - my), 0) / ((x.length - 1) * sx * sy); };
+  const strength = r => r == null ? '' : Math.abs(r) >= 0.7 ? 'strong' : Math.abs(r) >= 0.4 ? 'moderate' : Math.abs(r) >= 0.2 ? 'weak' : 'no clear';
+  const pc1 = v => v == null ? '–' : (v * 100).toFixed(1) + '%', rr = v => v == null ? '–' : v.toFixed(2);
+  const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], fd = t => { const d = new Date(t * 864e5); return d.getUTCDate() + ' ' + MS[d.getUTCMonth()]; };
+  const isoWeek = t => { const th = t - ((t + 3) % 7) + 3, y0 = new Date(th * 864e5).getUTCFullYear(), jan4 = Date.UTC(y0, 0, 4) / 864e5; return 1 + Math.floor((th - (jan4 - ((jan4 + 3) % 7) + 3)) / 7); };
+  // weekly breakdown: week of transfer to the lake; each week = average day-3 survival and average 22-day survival of the hapas transferred that week
+  const wk = new Map(); for (const p of ok) { const ws = Math.floor(p.td) - ((Math.floor(p.td) + 3) % 7); (wk.get(ws) || wk.set(ws, []).get(ws)).push(p); }
+  const weeks = [...wk.keys()].sort((a, b) => a - b).map(ws => { const g = wk.get(ws), ds = g.map(x => x.td), lo = Math.max(ws, Math.min(...ds)), hi = Math.min(ws + 6, Math.max(...ds)); return { label: `W${isoWeek(ws)} (${fd(lo)}${hi > lo ? '–' + fd(hi) : ''}, n=${g.length})`, w: 'W' + isoWeek(ws), n: g.length, d3: mean(g.map(x => x.d3)), tm: mean(g.map(x => x.term)) }; });
+  const w3 = weeks.map(x => x.d3), wt = weeks.map(x => x.tm), c3 = cv(w3), ct = cv(wt), r = corr(w3, wt);
+  const d3 = ok.map(p => p.d3), tm = ok.map(p => p.term), m3 = mean(d3), mt = mean(tm), h3 = cv(d3), ht = cv(tm), hr = corr(d3, tm);
+  const rtxt = (x, n, u) => x == null ? `not calculated (needs at least 3 ${u})` : `${rr(x)}, ${strength(x) === 'no clear' ? 'no clear' : 'a ' + strength(x) + (x < 0 ? ' negative' : '')} relationship across ${n} ${u}`;
+  const comment = `Hapas recounted at 3 days and transferred to the lake in ${monthLabel(ym)}, by week of transfer (${ok.length} hapas, ${weeks.length} week${weeks.length > 1 ? 's' : ''}). Day-3 survival: average ${pc1(m3)}, weekly coefficient of variation ${pc1(c3)}. Terminal (22-day) survival: average ${pc1(mt)}, weekly coefficient of variation ${pc1(ct)}. Correlation between the two weekly curves (r): ${rtxt(r, weeks.length, 'weeks')}. Across the individual hapas: CV ${pc1(h3)} (day-3) and ${pc1(ht)} (terminal), r = ${rr(hr)}.` + (over ? ` ${over} matched hapa${over > 1 ? 's' : ''} with a survival above 100% (recount or entry error) were left out.` : '');
   return { ...base, n: ok.length, comment,
-    stats: [['Hapas recounted', recounted], ['Matched', matched.length], ['Day-3 average', pc1(m3)], ['Terminal average', pc1(mt)], ['CV day-3', pc1(c3)], ['CV terminal', pc1(ct)], ['Correlation r', r == null ? '–' : r.toFixed(2)]],
-    charts: [{ kind: 'line', cats: shown.map(p => p.id), series: [['Day-3 survival', shown.map(p => p.d3), 'CB8306'], ['Terminal (22-day) survival', shown.map(p => p.term), '0E812E']], x: 'Pond-hapa unit, in order of recount date (' + shown.length + ' units)', y: 'Survival (%)', pct: true, min: 0, max: 1, w: Math.max(520, shown.length * 15), maxLabels: 400, dots: shown.length < 60 }],
-    table: { head: ['Hapa', 'Day-3', 'Terminal', 'Change (pts)'], rows: sorted.slice(0, 12).map(p => [p.id, fpc(p.d3), fpc(p.term), ((p.term - p.d3) * 100).toFixed(1)]) } };
+    stats: [['Recounted hapas', recounted], ['With 22-day survival', matched.length], ['Weeks', weeks.length], ['Day-3 average', pc1(m3)], ['Terminal average', pc1(mt)], ['CV day-3 (weekly)', pc1(c3)], ['CV terminal (weekly)', pc1(ct)], ['Correlation r (weekly)', rr(r)], ['CV day-3 (hapas)', pc1(h3)], ['CV terminal (hapas)', pc1(ht)], ['Correlation r (hapas)', rr(hr)]],
+    charts: [{ kind: 'line', cats: weeks.map(x => x.label), series: [['Day-3 survival', w3, 'CB8306'], ['Terminal (22-day) survival', wt, '0E812E']], x: 'Week of transfer to the lake', y: 'Average survival (%)', pct: true, min: 0, max: 1, maxLabels: 12 }],
+    table: { head: ['Week', 'Hapas', 'Day-3', 'Terminal', 'Change (pts)'], rows: weeks.map(x => [x.w, x.n, pc1(x.d3), pc1(x.tm), ((x.tm - x.d3) * 100).toFixed(1)]) } };
 }
 
 // average terminal (22-day) survival per month of transfer to the lake (Masterfile, Fingerling Transfer Worksheet tab)
