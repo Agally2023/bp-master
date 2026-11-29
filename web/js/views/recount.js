@@ -1,12 +1,12 @@
-import { h, clear, toast } from '../util.js?v=202611290734';
-import { db } from '../db.js?v=202611290734';
-import { S, ensure } from '../state.js?v=202611290734';
-import { recountMonths, recountTerminal, monthLabel, terminalByMonth, pondsByMonth } from '../recount.js?v=202611290734';
-import { lineChart, barChart } from '../charts.js?v=202611290734';
-import { chartEl, specOf, statKey } from './statistics.js?v=202611290734';
+import { h, clear, toast } from '../util.js?v=202611290737';
+import { db } from '../db.js?v=202611290737';
+import { S, ensure } from '../state.js?v=202611290737';
+import { recountMonths, recountTerminal, monthLabel, terminalByMonth, pondsByMonth } from '../recount.js?v=202611290737';
+import { lineChart, barChart } from '../charts.js?v=202611290737';
+import { chartEl, specOf, statKey } from './statistics.js?v=202611290737';
 const KEYS = ['day3_recounts', 'transfer_to_lake', 'salt_bath'];
 const ID = 'recount_terminal';
-// One card: month picker, KPI chips, one graph (day-3 vs terminal survival per hapa) and an editable "Hypothesis:" comment.
+// One card: month picker, KPI chips, one graph (day-3 vs terminal survival per hapa) and an editable comment.
 // In the Reports tab (R given) the comment is saved with the report and the graph goes on the PowerPoint (ticked by default).
 export async function recountCard({ y, R = null, canEdit = false, locked = false }) {
   const raw = await ensure(KEYS, y - 1, false), months = recountMonths(raw), box = h('div', { class: 'card' }), editable = R && canEdit && !locked;
@@ -24,9 +24,9 @@ export async function recountCard({ y, R = null, canEdit = false, locked = false
     const save = async () => { try { await db.saveSection(R.report.id, key, { include: inc.checked, comment: text.value, payload: inc.checked ? { ...specOf(a, text.value), ym } : { ym } }); const rec = { section_key: key, include: inc.checked, comment: text.value, payload: { ym } }; const i = R.sections.findIndex(s => s.section_key === key); i < 0 ? R.sections.push(rec) : R.sections[i] = rec; } catch (e) { toast('Could not save: ' + e.message, true); } };
     let t; if (editable) { inc.onchange = save; text.oninput = () => { clearTimeout(t); t = setTimeout(save, 800); }; if (!sv) save(); }   // reports include it automatically; untick to leave it out
     body.append(h('p', { class: 'muted' }, 'Objective: ' + a.objective), h('div', { class: 'statchips' }, h('span', { class: 'chip' }, 'n = ' + (a.n ?? '–')), ...a.stats.map(([k, v]) => h('span', { class: 'chip' }, h('b', {}, k + ': '), String(v)))),
-      a.charts ? h('div', { class: 'grid g2' }, ...a.charts.map(c => chartEl(c))) : null,   // day-3 and terminal survival as two line graphs side by side
+      a.charts ? h('div', {}, ...a.charts.map(c => chartEl({ ...c, title: a.title }))) : null,   // one graph with the day-3 and terminal survival curves
       a.table ? h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, ...a.table.head.map(x => h('th', {}, x)))), h('tbody', {}, ...a.table.rows.map(r => h('tr', {}, ...r.map(v => h('td', {}, String(v ?? '–'))))))) : null,
-      R ? h('label', { class: 'f' }, 'Comment (editable, begins with the hypothesis)', text) : h('div', { class: 'note' }, a.comment),
+      R ? h('label', { class: 'f' }, 'Comment (editable)', text) : h('div', { class: 'note' }, a.comment),
       inc ? h('label', { class: 'muted' }, inc, ' on the PowerPoint (graph, comment and table)') : null);
   };
   sel.onchange = draw; await draw(); return box;

@@ -16,9 +16,9 @@ function fmtKind(code) {
 }
 
 export async function openWorkbook(buf) {
-  { const h = new Uint8Array(buf, 0, 4); if (h[0] === 0xD0 && h[1] === 0xCF && h[2] === 0x11 && h[3] === 0xE0) return (await import('./xls.js?v=202611290734')).openXls(buf); }   // .xls (Excel 97-2003)
+  { const h = new Uint8Array(buf, 0, 4); if (h[0] === 0xD0 && h[1] === 0xCF && h[2] === 0x11 && h[3] === 0xE0) return (await import('./xls.js?v=202611290737')).openXls(buf); }   // .xls (Excel 97-2003)
   const zip = await (await zipLib()).loadAsync(buf);
-  if (zip.file('xl/workbook.bin')) return (await import('./xlsb.js?v=202611290734')).openXlsb(zip);   // .xlsb (Excel binary)
+  if (zip.file('xl/workbook.bin')) return (await import('./xlsb.js?v=202611290737')).openXlsb(zip);   // .xlsb (Excel binary)
   const get = async p => { const f = zip.file(p); return f ? f.async('string') : null; };
   const wb = await get('xl/workbook.xml'); if (!wb) throw new Error('Not a valid .xlsx file');
   const rels = await get('xl/_rels/workbook.xml.rels') || '';

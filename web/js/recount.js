@@ -1,7 +1,7 @@
 // Day-3 recounts vs terminal (22-day) survival of the same hapas, by month.
 // Day-3 survival: 3-Day Pond Survival (Recounts). Terminal survival: VF Hatchery Masterfile, Fingerling Transfer Worksheet tab (matched on pond + hapa, the transfer
 // following the recount); the salt-bath file's terminal survival fills in hapas that are not in the Masterfile yet.
-import * as T from './stats.js?v=202611290734';
+import * as T from './stats.js?v=202611290737';
 const { fp, fn, fpc, describe } = T;
 const num = v => { if (v == null || v === '') return null; const x = Number(String(v).replace(/[^0-9.\-eE]/g, '')); return Number.isFinite(x) ? x : null; };
 const frac = v => { const x = num(v); return x == null ? null : x > 1.5 ? x / 100 : x; };
@@ -32,23 +32,21 @@ export const recountMonths = D => { const m = new Map(); for (const p of recount
 export function recountTerminal(D, ym) {
   const all = recountPairs(D).filter(p => p.ym === ym), recounted = all.length, matched = all.filter(p => p.term != null);
   const ok = matched.filter(p => p.d3 > 0 && p.d3 <= 1 && p.term > 0 && p.term <= 1), over = matched.length - ok.length;
-  const title = `Day-3 recount vs terminal survival, ${monthLabel(ym)}`, objective = 'Check whether hapas that survived well at the 3-day recount also survive well to the 22-day transfer, and measure the loss between the two counts.';
+  const title = `Day-3 recount vs terminal survival, ${monthLabel(ym)}`, objective = 'Compare the 3-day recount survival with the terminal (22-day) survival of the same hapas: variability of each (coefficient of variation) and the correlation between them.';
   const base = { id: 'recount_terminal', group: 'Nursery', title, objective, ym };
   if (ok.length < 3) return { ...base, n: ok.length, stats: [['Hapas recounted', recounted], ['Matched to terminal survival', matched.length]], chart: null, table: null,
-    comment: `Hypothesis: terminal survival follows day-3 survival. Too few records to test (${ok.length} matched hapas with survival between 0 and 100%). Hapas are matched when they appear in both the 3-Day Survival file and the Fingerling Transfer Worksheet tab; import both files to complete the month.` };
-  const d3 = ok.map(p => p.d3), tm = ok.map(p => p.term), loss = ok.map(p => p.d3 - p.term), wp = T.wilcoxonPaired(d3, tm), sp = T.spearman(d3, tm);
-  const md3 = describe(d3).median, mtm = describe(tm).median, mloss = describe(loss).median;
+    comment: `Too few records (${ok.length} matched hapas with survival between 0 and 100%) to calculate the coefficient of variation and correlation. Hapas are matched when they appear in both the 3-Day Survival file and the Fingerling Transfer Worksheet tab; import both files to complete the month.` };
+  const d3 = ok.map(p => p.d3), tm = ok.map(p => p.term);
+  const mean = v => v.reduce((x, y) => x + y, 0) / v.length, sd = v => { const m = mean(v); return Math.sqrt(v.reduce((x, y) => x + (y - m) ** 2, 0) / (v.length - 1)); };
+  const cv = v => sd(v) / mean(v), m3 = mean(d3), mt = mean(tm), c3 = cv(d3), ct = cv(tm);
+  const sx = sd(d3), sy = sd(tm), r = sx && sy ? d3.reduce((acc, x, i) => acc + (x - m3) * (tm[i] - mt), 0) / ((ok.length - 1) * sx * sy) : null;
+  const strength = r == null ? '' : Math.abs(r) >= 0.7 ? 'strong' : Math.abs(r) >= 0.4 ? 'moderate' : Math.abs(r) >= 0.2 ? 'weak' : 'no clear';
   const sorted = [...ok].sort((a, b) => a.d3 - b.d3), cap = 40, shown = sorted.length > cap ? Array.from({ length: cap }, (_, i) => sorted[Math.round(i * (sorted.length - 1) / (cap - 1))]) : sorted;
-  const pv = p => p == null ? null : p < 0.001 ? '<0.001' : p.toFixed(3);
-  const lossTxt = `median loss ${(mloss * 100).toFixed(1)} percentage points`;
-  const comment = `Hypothesis: terminal survival equals day-3 survival for the hapas recounted in ${monthLabel(ym)}. ` + (wp.p == null ? 'Too few records to test. ' :
-    wp.p < 0.05 ? `Rejected (Wilcoxon p ${pv(wp.p)}): median survival ${mtm < md3 ? 'fell' : 'rose'} from ${fpc(md3)} at day 3 to ${fpc(mtm)} at day 22 (${lossTxt})${mtm < md3 ? ', so much of the loss happens after the 3-day count' : ', which points to recount over-estimation or errors at day 3'}. ` : `Not rejected (Wilcoxon p ${pv(wp.p)}): median survival stayed close, ${fpc(md3)} at day 3 and ${fpc(mtm)} at day 22. `)
-    + (sp.p == null ? '' : sp.p < 0.05 ? `Day-3 survival is a useful early warning: hapas with low day-3 survival also ended low (Spearman rho ${fn(sp.rho)}, p ${pv(sp.p)}). ` : `Day-3 survival does not predict terminal survival here (Spearman rho ${fn(sp.rho)}, p ${pv(sp.p)}), so the 22-day count is needed to judge performance. `)
-    + (over ? `${over} matched hapa${over > 1 ? 's' : ''} with a survival above 100% (recount or entry error) were left out.` : '');
-  return { ...base, n: ok.length, comment: comment.trim(),
-    stats: [['Hapas recounted', recounted], ['Matched', matched.length], ['Median day-3', fpc(md3)], ['Median terminal', fpc(mtm)], ['Median loss', `${(mloss * 100).toFixed(1)} pts`], ['Wilcoxon p', pv(wp.p) ?? '–'], ['Spearman rho', fn(sp.rho)]],
-    charts: [{ kind: 'line', cats: shown.map(p => p.id), series: [['Day-3 survival', shown.map(p => p.d3), 'CB8306']], x: 'Hapa (pond-hapa)' + (sorted.length > cap ? `, ${cap} of ${sorted.length} shown, sorted by day-3 survival` : ', sorted by day-3 survival'), y: 'Day-3 survival (%)', pct: true, min: 0, max: 1, title: 'Day-3 survival' },
-      { kind: 'line', cats: shown.map(p => p.id), series: [['Terminal (22-day) survival', shown.map(p => p.term), '0E812E']], x: 'Hapa (pond-hapa), same order', y: 'Terminal (22-day) survival (%)', pct: true, min: 0, max: 1, title: 'Terminal (22-day) survival' }],
+  const pc1 = v => (v * 100).toFixed(1) + '%';
+  const comment = `Hapas recounted in ${monthLabel(ym)}: average day-3 survival ${pc1(m3)} (coefficient of variation ${pc1(c3)}) and average terminal (22-day) survival ${pc1(mt)} (coefficient of variation ${pc1(ct)}). Correlation between the two (r) is ${r == null ? '–' : r.toFixed(2)}, a ${strength} ${r != null && r < 0 ? 'negative ' : ''}relationship across ${ok.length} hapas.` + (over ? ` ${over} matched hapa${over > 1 ? 's' : ''} with a survival above 100% (recount or entry error) were left out.` : '');
+  return { ...base, n: ok.length, comment,
+    stats: [['Hapas recounted', recounted], ['Matched', matched.length], ['Day-3 average', pc1(m3)], ['Terminal average', pc1(mt)], ['CV day-3', pc1(c3)], ['CV terminal', pc1(ct)], ['Correlation r', r == null ? '–' : r.toFixed(2)]],
+    charts: [{ kind: 'line', cats: shown.map(p => p.id), series: [['Day-3 survival', shown.map(p => p.d3), 'CB8306'], ['Terminal (22-day) survival', shown.map(p => p.term), '0E812E']], x: 'Hapa (pond-hapa)' + (sorted.length > cap ? `, ${cap} of ${sorted.length} shown, sorted by day-3 survival` : ', sorted by day-3 survival'), y: 'Survival (%)', pct: true, min: 0, max: 1 }],
     table: { head: ['Hapa', 'Day-3', 'Terminal', 'Change (pts)'], rows: sorted.slice(0, 12).map(p => [p.id, fpc(p.d3), fpc(p.term), ((p.term - p.d3) * 100).toFixed(1)]) } };
 }
 
