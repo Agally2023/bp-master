@@ -1,12 +1,12 @@
-import { h, clear, num, download } from '../util.js?v=202611290723';
-import { openWorkbook, zipLib } from '../xlsx.js?v=202611290723';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202611290723';
-import { modByKey } from '../state.js?v=202611290723';
-import { toast } from '../util.js?v=202611290723';
-import { detectModules, parseSheet, validate, withHashes } from '../engine.js?v=202611290723';
-import { S, invalidate } from '../state.js?v=202611290723';
-import { db } from '../db.js?v=202611290723';
-import { sha256 } from '../util.js?v=202611290723';
+import { h, clear, num, download } from '../util.js?v=202611290725';
+import { openWorkbook, zipLib } from '../xlsx.js?v=202611290725';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202611290725';
+import { modByKey } from '../state.js?v=202611290725';
+import { toast } from '../util.js?v=202611290725';
+import { detectModules, parseSheet, validate, withHashes } from '../engine.js?v=202611290725';
+import { S, invalidate } from '../state.js?v=202611290725';
+import { db } from '../db.js?v=202611290725';
+import { sha256 } from '../util.js?v=202611290725';
 
 const SEV = { error: 'err', warning: 'warn', info: 'info' };
 // Excel import: drop any number of audit workbooks; every recognised sheet becomes a reviewable card.
@@ -21,8 +21,8 @@ export function importPanel(onlyKey) {
   drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); handle([...e.dataTransfer.files]); });
   input.onchange = () => handle([...input.files]);
   async function handle(files) {
-    { const bin = files.filter(f => /\.(xlsb|xls)$/i.test(f.name)); if (bin.length) toast(bin.map(f => f.name).join(', ') + ' is an older/binary Excel format. In Excel use File > Save As > Excel Workbook (*.xlsx), then import the .xlsx copy.'); }
-    files = files.filter(f => /\.xlsx?m?$/i.test(f.name) && !/\.xls$/i.test(f.name)); if (!files.length) return toast('Only .xlsx files are supported. Save .xls / .xlsb files as .xlsx (Excel: File > Save As > Excel Workbook) first.');
+    { const old = files.filter(f => /\.xls$/i.test(f.name)); if (old.length) toast(old.map(f => f.name).join(', ') + ' is the old .xls format. Save it as .xlsx or .xlsb first.'); }
+    files = files.filter(f => /\.(xlsx|xlsm|xlsb)$/i.test(f.name)); if (!files.length) return toast('Choose an Excel workbook (.xlsx, .xlsm or .xlsb). Save .xls files as .xlsx first.');
     for (const f of files) {
       status.textContent = `Reading ${f.name}…`;
       try {

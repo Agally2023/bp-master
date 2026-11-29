@@ -17,6 +17,7 @@ function fmtKind(code) {
 
 export async function openWorkbook(buf) {
   const zip = await (await zipLib()).loadAsync(buf);
+  if (zip.file('xl/workbook.bin')) return (await import('./xlsb.js?v=202611290725')).openXlsb(zip);   // .xlsb (Excel binary)
   const get = async p => { const f = zip.file(p); return f ? f.async('string') : null; };
   const wb = await get('xl/workbook.xml'); if (!wb) throw new Error('Not a valid .xlsx file');
   const rels = await get('xl/_rels/workbook.xml.rels') || '';

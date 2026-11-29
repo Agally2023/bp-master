@@ -1,14 +1,14 @@
-import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202611290723';
-import { S, ensure, invalidate, modByKey } from '../state.js?v=202611290723';
-import { db } from '../db.js?v=202611290723';
-import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202611290723';
-import { importPanel, batchesPanel } from './import.js?v=202611290723';
-import { table } from './common.js?v=202611290723';
-import { zipLib } from '../xlsx.js?v=202611290723';
-import * as FS from '../folder-sync.js?v=202611290723';
-import * as GS from '../graph-sync.js?v=202611290723';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202611290723';
-import { download } from '../util.js?v=202611290723';
+import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202611290725';
+import { S, ensure, invalidate, modByKey } from '../state.js?v=202611290725';
+import { db } from '../db.js?v=202611290725';
+import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202611290725';
+import { importPanel, batchesPanel } from './import.js?v=202611290725';
+import { table } from './common.js?v=202611290725';
+import { zipLib } from '../xlsx.js?v=202611290725';
+import * as FS from '../folder-sync.js?v=202611290725';
+import * as GS from '../graph-sync.js?v=202611290725';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202611290725';
+import { download } from '../util.js?v=202611290725';
 
 const GROUPS = ['Incubation', 'Eggs', 'Fry', 'Nursery', 'Broodstock'];
 let current = 'ALL', tab = 'form';
@@ -180,7 +180,7 @@ async function pickAndPush(onProgress = () => { }) {
   if (!files.length) { toast('No file chosen. Pick the workbooks from your synced folder, e.g. "VF Hatchery Masterfile.xlsx".', true); return null; }
   const out = { files: 0, imported: [], problems: [], unchanged: 0 };
   for (const f of files) {
-    if (/\.(xlsb|xls)$/i.test(f.name)) { out.problems.push(`${f.name}: binary Excel format. In Excel use File > Save As > Excel Workbook (*.xlsx) and pick that copy`); continue; }
+    if (/\.xls$/i.test(f.name)) { out.problems.push(`${f.name}: old .xls format. Save it as .xlsx or .xlsb and pick that copy`); continue; }
     if (f.size > 60e6) { out.problems.push(`${f.name}: over 60 MB`); continue; }
     try { onProgress(`Reading ${f.name}…`); const buf = await f.arrayBuffer(), hash = await FS.sha256Hex(buf); out.files++; const n = out.imported.length; await FS.ingest(f.name, buf, hash, out, onProgress); if (out.imported.length === n) out.problems.push(`${f.name}: no sheet in it matched a known audit format (or the file is protected by a sensitivity label: save a copy without the label)`); }
     catch (e) { out.problems.push(`${f.name}: ${e.message}`); }
