@@ -1,7 +1,7 @@
 // Day-3 recounts vs terminal (22-day) survival of the same hapas, by month.
 // Day-3 survival: 3-Day Pond Survival (Recounts). Terminal survival: VF Hatchery Masterfile, Fingerling Transfer Worksheet tab (matched on pond + hapa, the transfer
 // following the recount); the salt-bath file's terminal survival fills in hapas that are not in the Masterfile yet.
-import * as T from './stats.js?v=202611290737';
+import * as T from './stats.js?v=202611290743';
 const { fp, fn, fpc, describe } = T;
 const num = v => { if (v == null || v === '') return null; const x = Number(String(v).replace(/[^0-9.\-eE]/g, '')); return Number.isFinite(x) ? x : null; };
 const frac = v => { const x = num(v); return x == null ? null : x > 1.5 ? x / 100 : x; };
@@ -22,7 +22,7 @@ export function recountPairs(D) {
     let term = null, via = null;
     const c = (lake.get(k) || []).filter(x => x.d > rd && x.d <= rd + 45).sort((a, b) => a.d - b.d)[0];
     if (c) { term = c.s; via = 'Masterfile'; } else if (bath.has(k + '|' + String(r.stocking_date || '').slice(0, 10))) { term = bath.get(k + '|' + String(r.stocking_date || '').slice(0, 10)); via = 'Salt bath file'; }
-    out.push({ ym: String(r.recount_date).slice(0, 7), id: `${String(r.pond).toUpperCase()}-${num(r.hapa) ?? r.hapa}`, pond: String(r.pond).toUpperCase(), d3, term, via });
+    out.push({ rd: String(r.recount_date).slice(0, 10), ym: String(r.recount_date).slice(0, 7), id: `${String(r.pond).toUpperCase()}-${num(r.hapa) ?? r.hapa}`, pond: String(r.pond).toUpperCase(), d3, term, via });
   }
   return out;
 }
@@ -41,12 +41,12 @@ export function recountTerminal(D, ym) {
   const cv = v => sd(v) / mean(v), m3 = mean(d3), mt = mean(tm), c3 = cv(d3), ct = cv(tm);
   const sx = sd(d3), sy = sd(tm), r = sx && sy ? d3.reduce((acc, x, i) => acc + (x - m3) * (tm[i] - mt), 0) / ((ok.length - 1) * sx * sy) : null;
   const strength = r == null ? '' : Math.abs(r) >= 0.7 ? 'strong' : Math.abs(r) >= 0.4 ? 'moderate' : Math.abs(r) >= 0.2 ? 'weak' : 'no clear';
-  const sorted = [...ok].sort((a, b) => a.d3 - b.d3), cap = 40, shown = sorted.length > cap ? Array.from({ length: cap }, (_, i) => sorted[Math.round(i * (sorted.length - 1) / (cap - 1))]) : sorted;
+  const sorted = [...ok].sort((a, b) => a.rd < b.rd ? -1 : a.rd > b.rd ? 1 : a.id.localeCompare(b.id, undefined, { numeric: true })), shown = sorted;   // every recounted unit, in the order of its recount date
   const pc1 = v => (v * 100).toFixed(1) + '%';
-  const comment = `Hapas recounted in ${monthLabel(ym)}: average day-3 survival ${pc1(m3)} (coefficient of variation ${pc1(c3)}) and average terminal (22-day) survival ${pc1(mt)} (coefficient of variation ${pc1(ct)}). Correlation between the two (r) is ${r == null ? '–' : r.toFixed(2)}, a ${strength} ${r != null && r < 0 ? 'negative ' : ''}relationship across ${ok.length} hapas.` + (over ? ` ${over} matched hapa${over > 1 ? 's' : ''} with a survival above 100% (recount or entry error) were left out.` : '');
+  const comment = `Hapas recounted in ${monthLabel(ym)}: average day-3 survival ${pc1(m3)} (coefficient of variation ${pc1(c3)}) and average terminal (22-day) survival ${pc1(mt)} (coefficient of variation ${pc1(ct)}). Correlation between the two (r) is ${r == null ? '–' : r.toFixed(2)}, ${strength === 'no clear' ? 'no clear' : 'a ' + strength + (r < 0 ? ' negative' : '')} relationship across ${ok.length} hapas.` + (over ? ` ${over} matched hapa${over > 1 ? 's' : ''} with a survival above 100% (recount or entry error) were left out.` : '');
   return { ...base, n: ok.length, comment,
     stats: [['Hapas recounted', recounted], ['Matched', matched.length], ['Day-3 average', pc1(m3)], ['Terminal average', pc1(mt)], ['CV day-3', pc1(c3)], ['CV terminal', pc1(ct)], ['Correlation r', r == null ? '–' : r.toFixed(2)]],
-    charts: [{ kind: 'line', cats: shown.map(p => p.id), series: [['Day-3 survival', shown.map(p => p.d3), 'CB8306'], ['Terminal (22-day) survival', shown.map(p => p.term), '0E812E']], x: 'Hapa (pond-hapa)' + (sorted.length > cap ? `, ${cap} of ${sorted.length} shown, sorted by day-3 survival` : ', sorted by day-3 survival'), y: 'Survival (%)', pct: true, min: 0, max: 1 }],
+    charts: [{ kind: 'line', cats: shown.map(p => p.id), series: [['Day-3 survival', shown.map(p => p.d3), 'CB8306'], ['Terminal (22-day) survival', shown.map(p => p.term), '0E812E']], x: 'Pond-hapa unit, in order of recount date (' + shown.length + ' units)', y: 'Survival (%)', pct: true, min: 0, max: 1, w: Math.max(520, shown.length * 15), maxLabels: 400, dots: shown.length < 60 }],
     table: { head: ['Hapa', 'Day-3', 'Terminal', 'Change (pts)'], rows: sorted.slice(0, 12).map(p => [p.id, fpc(p.d3), fpc(p.term), ((p.term - p.d3) * 100).toFixed(1)]) } };
 }
 
