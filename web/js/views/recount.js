@@ -1,9 +1,9 @@
-import { h, clear, toast } from '../util.js?v=202611291017';
-import { db } from '../db.js?v=202611291017';
-import { S, ensure } from '../state.js?v=202611291017';
-import { recountMonths, recountTerminal, monthLabel, terminalByMonth, pondsByMonth } from '../recount.js?v=202611291017';
-import { lineChart, barChart } from '../charts.js?v=202611291017';
-import { chartEl, specOf, statKey } from './statistics.js?v=202611291017';
+import { h, clear, toast } from '../util.js?v=202611291022';
+import { db } from '../db.js?v=202611291022';
+import { S, ensure } from '../state.js?v=202611291022';
+import { recountMonths, recountTerminal, monthLabel, terminalByMonth, pondsByMonth } from '../recount.js?v=202611291022';
+import { lineChart, barChart } from '../charts.js?v=202611291022';
+import { chartEl, specOf, statKey } from './statistics.js?v=202611291022';
 const KEYS = ['day3_recounts', 'transfer_to_lake', 'salt_bath'];
 const ID = 'recount_terminal';
 const scrollChart = (charts, title) => h('div', { style: 'overflow-x:auto' }, ...charts.flatMap(c => { const e = chartEl({ ...c, title: c.cap || title }); if (c.w && c.w > 520) e.style.minWidth = c.w + 'px'; return [c.cap ? h('h3', { style: 'margin:12px 0 2px' }, c.cap) : null, e, c.note ? h('p', { class: 'note', style: 'margin:2px 0 8px' }, c.note) : null]; }));   // wide graphs scroll sideways so every unit stays readable
@@ -15,16 +15,14 @@ export async function recountCard({ y, R = null, canEdit = false, locked = false
   const key = statKey(ID), saved = () => (R?.sections || []).find(s => s.section_key === key);
   const stored = (S.recountMonth && months.includes(S.recountMonth)) ? S.recountMonth : (saved()?.payload?.ym && months.includes(saved().payload.ym) ? saved().payload.ym : months[0]);
   if (stored) sel.value = stored;
-  const body = h('div', {}), wsel = h('select', { 'aria-label': 'Week', style: 'display:none' });
-  wsel.onchange = () => { S.recountWeekMonth = sel.value; S.recountWeek = +wsel.value; draw(); };
-  box.append(h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, 'Day-3 recount vs terminal survival (week of transfer to the lake)'), h('span', { class: 'sp' }), months.length ? h('label', { class: 'muted' }, 'Month ', sel) : null, months.length ? h('label', { class: 'muted' }, ' Week ', wsel) : null), body);
+  const body = h('div', {});
+  box.append(h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, 'Day-3 recount vs terminal survival (by week of transfer to the lake)'), h('span', { class: 'sp' }), months.length ? h('label', { class: 'muted' }, 'Month ', sel) : null), body);
   const draw = async () => {
     clear(body); if (!months.length) { body.append(h('p', { class: 'muted' }, 'No hapas can be matched yet. Import the 3-Day Pond Survival file and the VF Hatchery Masterfile (Fingerling Transfer Worksheet tab, saved as .xlsx).')); return; }
-    const ym = sel.value; S.recountMonth = ym; const sv = saved(), wpref = S.recountWeekMonth === ym ? S.recountWeek : (sv?.payload?.ym === ym ? sv.payload.wk : null), a0 = recountTerminal(raw, ym, wpref), a = a0, useSaved = sv && sv.payload?.ym === ym && sv.payload?.wk === a.wk;
-    if (a.weekOpts?.length) { wsel.replaceChildren(...a.weekOpts.map(o => h('option', { value: o.value }, o.label))); wsel.value = a.wk; wsel.style.display = ''; } else wsel.style.display = 'none';
+    const ym = sel.value; S.recountMonth = ym; const sv = saved(), a = recountTerminal(raw, ym), useSaved = sv && sv.payload?.ym === ym;
     const text = h('textarea', { rows: 4, disabled: !editable, 'aria-label': 'Comment' }); text.value = useSaved && sv.comment ? sv.comment : a.comment;
     const inc = R ? h('input', { type: 'checkbox', checked: sv ? sv.include !== false : true, disabled: !editable }) : null;
-    const save = async () => { try { await db.saveSection(R.report.id, key, { include: inc.checked, comment: text.value, payload: inc.checked ? { ...specOf(a, text.value), ym, wk: a.wk } : { ym, wk: a.wk } }); const rec = { section_key: key, include: inc.checked, comment: text.value, payload: { ym, wk: a.wk } }; const i = R.sections.findIndex(s => s.section_key === key); i < 0 ? R.sections.push(rec) : R.sections[i] = rec; } catch (e) { toast('Could not save: ' + e.message, true); } };
+    const save = async () => { try { await db.saveSection(R.report.id, key, { include: inc.checked, comment: text.value, payload: inc.checked ? { ...specOf(a, text.value), ym } : { ym } }); const rec = { section_key: key, include: inc.checked, comment: text.value, payload: { ym } }; const i = R.sections.findIndex(s => s.section_key === key); i < 0 ? R.sections.push(rec) : R.sections[i] = rec; } catch (e) { toast('Could not save: ' + e.message, true); } };
     let t; if (editable) { inc.onchange = save; text.oninput = () => { clearTimeout(t); t = setTimeout(save, 800); }; if (!sv) save(); }   // reports include it automatically; untick to leave it out
     body.append(h('p', { class: 'muted' }, 'Objective: ' + a.objective), h('div', { class: 'statchips' }, ...a.stats.map(([k, v]) => h('span', { class: 'chip' }, h('b', {}, k + ': '), String(v)))),
       a.charts ? scrollChart(a.charts, a.title) : null,   // one graph with the day-3 and terminal survival curves
@@ -32,7 +30,7 @@ export async function recountCard({ y, R = null, canEdit = false, locked = false
       R ? h('label', { class: 'f' }, 'Comment (editable)', text) : h('div', { class: 'note' }, a.comment),
       inc ? h('label', { class: 'muted' }, inc, ' on the PowerPoint (graph, comment and table)') : null);
   };
-  sel.onchange = () => { S.recountWeekMonth = null; draw(); }; await draw(); return box;
+  sel.onchange = draw; await draw(); return box;
 }
 
 // Average terminal (22-day) survival per month (dashboard)
