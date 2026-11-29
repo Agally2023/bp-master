@@ -1,5 +1,5 @@
-import { h, clear, toast } from '../util.js?v=202611291004';
-import { db } from '../db.js?v=202611291004';
+import { h, clear, toast } from '../util.js?v=202611291011';
+import { db } from '../db.js?v=202611291011';
 
 const P = () => window.bpmPrefs;
 const CFG = window.BPM_CONFIG || {};

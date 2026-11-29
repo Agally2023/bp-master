@@ -1,12 +1,12 @@
 // Statistics tab = a compact dashboard of the analyses (headline number, verdict, one line; tap a tile for its graph).
 // The full report format (objective, graph, table, editable Hypothesis comment, tick to include in the PowerPoint) is statSection(), shown on the Reports tab.
-import { h, clear, toast } from '../util.js?v=202611291004';
-import { S, ensure, setWeek, currentWeek } from '../state.js?v=202611291004';
-import { db } from '../db.js?v=202611291004';
-import { card, kpi } from './common.js?v=202611291004';
-import { lineChart, barChart } from '../charts.js?v=202611291004';
-import { build } from '../statlist.js?v=202611291004';
-import * as T from '../stats.js?v=202611291004';
+import { h, clear, toast } from '../util.js?v=202611291011';
+import { S, ensure, setWeek, currentWeek } from '../state.js?v=202611291011';
+import { db } from '../db.js?v=202611291011';
+import { card, kpi } from './common.js?v=202611291011';
+import { lineChart, barChart } from '../charts.js?v=202611291011';
+import { build } from '../statlist.js?v=202611291011';
+import * as T from '../stats.js?v=202611291011';
 
 export const STAT_KEYS = ['workstation_audits', 'parasitology_samples', 'ras_parasite_prevalence', 'ras_water_volume', 'stocking_audits', 'fry_transfers', 'fry_culling', 'egg_separation_ratings', 'egg_volumetric_jars', 'do_temp_drone', 'do_temp_mis_truck', 'egg_disinfection', 'egg_viability', 'day3_recounts', 'ibc_method_survival', 'biosecurity_audits', 'pond_flips', 'pond_prep_scoring', 'pond_feeding', 'hapa_wash_dispatch', 'bottom_rope_audits', 'hapa_exchanges', 'broodstock_density', 'hapa_cov_aerated', 'hapa_cov_unaerated', 'sr_efficiency', 'sex_reversal_feed', 'salt_bath', 'transfer_to_lake'];
 export const statKey = id => 'stat_' + id;
@@ -22,7 +22,7 @@ export function specOf(a, comment) {
   const lines = (comment || a.comment).split('\n').map(s => s.trim()).filter(Boolean);
   const stats = a.stats?.length ? ['Results: ' + a.stats.map(([k, v]) => `${k} ${v}`).join('; ')] : [];
   return { id: a.id, title: `${a.group}: ${a.title}`, objective: a.objective, n: a.n, lines: [...lines, ...stats],
-    charts: (a.reportCharts || a.charts || (a.chart ? [a.chart] : [])).map(c => ({ kind: c.kind, cats: c.cats, series: c.series, x: c.x, y: c.y, fmt: c.pct ? '0%' : '0.0', min: c.min ?? 0, max: c.max, h: 0.34 })),
+    charts: (a.charts || (a.chart ? [a.chart] : [])).map(c => ({ kind: c.kind, cats: c.cats, series: c.series, x: c.x, y: c.y, fmt: c.pct ? '0%' : '0.0', min: c.min ?? 0, max: c.max, h: 0.34 })),
     tables: a.table ? [{ head: a.table.head, rows: a.table.rows.slice(0, 12).map(r => r.map(v => v == null ? '-' : String(v))), widths: a.table.head.map(() => 1 / a.table.head.length) }] : [] };
 }
 

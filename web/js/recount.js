@@ -1,7 +1,7 @@
 // Day-3 recounts vs terminal (22-day) survival of the same hapas, by month.
 // Day-3 survival: 3-Day Pond Survival (Recounts). Terminal survival: VF Hatchery Masterfile, Fingerling Transfer Worksheet tab (matched on pond + hapa, the transfer
 // following the recount); the salt-bath file's terminal survival fills in hapas that are not in the Masterfile yet.
-import * as T from './stats.js?v=202611291004';
+import * as T from './stats.js?v=202611291011';
 const { fp, fn, fpc, describe } = T;
 const num = v => { if (v == null || v === '') return null; const x = Number(String(v).replace(/[^0-9.\-eE]/g, '')); return Number.isFinite(x) ? x : null; };
 const frac = v => { const x = num(v); return x == null ? null : x > 1.5 ? x / 100 : x; };
@@ -51,13 +51,13 @@ export function recountTerminal(D, ym) {
     return { g, w: 'W' + isoWeek(ws), range: fd(lo) + (hi > lo ? ' - ' + fd(hi) : ''), a3, at, m3: mean(a3), mt: mean(at), c3: cv(a3), ct: cv(at), r: corr(a3, at) }; });
   const d3 = ok.map(p => p.d3), tm = ok.map(p => p.term), m3 = mean(d3), mt = mean(tm), c3 = cv(d3), ct = cv(tm), r = corr(d3, tm), sorted = [...ok].sort(idOrder);
   const line = (g, x) => ({ kind: 'line', cats: g.map(p => p.id), series: [['Day-3 survival', g.map(p => p.d3), 'CB8306'], ['Terminal (22-day) survival', g.map(p => p.term), '0E812E']], x, y: 'Survival (%)', pct: true, min: 0, max: 1, maxLabels: 400 });
-  const wtxt = weeks.map(x => `${x.w} (${x.range}): CV ${pc1(x.c3)} day-3 and ${pc1(x.ct)} terminal, r ${rr(x.r)}`).join('; ');
-  const comment = `Hapas recounted at 3 days and transferred to the lake in ${monthLabel(ym)}, each hapa plotted as its own point with its day-3 survival and its 22-day survival. Whole month: day-3 average ${pc1(m3)} (coefficient of variation ${pc1(c3)}), terminal average ${pc1(mt)} (coefficient of variation ${pc1(ct)}); correlation between the two curves r = ${rr(r)}${r == null ? '' : ', ' + (strength(r) === 'no clear' ? 'no clear relationship' : 'a ' + strength(r) + (r < 0 ? ' negative' : '') + ' relationship')}. By week of transfer: ${wtxt}.` + (over ? ` ${over} matched hapa${over > 1 ? 's' : ''} with a survival above 100% (recount or entry error) were left out.` : '');
+  const rel = x => x == null ? 'no correlation (fewer than 3 hapas)' : (strength(x) === 'no clear' ? 'no clear relationship' : 'a ' + strength(x) + (x < 0 ? ' negative' : '') + ' relationship');
+  const wcom = x => `${x.w} (${x.range}): coefficient of variation ${pc1(x.c3)} for day-3 survival and ${pc1(x.ct)} for terminal (22-day) survival; correlation between the two r = ${rr(x.r)}, ${rel(x.r)}.`;
+  const comment = `Hapas recounted at 3 days and transferred to the lake in ${monthLabel(ym)}. Whole month: coefficient of variation ${pc1(c3)} (day-3) and ${pc1(ct)} (terminal); correlation between the two r = ${rr(r)}, ${rel(r)}. By week of transfer: ` + weeks.map(x => `${x.w} (${x.range}) CV ${pc1(x.c3)} and ${pc1(x.ct)}, r ${rr(x.r)}`).join('; ') + '.' + (over ? ` ${over} matched hapa${over > 1 ? 's' : ''} with a survival above 100% (recount or entry error) were left out.` : '');
   return { ...base, n: ok.length, comment,
-    stats: [['Recounted hapas', recounted], ['With 22-day survival', matched.length], ['Day-3 average', pc1(m3)], ['Terminal average', pc1(mt)], ['CV day-3', pc1(c3)], ['CV terminal', pc1(ct)], ['Correlation r', rr(r)]],
-    charts: weeks.map(x => ({ ...line(x.g, 'Pond-hapa, in order of transfer to the lake'), cap: `${x.w}: ${x.range}` })),
-    reportCharts: [line(sorted, 'Pond-hapa, in order of transfer to the lake')],
-    table: { head: ['Week', 'Day-3 avg', 'Terminal avg', 'CV day-3', 'CV terminal', 'Correlation r'], rows: weeks.map(x => [x.w + ' (' + x.range + ')', pc1(x.m3), pc1(x.mt), pc1(x.c3), pc1(x.ct), rr(x.r)]) } };
+    stats: [['Recounted hapas', recounted], ['With 22-day survival', matched.length], ['CV day-3', pc1(c3)], ['CV terminal', pc1(ct)], ['Correlation r', rr(r)]],
+    charts: weeks.map(x => ({ ...line(x.g, 'Pond-hapa, in order of transfer to the lake'), cap: `${x.w}: ${x.range}`, note: wcom(x) })),
+    table: { head: ['Week', 'CV day-3', 'CV terminal', 'Correlation r'], rows: weeks.map(x => [x.w + ' (' + x.range + ')', pc1(x.c3), pc1(x.ct), rr(x.r)]) } };
 }
 
 // average terminal (22-day) survival per month of transfer to the lake (Masterfile, Fingerling Transfer Worksheet tab)
