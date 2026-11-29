@@ -1,18 +1,18 @@
-import { h, clear, num, download } from '../util.js?v=202611290434';
-import { openWorkbook, zipLib } from '../xlsx.js?v=202611290434';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202611290434';
-import { modByKey } from '../state.js?v=202611290434';
-import { toast } from '../util.js?v=202611290434';
-import { detectModules, parseSheet, validate, withHashes } from '../engine.js?v=202611290434';
-import { S, invalidate } from '../state.js?v=202611290434';
-import { db } from '../db.js?v=202611290434';
-import { sha256 } from '../util.js?v=202611290434';
+import { h, clear, num, download } from '../util.js?v=202611290723';
+import { openWorkbook, zipLib } from '../xlsx.js?v=202611290723';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202611290723';
+import { modByKey } from '../state.js?v=202611290723';
+import { toast } from '../util.js?v=202611290723';
+import { detectModules, parseSheet, validate, withHashes } from '../engine.js?v=202611290723';
+import { S, invalidate } from '../state.js?v=202611290723';
+import { db } from '../db.js?v=202611290723';
+import { sha256 } from '../util.js?v=202611290723';
 
 const SEV = { error: 'err', warning: 'warn', info: 'info' };
 // Excel import: drop any number of audit workbooks; every recognised sheet becomes a reviewable card.
 export function importPanel(onlyKey) {
   const root = h('div', {}); const results = h('div', {}); const status = h('div', { class: 'muted mt' });
-  const input = h('input', { type: 'file', accept: '.xlsx,.xlsm', multiple: true, hidden: true });
+  const input = h('input', { type: 'file', accept: '.xlsx,.xlsm,.xls,.xlsb,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel,application/vnd.ms-excel.sheet.binary.macroEnabled.12,application/octet-stream', multiple: true, hidden: true });
   const drop = h('div', { class: 'drop', tabindex: 0, role: 'button', onclick: () => input.click(), onkeydown: e => e.key === 'Enter' && input.click() },
     h('b', {}, 'Drop Excel files here, or click to choose'), h('div', { class: 'muted' }, onlyKey ? 'Sheets for this form are picked out automatically.' : 'All audit files at once: each sheet is recognised and routed to its form automatically.'),
     h('div', { class: 'muted' }, 'Files are read in your browser. Nothing is uploaded until you press “Import”. Re-importing the same data is safe: duplicates are skipped.'));
@@ -21,7 +21,8 @@ export function importPanel(onlyKey) {
   drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); handle([...e.dataTransfer.files]); });
   input.onchange = () => handle([...input.files]);
   async function handle(files) {
-    files = files.filter(f => /\.xlsx?m?$/i.test(f.name)); if (!files.length) return toast('Only .xlsx files are supported. Save .xls files as .xlsx first.');
+    { const bin = files.filter(f => /\.(xlsb|xls)$/i.test(f.name)); if (bin.length) toast(bin.map(f => f.name).join(', ') + ' is an older/binary Excel format. In Excel use File > Save As > Excel Workbook (*.xlsx), then import the .xlsx copy.'); }
+    files = files.filter(f => /\.xlsx?m?$/i.test(f.name) && !/\.xls$/i.test(f.name)); if (!files.length) return toast('Only .xlsx files are supported. Save .xls / .xlsb files as .xlsx (Excel: File > Save As > Excel Workbook) first.');
     for (const f of files) {
       status.textContent = `Reading ${f.name}…`;
       try {

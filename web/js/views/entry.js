@@ -1,14 +1,14 @@
-import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202611290434';
-import { S, ensure, invalidate, modByKey } from '../state.js?v=202611290434';
-import { db } from '../db.js?v=202611290434';
-import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202611290434';
-import { importPanel, batchesPanel } from './import.js?v=202611290434';
-import { table } from './common.js?v=202611290434';
-import { zipLib } from '../xlsx.js?v=202611290434';
-import * as FS from '../folder-sync.js?v=202611290434';
-import * as GS from '../graph-sync.js?v=202611290434';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202611290434';
-import { download } from '../util.js?v=202611290434';
+import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202611290723';
+import { S, ensure, invalidate, modByKey } from '../state.js?v=202611290723';
+import { db } from '../db.js?v=202611290723';
+import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202611290723';
+import { importPanel, batchesPanel } from './import.js?v=202611290723';
+import { table } from './common.js?v=202611290723';
+import { zipLib } from '../xlsx.js?v=202611290723';
+import * as FS from '../folder-sync.js?v=202611290723';
+import * as GS from '../graph-sync.js?v=202611290723';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202611290723';
+import { download } from '../util.js?v=202611290723';
 
 const GROUPS = ['Incubation', 'Eggs', 'Fry', 'Nursery', 'Broodstock'];
 let current = 'ALL', tab = 'form';
@@ -175,11 +175,12 @@ async function setupDialog() {
 // Every sheet is recognised from the module markers (same as the folder sync), so any audit workbook works, including "VF Hatchery Masterfile.xlsx",
 // "VF 3-Day pond Survival.xlsx" and "VF Egg Collection Monitoring Data.xlsx". Re-choosing a file is safe: existing rows are skipped.
 async function pickAndPush(onProgress = () => { }) {
-  const inp = h('input', { type: 'file', accept: '.xlsx,.xlsm', multiple: true, style: 'display:none' }); document.body.append(inp);
+  const inp = h('input', { type: 'file', accept: '.xlsx,.xlsm,.xls,.xlsb,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel,application/vnd.ms-excel.sheet.binary.macroEnabled.12,application/octet-stream', multiple: true, style: 'display:none' }); document.body.append(inp);
   const files = await new Promise(res => { inp.onchange = () => res([...inp.files]); inp.addEventListener('cancel', () => res([])); inp.click(); }); inp.remove();
   if (!files.length) { toast('No file chosen. Pick the workbooks from your synced folder, e.g. "VF Hatchery Masterfile.xlsx".', true); return null; }
   const out = { files: 0, imported: [], problems: [], unchanged: 0 };
   for (const f of files) {
+    if (/\.(xlsb|xls)$/i.test(f.name)) { out.problems.push(`${f.name}: binary Excel format. In Excel use File > Save As > Excel Workbook (*.xlsx) and pick that copy`); continue; }
     if (f.size > 60e6) { out.problems.push(`${f.name}: over 60 MB`); continue; }
     try { onProgress(`Reading ${f.name}…`); const buf = await f.arrayBuffer(), hash = await FS.sha256Hex(buf); out.files++; const n = out.imported.length; await FS.ingest(f.name, buf, hash, out, onProgress); if (out.imported.length === n) out.problems.push(`${f.name}: no sheet in it matched a known audit format (or the file is protected by a sensitivity label: save a copy without the label)`); }
     catch (e) { out.problems.push(`${f.name}: ${e.message}`); }
