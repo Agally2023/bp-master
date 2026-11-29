@@ -1,7 +1,7 @@
-import { h, pct } from '../util.js?v=202611290729';
-import { lineChart, barChart } from '../charts.js?v=202611290729';
-import { table, kpi, card } from './common.js?v=202611290729';
-import * as A from '../analytics.js?v=202611290729';
+import { h, pct } from '../util.js?v=202611290734';
+import { lineChart, barChart } from '../charts.js?v=202611290734';
+import { table, kpi, card } from './common.js?v=202611290734';
+import * as A from '../analytics.js?v=202611290734';
 // Blocks shared by the dashboard and the report preview.
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const has = a => (a || []).some(v => v != null);
@@ -80,9 +80,5 @@ export function saltBlocks(a) {
   if (a.bands.length) out.push(card('Salt concentration and terminal survival',
     pctChart({ labels: a.bands.map(x => `${x.band} (n=${x.n})`), series: [{ name: 'Mean terminal survival', values: a.bands.map(x => x.mean), color: G }], xTitle: 'Salt concentration band (ppt)', yTitle: 'Terminal survival (%)' }),
     h('div', { class: 'note' }, 'Terminal (22-day) survival of the hapas that had a salt bath, grouped by the concentration used.')));
-  if (a.ponds.length) out.push(card('Pond performance at terminal survival (22 days)',
-    h('div', { class: 'kpis' }, kpi('Mean terminal survival', pc(a.mean), { cls: 'green' }), kpi('Best pond', `${a.ponds[0].pond} ${pc(a.ponds[0].mean)}`), kpi('Lowest pond', `${a.ponds.at(-1).pond} ${pc(a.ponds.at(-1).mean)}`, { cls: 'red' }), kpi('Hapas transferred', a.nLake), kpi('Selected period', a.cur.surv == null ? '–' : pc(a.cur.surv), { note: a.cur.nLake + ' hapas' })),
-    pctChart({ labels: a.ponds.slice(0, 30).map(x => `${x.pond} (${x.n})`), series: [{ name: 'Mean terminal survival', values: a.ponds.slice(0, 30).map(x => x.mean), color: G }], xTitle: 'Pond (hapas)', yTitle: 'Terminal survival (%)' }),
-    a.per.surv.filter(v => v != null).length > 1 ? lineChart({ labels: a.per.labels, series: [{ name: 'Mean terminal survival', values: a.per.surv, color: B }], xTitle: 'ISO week', yTitle: 'Terminal survival (%)', fmt: v => (v * 100).toFixed(0) + '%', min: 0 }) : null));
   return out;
 }

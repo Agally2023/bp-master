@@ -1,9 +1,9 @@
-import { h, clear, toast } from '../util.js?v=202611290729';
-import { db } from '../db.js?v=202611290729';
-import { S, ensure } from '../state.js?v=202611290729';
-import { recountMonths, recountTerminal, monthLabel, terminalByMonth } from '../recount.js?v=202611290729';
-import { lineChart } from '../charts.js?v=202611290729';
-import { chartEl, specOf, statKey } from './statistics.js?v=202611290729';
+import { h, clear, toast } from '../util.js?v=202611290734';
+import { db } from '../db.js?v=202611290734';
+import { S, ensure } from '../state.js?v=202611290734';
+import { recountMonths, recountTerminal, monthLabel, terminalByMonth, pondsByMonth } from '../recount.js?v=202611290734';
+import { lineChart, barChart } from '../charts.js?v=202611290734';
+import { chartEl, specOf, statKey } from './statistics.js?v=202611290734';
 const KEYS = ['day3_recounts', 'transfer_to_lake', 'salt_bath'];
 const ID = 'recount_terminal';
 // One card: month picker, KPI chips, one graph (day-3 vs terminal survival per hapa) and an editable "Hypothesis:" comment.
@@ -41,4 +41,22 @@ export async function terminalTrendCard({ y }) {
   box.append(lineChart({ labels: t.map(x => lab(x.ym)), series: [{ name: 'Average terminal survival', values: t.map(x => x.avg), color: '#0E812E' }], xTitle: 'Month of transfer to the lake', yTitle: 'Average 22-day survival (%)', min: 0, max: 1, fmt: v => (v * 100).toFixed(0) + '%', valueLabels: true, maxLabels: 36, joinGaps: true }),
     h('div', { class: 'note' }, 'Each point is the average terminal survival of the hapas transferred in that month (' + t.reduce((a, x) => a + x.n, 0) + ' hapas, survival above 100% excluded). Source: VF Hatchery Masterfile, Fingerling Transfer Worksheet tab.'));
   return box;
+}
+
+// Pond performance at terminal survival, one month at a time (dashboard): month picker, KPIs, one bar per pond
+export async function pondMonthCard({ y }) {
+  const raw = await ensure(['transfer_to_lake', 'salt_bath'], y - 1, false), by = pondsByMonth(raw), months = [...by.keys()].sort().reverse(), box = h('div', { class: 'card' });
+  const sel = h('select', { 'aria-label': 'Month' }, ...months.map(m => h('option', { value: m }, monthLabel(m))));
+  box.append(h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, 'Pond performance at terminal survival (22 days), by month'), h('span', { class: 'sp' }), months.length ? h('label', { class: 'muted' }, 'Month ', sel) : null));
+  const body = h('div', {}); box.append(body);
+  if (!months.length) { body.append(h('p', { class: 'muted' }, 'No terminal survival yet. Import the VF Hatchery Masterfile (Fingerling Transfer Worksheet tab).')); return box; }
+  const pc = v => (v * 100).toFixed(1) + '%';
+  const draw = () => {
+    clear(body); const rs = by.get(sel.value), g = new Map(); for (const r of rs) (g.get(r.pond) || g.set(r.pond, []).get(r.pond)).push(r.v);
+    const ponds = [...g].map(([pond, v]) => ({ pond, n: v.length, mean: v.reduce((a, b) => a + b, 0) / v.length })).sort((a, b) => b.mean - a.mean), all = rs.map(r => r.v), mean = all.reduce((a, b) => a + b, 0) / all.length, fromBath = rs.filter(r => r.via !== 'Masterfile').length;
+    body.append(h('div', { class: 'kpis' }, h('div', { class: 'kpi green' }, h('div', { class: 'v' }, pc(mean)), h('div', { class: 'l' }, 'Mean terminal survival')), h('div', { class: 'kpi' }, h('div', { class: 'v' }, ponds[0].pond + ' ' + pc(ponds[0].mean)), h('div', { class: 'l' }, 'Best pond')), h('div', { class: 'kpi red' }, h('div', { class: 'v' }, ponds.at(-1).pond + ' ' + pc(ponds.at(-1).mean)), h('div', { class: 'l' }, 'Lowest pond')), h('div', { class: 'kpi' }, h('div', { class: 'v' }, String(all.length)), h('div', { class: 'l' }, 'Hapas transferred'))),
+      barChart({ labels: ponds.map(x => `${x.pond} (${x.n})`), series: [{ name: 'Mean terminal survival', values: ponds.map(x => x.mean), color: '#0E812E' }], xTitle: 'Pond (hapas)', yTitle: 'Terminal survival (%)', fmt: v => (v * 100).toFixed(0) + '%', min: 0, valueLabels: true, maxLabels: 40 }),
+      h('div', { class: 'note' }, `${monthLabel(sel.value)}: hapas transferred to the lake in the month, survival above 100% excluded. Source: VF Hatchery Masterfile, Fingerling Transfer Worksheet tab${fromBath ? `; ${fromBath} hapa(s) taken from the salt-bath file because the Masterfile does not have them yet` : ''}.`));
+  };
+  sel.onchange = draw; draw(); return box;
 }
