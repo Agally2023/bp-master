@@ -1,12 +1,12 @@
-import { h, clear, toast } from '../util.js?v=202611290958';
-import { db } from '../db.js?v=202611290958';
-import { S, ensure } from '../state.js?v=202611290958';
-import { recountMonths, recountTerminal, monthLabel, terminalByMonth, pondsByMonth } from '../recount.js?v=202611290958';
-import { lineChart, barChart } from '../charts.js?v=202611290958';
-import { chartEl, specOf, statKey } from './statistics.js?v=202611290958';
+import { h, clear, toast } from '../util.js?v=202611291004';
+import { db } from '../db.js?v=202611291004';
+import { S, ensure } from '../state.js?v=202611291004';
+import { recountMonths, recountTerminal, monthLabel, terminalByMonth, pondsByMonth } from '../recount.js?v=202611291004';
+import { lineChart, barChart } from '../charts.js?v=202611291004';
+import { chartEl, specOf, statKey } from './statistics.js?v=202611291004';
 const KEYS = ['day3_recounts', 'transfer_to_lake', 'salt_bath'];
 const ID = 'recount_terminal';
-const scrollChart = (charts, title) => h('div', { style: 'overflow-x:auto' }, ...charts.map(c => { const e = chartEl({ ...c, title }); if (c.w && c.w > 520) e.style.minWidth = c.w + 'px'; return e; }));   // wide graphs scroll sideways so every unit stays readable
+const scrollChart = (charts, title) => h('div', { style: 'overflow-x:auto' }, ...charts.flatMap(c => { const e = chartEl({ ...c, title: c.cap || title }); if (c.w && c.w > 520) e.style.minWidth = c.w + 'px'; return [c.cap ? h('h3', { style: 'margin:12px 0 2px' }, c.cap) : null, e]; }));   // wide graphs scroll sideways so every unit stays readable
 // One card: month picker, KPI chips, one graph (day-3 vs terminal survival per hapa) and an editable comment.
 // In the Reports tab (R given) the comment is saved with the report and the graph goes on the PowerPoint (ticked by default).
 export async function recountCard({ y, R = null, canEdit = false, locked = false }) {
