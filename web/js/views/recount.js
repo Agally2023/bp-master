@@ -1,8 +1,9 @@
-import { h, clear, toast } from '../util.js?v=202611271202';
-import { db } from '../db.js?v=202611271202';
-import { S, ensure } from '../state.js?v=202611271202';
-import { recountMonths, recountTerminal, monthLabel } from '../recount.js?v=202611271202';
-import { chartEl, specOf, statKey } from './statistics.js?v=202611271202';
+import { h, clear, toast } from '../util.js?v=202611290434';
+import { db } from '../db.js?v=202611290434';
+import { S, ensure } from '../state.js?v=202611290434';
+import { recountMonths, recountTerminal, monthLabel, terminalByMonth } from '../recount.js?v=202611290434';
+import { lineChart } from '../charts.js?v=202611290434';
+import { chartEl, specOf, statKey } from './statistics.js?v=202611290434';
 const KEYS = ['day3_recounts', 'transfer_to_lake', 'salt_bath'];
 const ID = 'recount_terminal';
 // One card: month picker, KPI chips, one graph (day-3 vs terminal survival per hapa) and an editable "Hypothesis:" comment.
@@ -23,10 +24,21 @@ export async function recountCard({ y, R = null, canEdit = false, locked = false
     const save = async () => { try { await db.saveSection(R.report.id, key, { include: inc.checked, comment: text.value, payload: inc.checked ? { ...specOf(a, text.value), ym } : { ym } }); const rec = { section_key: key, include: inc.checked, comment: text.value, payload: { ym } }; const i = R.sections.findIndex(s => s.section_key === key); i < 0 ? R.sections.push(rec) : R.sections[i] = rec; } catch (e) { toast('Could not save: ' + e.message, true); } };
     let t; if (editable) { inc.onchange = save; text.oninput = () => { clearTimeout(t); t = setTimeout(save, 800); }; if (!sv) save(); }   // reports include it automatically; untick to leave it out
     body.append(h('p', { class: 'muted' }, 'Objective: ' + a.objective), h('div', { class: 'statchips' }, h('span', { class: 'chip' }, 'n = ' + (a.n ?? '–')), ...a.stats.map(([k, v]) => h('span', { class: 'chip' }, h('b', {}, k + ': '), String(v)))),
-      a.chart ? chartEl({ ...a.chart, title: a.title }) : null,
+      a.charts ? h('div', { class: 'grid g2' }, ...a.charts.map(c => chartEl(c))) : null,   // day-3 and terminal survival as two line graphs side by side
       a.table ? h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, ...a.table.head.map(x => h('th', {}, x)))), h('tbody', {}, ...a.table.rows.map(r => h('tr', {}, ...r.map(v => h('td', {}, String(v ?? '–'))))))) : null,
       R ? h('label', { class: 'f' }, 'Comment (editable, begins with the hypothesis)', text) : h('div', { class: 'note' }, a.comment),
       inc ? h('label', { class: 'muted' }, inc, ' on the PowerPoint (graph, comment and table)') : null);
   };
   sel.onchange = draw; await draw(); return box;
+}
+
+// Average terminal (22-day) survival per month (dashboard)
+export async function terminalTrendCard({ y }) {
+  const raw = await ensure(['transfer_to_lake'], y - 1, false), t = terminalByMonth(raw), box = h('div', { class: 'card' });
+  box.append(h('h2', { style: 'margin:0 0 6px' }, 'Average terminal (22-day) survival per month'));
+  if (!t.length) { box.append(h('p', { class: 'muted' }, 'No terminal survival yet. Import the VF Hatchery Masterfile (Fingerling Transfer Worksheet tab).')); return box; }
+  const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], lab = ym => MS[+ym.slice(5) - 1] + ' ' + ym.slice(2, 4);
+  box.append(lineChart({ labels: t.map(x => lab(x.ym)), series: [{ name: 'Average terminal survival', values: t.map(x => x.avg), color: '#0E812E' }], xTitle: 'Month of transfer to the lake', yTitle: 'Average 22-day survival (%)', min: 0, max: 1, fmt: v => (v * 100).toFixed(0) + '%', valueLabels: true, maxLabels: 36, joinGaps: true }),
+    h('div', { class: 'note' }, 'Each point is the average terminal survival of the hapas transferred in that month (' + t.reduce((a, x) => a + x.n, 0) + ' hapas, survival above 100% excluded). Source: VF Hatchery Masterfile, Fingerling Transfer Worksheet tab.'));
+  return box;
 }

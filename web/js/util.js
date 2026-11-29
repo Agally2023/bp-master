@@ -63,6 +63,11 @@ export function download(name, blob) {
         await Sh.share({ title: name, url: f.uri, dialogTitle: 'Save or share ' + name });
       } catch (e) {
         const msg = String(e && e.message || e); if (/cancel/i.test(msg)) return;
+        try {   // sharing failed: save straight into the phone's Documents folder instead
+          const FS2 = (C.Plugins || {}).Filesystem; if (!FS2?.writeFile) throw e;
+          const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+          await FS2.writeFile({ path: name, data: b64, directory: 'DOCUMENTS', recursive: true }); alert(name + ' saved in the Documents folder of this phone.'); return;
+        } catch (e2) { /* fall through to the message below */ }
         alert('Could not save ' + name + ' (' + (msg === 'NOPLUGIN' ? 'this Android app build cannot save files yet: install the latest BP-Master.apk' : msg) + ').');
       }
     })();

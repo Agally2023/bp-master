@@ -1,7 +1,7 @@
 // Day-3 recounts vs terminal (22-day) survival of the same hapas, by month.
 // Day-3 survival: 3-Day Pond Survival (Recounts). Terminal survival: VF Hatchery Masterfile, Fingerling Transfer Worksheet tab (matched on pond + hapa, the transfer
 // following the recount); the salt-bath file's terminal survival fills in hapas that are not in the Masterfile yet.
-import * as T from './stats.js?v=202611271202';
+import * as T from './stats.js?v=202611290434';
 const { fp, fn, fpc, describe } = T;
 const num = v => { if (v == null || v === '') return null; const x = Number(String(v).replace(/[^0-9.\-eE]/g, '')); return Number.isFinite(x) ? x : null; };
 const frac = v => { const x = num(v); return x == null ? null : x > 1.5 ? x / 100 : x; };
@@ -47,6 +47,14 @@ export function recountTerminal(D, ym) {
     + (over ? `${over} matched hapa${over > 1 ? 's' : ''} with a survival above 100% (recount or entry error) were left out.` : '');
   return { ...base, n: ok.length, comment: comment.trim(),
     stats: [['Hapas recounted', recounted], ['Matched', matched.length], ['Median day-3', fpc(md3)], ['Median terminal', fpc(mtm)], ['Median loss', `${(mloss * 100).toFixed(1)} pts`], ['Wilcoxon p', pv(wp.p) ?? '–'], ['Spearman rho', fn(sp.rho)]],
-    chart: { kind: 'bar', cats: shown.map(p => p.id), series: [['Day-3 survival', shown.map(p => p.d3), 'CB8306'], ['Terminal (22-day) survival', shown.map(p => p.term), '0E812E']], x: 'Hapa (pond-hapa)' + (sorted.length > cap ? `, ${cap} of ${sorted.length} shown, sorted by day-3 survival` : ', sorted by day-3 survival'), y: 'Survival (%)', pct: true, min: 0, max: 1 },
+    charts: [{ kind: 'line', cats: shown.map(p => p.id), series: [['Day-3 survival', shown.map(p => p.d3), 'CB8306']], x: 'Hapa (pond-hapa)' + (sorted.length > cap ? `, ${cap} of ${sorted.length} shown, sorted by day-3 survival` : ', sorted by day-3 survival'), y: 'Day-3 survival (%)', pct: true, min: 0, max: 1, title: 'Day-3 survival' },
+      { kind: 'line', cats: shown.map(p => p.id), series: [['Terminal (22-day) survival', shown.map(p => p.term), '0E812E']], x: 'Hapa (pond-hapa), same order', y: 'Terminal (22-day) survival (%)', pct: true, min: 0, max: 1, title: 'Terminal (22-day) survival' }],
     table: { head: ['Hapa', 'Day-3', 'Terminal', 'Change (pts)'], rows: sorted.slice(0, 12).map(p => [p.id, fpc(p.d3), fpc(p.term), ((p.term - p.d3) * 100).toFixed(1)]) } };
+}
+
+// average terminal (22-day) survival per month of transfer to the lake (Masterfile, Fingerling Transfer Worksheet tab)
+export function terminalByMonth(D) {
+  const m = new Map();
+  for (const r of D.transfer_to_lake || []) { const v = frac(r.survival), ym = String(r.date_stocked_to_lake || '').slice(0, 7); if (v == null || v <= 0 || v > 1 || !/^\d{4}-\d\d$/.test(ym)) continue; const o = m.get(ym) || { sum: 0, n: 0 }; o.sum += v; o.n++; m.set(ym, o); }
+  return [...m.keys()].sort().map(ym => ({ ym, avg: m.get(ym).sum / m.get(ym).n, n: m.get(ym).n }));
 }
