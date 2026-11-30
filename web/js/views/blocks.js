@@ -1,7 +1,7 @@
-import { h, pct } from '../util.js?v=202611301203';
-import { lineChart, barChart } from '../charts.js?v=202611301203';
-import { table, kpi, card } from './common.js?v=202611301203';
-import * as A from '../analytics.js?v=202611301203';
+import { h, pct } from '../util.js?v=202611301210';
+import { lineChart, barChart } from '../charts.js?v=202611301210';
+import { table, kpi, card } from './common.js?v=202611301210';
+import * as A from '../analytics.js?v=202611301210';
 // Blocks shared by the dashboard and the report preview.
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const has = a => (a || []).some(v => v != null);
@@ -33,7 +33,7 @@ export function flipMatrixBlocks(fl) {
     if (!all.length) return h('div', { class: 'note' }, `${label}: no flips started in the ${windowText}.`);
     const parts = chunks(all, 8);
     return h('div', {}, ...parts.map((P, i) => h('div', { class: i ? 'mt' : '' }, h('h4', {}, `Days Late Summary: ${label} ponds` + (parts.length > 1 ? ` (${i + 1}/${parts.length})` : '')),
-      table(['Stage', 'Expected (days)', ...P.map(r => r.pond)], st.map(x => [x.name, x.expected, ...P.map(r => { const v = r.stage_days?.[x.name]; return v == null || v < 0 ? '-' : { v: Math.max(0, v - x.expected), cls: v > x.expected ? 'late' : '' }; })]), { num: P.map((_, j) => j + 1) }))),
+      table(['Stage', 'Expected (days)', ...P.map(r => r.pond)], [['Flipped (week)', '', ...P.map(r => 'W' + r.iso_week)], ...st.map(x => [x.name, x.expected, ...P.map(r => { const v = r.stage_days?.[x.name]; return v == null || v < 0 ? '-' : { v: Math.max(0, v - x.expected), cls: v > x.expected ? 'late' : '' }; })])], { num: P.map((_, j) => j + 1) }))),
       h('div', { class: 'note' }, `Every flip started in the ${windowText}: ${total} pond${total === 1 ? '' : 's'}, most delayed first. Days late = days taken minus expected days (red = late).`));
   });
 }

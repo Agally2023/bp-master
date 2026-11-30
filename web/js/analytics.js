@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202611301203';
+import { S } from './state.js?v=202611301210';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202611301203';
-import { MONTHS, dayShort } from './period.js?v=202611301203';
+import { mean, sum, weekRange } from './util.js?v=202611301210';
+import { MONTHS, dayShort } from './period.js?v=202611301210';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -225,7 +225,10 @@ function flipComplete(r, st, asOf) {
 }
 export function flips(data, y, w) {
   const defs = S.reg?.modules.find(m => m.key === 'pond_flips')?.stages || {};
-  const rows = data.pond_flips || [], inw = rows.filter(r => r.iso_year === y && r.iso_week === w);
+  // one flip = one pond + kind + scheduled date: the sheet is imported again as stages are completed, so the records of one flip are merged (the fullest record wins, the others fill gaps) and impossible values (date-arithmetic leftovers) are dropped
+  const byFlip = new Map(); for (const r of data.pond_flips || []) { const k = [String(r.kind).toLowerCase(), r.pond, r.scheduled].join('|'); (byFlip.get(k) || byFlip.set(k, []).get(k)).push(r); }
+  const rows = [...byFlip.values()].map(g => { const sd = {}; for (const r of [...g].sort((a, b) => Object.keys(a.stage_days || {}).length - Object.keys(b.stage_days || {}).length)) for (const [n, v] of Object.entries(r.stage_days || {})) if (Number.isFinite(Number(v)) && Math.abs(Number(v)) <= 366) sd[n] = Number(v); return { ...g[0], stage_days: sd }; });
+  const inw = rows.filter(r => r.iso_year === y && r.iso_week === w);
   const { sun } = weekRange(y, w), asOf = new Date(Math.min(Date.now(), sun.getTime()));
   const stOf = r => defs[String(r.kind).toLowerCase()] || [];
   const prog = rows.map(r => {
@@ -235,9 +238,11 @@ export function flips(data, y, w) {
       complete: flipComplete(r, st, asOf), over: st.filter(x => (r.stage_days?.[x.name] ?? 0) > x.expected).map(x => ({ stage: x.name, days: r.stage_days[x.name], exp: x.expected })) };
   }).filter(r => r.total && !r.complete).sort((a, b) => a.kind.localeCompare(b.kind) || String(a.scheduled).localeCompare(String(b.scheduled)));
   // Days Late Summary: only flips started in the latest 3 weeks (week view) or in the selected month/day, calculated from the Nursery and Broodstock flipping records.
-  const from = new Date(weekRange(y, w).mon.getTime() - 14 * DAY), inWin = r => r.scheduled && new Date(r.scheduled + 'T00:00:00Z') >= from && new Date(r.scheduled + 'T00:00:00Z') <= sun;   // always the present week and the two before it
+  // window = the present week and the three weeks before it. The present week is the selected week, or the latest week that has any flip when nothing is scheduled yet in the selected one
+  const lastSched = rows.map(r => r.scheduled).filter(d => d && new Date(d + 'T00:00:00Z') <= sun).sort().at(-1), lastDay = lastSched ? new Date(lastSched + 'T00:00:00Z') : sun, anchor = lastDay.getTime() > sun.getTime() - 6 * DAY ? sun : lastDay;
+  const anchorMon = new Date(anchor.getTime() - ((anchor.getUTCDay() + 6) % 7) * DAY), from = new Date(anchorMon.getTime() - 21 * DAY), to = new Date(anchorMon.getTime() + 6 * DAY), inWin = r => r.scheduled && new Date(r.scheduled + 'T00:00:00Z') >= from && new Date(r.scheduled + 'T00:00:00Z') <= to;
   const fd = d => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' });
-  const windowText = `latest 3 weeks (${fd(from)} to ${fd(sun)})`;
+  const windowText = `present week and the 3 weeks before it (${fd(from)} to ${fd(to)})`;
   const matrix = Object.fromEntries(['nursery', 'broodstock'].map(kind => {
     const st = defs[kind] || [], sel = rows.filter(r => String(r.kind).toLowerCase() === kind && inWin(r));
     const latest = new Map(); for (const r of sel) { const c = latest.get(r.pond); if (!c || String(r.scheduled) > String(c.scheduled) || (r.scheduled === c.scheduled && Object.keys(r.stage_days || {}).length >= Object.keys(c.stage_days || {}).length)) latest.set(r.pond, r); }
