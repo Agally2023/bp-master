@@ -67,10 +67,10 @@ class SupabaseDB {
   _h(extra) { return { apikey: this.key, Authorization: 'Bearer ' + (this.tok || this.key), 'Content-Type': 'application/json', ...extra }; }
   async _f(path, opt = {}) {
     if (this.tok && Date.now() > this.exp - 60000 && this.refresh_token && !opt.noRefresh) await this._refresh();
-    let r; const get = !opt.method || opt.method === 'GET';
+    let r; const get = (!opt.method || opt.method === 'GET') || !!opt.retry;   // opt.retry marks an idempotent write (imports skip rows already stored)
     for (let a = 0; ; a++) {   // a dropped connection ("Failed to fetch", common on mobile data) is retried for reads
       try { r = await fetch(this.base + path, { ...opt, headers: this._h(opt.headers) }); break; }
-      catch (e) { if (!get || a >= 2) throw new Error('Could not reach the server. Check your connection and try again.'); await new Promise(res => setTimeout(res, 600 * (a + 1))); }
+      catch (e) { if (!get || a >= 3) throw new Error('Could not reach the server. Check your connection and try again.'); await new Promise(res => setTimeout(res, 600 * (a + 1))); }
     }
     if (!r.ok) { let m = r.statusText; try { const j = await r.json(); m = j.msg || j.message || j.error_description || j.error || m; } catch { } throw new Error(m || ('HTTP ' + r.status)); }
     return r;
@@ -158,8 +158,8 @@ class SupabaseDB {
     return { rows, total: Number.isFinite(total) ? total : rows.length };
   }
   async insert(table, rows, o = {}) {
-    const merge = o.merge && this.user?.role === 'admin'; let n = 0, u = 0; for (let i = 0; i < rows.length; i += 400) {
-      const r = await this._f(`/rest/v1/${P}${table}?on_conflict=row_hash&select=row_hash`, { method: 'POST', headers: { Prefer: (merge ? 'resolution=merge-duplicates' : 'resolution=ignore-duplicates') + ',return=representation' }, body: JSON.stringify(rows.slice(i, i + 400)) });
+    const merge = o.merge && this.user?.role === 'admin'; let n = 0, u = 0; for (let i = 0; i < rows.length; i += 200) {
+      const r = await this._f(`/rest/v1/${P}${table}?on_conflict=row_hash&select=row_hash`, { method: 'POST', headers: { Prefer: (merge ? 'resolution=merge-duplicates' : 'resolution=ignore-duplicates') + ',return=representation' }, body: JSON.stringify(rows.slice(i, i + 200)), retry: true });
       const j = await r.json(); n += j.length;
     }
     return merge ? { inserted: n, updated: 0, skipped: rows.length - n, note: 'merged' } : { inserted: n, updated: 0, skipped: rows.length - n };
