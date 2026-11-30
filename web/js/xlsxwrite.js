@@ -49,7 +49,7 @@ export async function buildXlsx(JSZip, sheets, logo) {
     s.rows.forEach((r, ri) => {
       const rn = FIRST + ri;
       rows += `<row r="${rn}" ht="16.9" customHeight="1">` + s.cols.map((c, i) => {
-        const v = r[i]; if (v == null || v === '') return '';
+        const v = r[i]; if (v == null || v === '') return cell(rn, colOf(i), xfId(0, 0, 0, 0, 'left'), 'N/A', true);   // exports never contain empty cells
         const h = i === 0 ? 'left' : 'right', font = c.kind === 'text' || c.calc ? 0 : 3;
         if (c.kind === 'date') return /^\d{4}-\d{2}-\d{2}/.test(v) ? cell(rn, colOf(i), xfId(font, 0, 0, NFID.date, h), Date.UTC(+v.slice(0, 4), +v.slice(5, 7) - 1, +v.slice(8, 10)) / 864e5 + 25569) : cell(rn, colOf(i), xfId(0, 0, 0, 0, 'left'), v, true);
         if (c.kind !== 'text' && typeof v === 'number' && isFinite(v)) return cell(rn, colOf(i), xfId(font, 0, 0, NFID[c.kind], h), v);
