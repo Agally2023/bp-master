@@ -1,7 +1,7 @@
 // Day-3 recounts vs terminal (22-day) survival of the same hapas, by month.
 // Day-3 survival: 3-Day Pond Survival (Recounts). Terminal survival: VF Hatchery Masterfile, Fingerling Transfer Worksheet tab (matched on pond + hapa, the transfer
 // following the recount); the salt-bath file's terminal survival fills in hapas that are not in the Masterfile yet.
-import * as T from './stats.js?v=202611301712';
+import * as T from './stats.js?v=202611301801';
 const { fp, fn, fpc, describe } = T;
 const num = v => { if (v == null || v === '') return null; const x = Number(String(v).replace(/[^0-9.\-eE]/g, '')); return Number.isFinite(x) ? x : null; };
 const frac = v => { const x = num(v); return x == null ? null : x > 1.5 ? x / 100 : x; };
@@ -76,9 +76,9 @@ export function terminalByMonth(D) {
 
 // terminal survival by pond for each month of transfer to the lake (Masterfile; the salt-bath file fills in hapas that are not in the Masterfile yet)
 export function pondsByMonth(D) {
-  const seen = new Set(), rows = [], add = (pond, hapa, ym, v, via) => { if (v == null || v <= 0 || v > 1 || !/^\d{4}-\d\d$/.test(ym) || !pond) return; rows.push({ pond: String(pond).trim().toUpperCase(), ym, v, via }); };
-  for (const r of D.transfer_to_lake || []) { const ym = String(r.date_stocked_to_lake || '').slice(0, 7); seen.add(key(r.pond, r.hapa_no) + '|' + ym); add(r.pond, r.hapa_no, ym, frac(r.survival), 'Masterfile'); }
-  for (const r of D.salt_bath || []) { const d = day(r.stocking_date || r.date_treated); if (d == null) continue; const ym = new Date((d + 22) * 864e5).toISOString().slice(0, 7); if (seen.has(key(r.pond, r.hapa_no) + '|' + ym)) continue; add(r.pond, r.hapa_no, ym, frac(r.terminal_survival), 'Salt bath file'); }
+  const seen = new Set(), rows = [], add = (pond, hapa, ym, v, via, dt) => { if (v == null || v <= 0 || v > 1 || !/^\d{4}-\d\d$/.test(ym) || !pond) return; rows.push({ pond: String(pond).trim().toUpperCase(), hapa, ym, v, via, dt }); };
+  for (const r of D.transfer_to_lake || []) { const ym = String(r.date_stocked_to_lake || '').slice(0, 7); seen.add(key(r.pond, r.hapa_no) + '|' + ym); add(r.pond, r.hapa_no, ym, frac(r.survival), 'Masterfile', String(r.date_stocked_to_lake || '').slice(0, 10)); }
+  for (const r of D.salt_bath || []) { const d = day(r.stocking_date || r.date_treated); if (d == null) continue; const ym = new Date((d + 22) * 864e5).toISOString().slice(0, 7); if (seen.has(key(r.pond, r.hapa_no) + '|' + ym)) continue; add(r.pond, r.hapa_no, ym, frac(r.terminal_survival), 'Salt bath file', new Date((d + 22) * 864e5).toISOString().slice(0, 10)); }
   const by = new Map(); for (const r of rows) { (by.get(r.ym) || by.set(r.ym, []).get(r.ym)).push(r); }
   return by;
 }

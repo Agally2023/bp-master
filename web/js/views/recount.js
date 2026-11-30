@@ -1,9 +1,10 @@
-import { h, clear, toast } from '../util.js?v=202611301712';
-import { db } from '../db.js?v=202611301712';
-import { S, ensure } from '../state.js?v=202611301712';
-import { recountMonths, recountTerminal, monthLabel, terminalByMonth, pondsByMonth } from '../recount.js?v=202611301712';
-import { lineChart, barChart } from '../charts.js?v=202611301712';
-import { chartEl, specOf, statKey } from './statistics.js?v=202611301712';
+import { h, clear, toast } from '../util.js?v=202611301801';
+import { db } from '../db.js?v=202611301801';
+import { S, ensure } from '../state.js?v=202611301801';
+import { recountMonths, recountTerminal, monthLabel, terminalByMonth, pondsByMonth } from '../recount.js?v=202611301801';
+import { lineChart, barChart } from '../charts.js?v=202611301801';
+import { table } from './common.js?v=202611301801';
+import { chartEl, specOf, statKey } from './statistics.js?v=202611301801';
 const KEYS = ['day3_recounts', 'transfer_to_lake', 'salt_bath'];
 const ID = 'recount_terminal';
 const scrollChart = (charts, title) => h('div', { style: 'overflow-x:auto' }, ...charts.flatMap(c => { const e = chartEl({ ...c, title: c.cap || title }); if (c.w && c.w > 520) e.style.minWidth = c.w + 'px'; return [c.cap ? h('h3', { style: 'margin:12px 0 2px' }, c.cap) : null, e, c.note ? h('p', { class: 'note', style: 'margin:2px 0 8px' }, c.note) : null]; }));   // wide graphs scroll sideways so every unit stays readable
@@ -59,6 +60,8 @@ export async function pondMonthCard({ y }) {
     const ponds = [...g].map(([pond, v]) => ({ pond, n: v.length, mean: v.reduce((a, b) => a + b, 0) / v.length })).sort((a, b) => b.mean - a.mean), all = rs.map(r => r.v), mean = all.reduce((a, b) => a + b, 0) / all.length, fromBath = rs.filter(r => r.via !== 'Masterfile').length;
     body.append(h('div', { class: 'kpis' }, h('div', { class: 'kpi green' }, h('div', { class: 'v' }, pc(mean)), h('div', { class: 'l' }, 'Mean terminal survival')), h('div', { class: 'kpi' }, h('div', { class: 'v' }, ponds[0].pond + ' ' + pc(ponds[0].mean)), h('div', { class: 'l' }, 'Best pond')), h('div', { class: 'kpi red' }, h('div', { class: 'v' }, ponds.at(-1).pond + ' ' + pc(ponds.at(-1).mean)), h('div', { class: 'l' }, 'Lowest pond')), h('div', { class: 'kpi' }, h('div', { class: 'v' }, String(all.length)), h('div', { class: 'l' }, 'Hapas transferred'))),
       barChart({ labels: ponds.map(x => `${x.pond} (${x.n})`), series: [{ name: 'Mean terminal survival', values: ponds.map(x => x.mean), color: '#0E812E' }], xTitle: 'Pond (hapas)', yTitle: 'Terminal survival (%)', fmt: v => (v * 100).toFixed(0) + '%', min: 0, valueLabels: true, maxLabels: 40 }),
+      h('h3', { style: 'margin:14px 0 4px' }, `Every pond-hapa transferred to the lake in ${monthLabel(sel.value)}: 22-day survival (${all.length})`),
+      table(['Pond-hapa', 'Transferred to lake', '22-day survival (%)'], [...rs].sort((x, y) => (x.dt || '') < (y.dt || '') ? -1 : (x.dt || '') > (y.dt || '') ? 1 : x.pond.localeCompare(y.pond, undefined, { numeric: true }) || (x.hapa - y.hapa)).map(r => [`${r.pond}-${r.hapa ?? ''}`, r.dt ? r.dt.split('-').reverse().join('/') : '', { v: (r.v * 100).toFixed(1) + '%' }]), { num: [2] }),
       h('div', { class: 'note' }, `${monthLabel(sel.value)}: hapas transferred to the lake in the month, survival above 100% excluded. Source: VF Hatchery Masterfile, Fingerling Transfer Worksheet tab${fromBath ? `; ${fromBath} hapa(s) taken from the salt-bath file because the Masterfile does not have them yet` : ''}.`));
   };
   sel.onchange = () => { S.recountWeekMonth = null; draw(); }; draw(); return box;
