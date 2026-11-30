@@ -1,5 +1,5 @@
 // Registry-driven import/derive/validate engine. Same rules as the Python report engine.
-import { isoWeek, sha256, todayIso, iso } from './util.js?v=202611300932';
+import { isoWeek, sha256, todayIso, iso } from './util.js?v=202611300941';
 
 export const ERR = /^#(REF!|VALUE!|DIV\/0!|N\/A|NAME\?|NUM!|NULL!)$/;
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -178,6 +178,7 @@ const hooks = {
   },
   stocking_audits(m, rows, issues) { const w = rows.filter(r => Math.abs(r.row.variance ?? 0) > 0.5); if (w.length) issues.push(['warning', `${w.length} row(s) with variance beyond ±50% – check weights.`, w.length]); },
   day3_recounts(m, rows, issues) { const w = rows.filter(r => (r.row.survival ?? 0) > 1.5); if (w.length) issues.push(['warning', `${w.length} unit(s) with survival above 150% – recount or stocking number likely wrong.`, w.length, w.slice(0, 6).map(r => r.row.unit)]); },
+  broodstock_density(m, rows, issues) { const f = rows.filter(r => fillDensity(r.row)); if (f.length) issues.push(['info', `${f.length} row(s) had blank Unit ID / compliance cells; filled so exports have no gaps (sex ratio 3:1 and density target, each ±10%).`, f.length]); },
   hapa_exchanges(m, rows, issues) {
     const p = rows.filter(r => r.row.exchanged == null); p.forEach(r => r.row.exchanged = 0);
     if (p.length) issues.push(['info', `${p.length} scheduled row(s) have no 'number exchanged' yet (counted as 0).`, p.length]);
@@ -197,6 +198,18 @@ export function fillExchange(row, today = todayIso()) {
   if (row.days_delayed == null && row.scheduled) { row.days_delayed = Math.max(0, Math.round(day(end) - day(row.scheduled))); ch = true; }
   if (row.compliant == null) { row.compliant = row.actual_date ? (row.days_delayed <= 0 ? 'Yes' : 'No') : (row.days_delayed > 0 ? 'No' : 'Yes'); ch = true; }
   if (row.comments == null || row.comments === '') { row.comments = !row.actual_date ? (row.days_delayed > 0 ? `Not exchanged, ${row.days_delayed} day(s) overdue` : 'Not yet due') : row.days_delayed > 0 ? `Delayed ${row.days_delayed} day(s)` : 'Changed as scheduled'; ch = true; }
+  return ch;
+}
+// Broodstock density records are exported, so no column is left blank. Unit ID = pond-hapa; Yes/No compliance is worked out when the sheet has none:
+// standard sex ratio 3 females : 1 male and density = (female + male biomass) / 80 m2 against the target range, each within ±10%. Empty hapas (no fish counted) are N/A.
+export function fillDensity(row) {
+  let ch = false; const set = (k, v) => { if (row[k] == null || row[k] === '') { row[k] = v; ch = true; } };
+  if (row.pond != null && row.hapa_no != null) set('unit_id', `${row.pond}-${row.hapa_no}`);
+  const f = +row.female_count || 0, m = +row.male_count || 0; set('female_biomass', 0); set('male_biomass', 0);
+  const empty = f + m === 0;
+  set('sex_ratio_compliant', empty ? 'N/A' : m === 0 ? 'No' : Math.abs(f / m - 3) <= 0.3 ? 'Yes' : 'No');
+  const t = +row.target_stocking_density_range || 1.5, d = ((+row.female_biomass || 0) + (+row.male_biomass || 0)) / 80;
+  set('stocking_density_compliant', empty ? 'N/A' : Math.abs(d - t) <= 0.1 * t ? 'Yes' : 'No');
   return ch;
 }
 const PENDING = { day3_recounts: ['recount_date', 'recount_pcs', 'in_fish_no'], egg_separation_ratings: ['abp_rating'], hapa_exchanges: [] };

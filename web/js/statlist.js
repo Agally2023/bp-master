@@ -1,8 +1,8 @@
 // The statistics catalogue: each analysis reads the year-to-date records up to the selected week and returns
 // { n, stats:[[label,value]], comment:"Hypothesis: ...", chart?, table? }  (or null when there is nothing to analyse).
 // chart = { kind:'line'|'bar', cats, series:[[name, values, hex]], x, y, pct?, min?, max? }; table = { head, rows }.
-import * as T from './stats.js?v=202611300932';
-import { S } from './state.js?v=202611300932';
+import * as T from './stats.js?v=202611300941';
+import { S } from './state.js?v=202611300941';
 const { fp, fn, fpc, describe, clean } = T;
 const G = '0E812E', O = 'CB8306', R = 'C0392B', C = '00BDF0', B = '3B6FD4', P = '9B59D0';
 const num = v => { if (v == null || v === '') return null; const x = Number(String(v).replace(/[^0-9.\-eE]/g, '')); return Number.isFinite(x) ? x : null; };
@@ -192,7 +192,7 @@ export function build(D, y, w) {
       comment: hyp('the median delay of hapa exchanges is zero days', t.p, `median ${fn(t.median, 0)} d, ${fpc(sl.p)} late`, t.median > 0 ? `Half of exchanges run at least ${fn(t.median, 0)} days late; reschedule crews and set reminders.` : `${fpc(sl.p)} of exchanges are late (median ${late.length ? fn(med(late), 0) : '0'} days when late, worst 10% at least ${p90 != null ? fn(p90, 0) : '0'} days); compliance is ${fpc(wl.p)}. Fix the late ones rather than the schedule.`, `Typical exchanges are on time; ${fpc(sl.p)} are late (median ${late.length ? fn(med(late), 0) : '0'} days when late) and compliance is ${fpc(wl.p)}.`) };
   });
   add('brood', 'Broodstock', 'Broodstock biomass and sex-ratio compliance', 'Confirm stocking meets target biomass, sex ratio and density standards.', () => {
-    const rows = R_('broodstock_density'), p = wp(rows.map(r => num(r.target_biomass)), rows.map(r => num(r.actual_total_biomass))), sr = rows.filter(r => r.sex_ratio_compliant != null && r.sex_ratio_compliant !== ''), dn = rows.filter(r => r.stocking_density_compliant != null && r.stocking_density_compliant !== ''); if (p.n < 4) return null;
+    const rows = R_('broodstock_density'), p = wp(rows.map(r => num(r.target_biomass)), rows.map(r => num(r.actual_total_biomass))), sr = rows.filter(r => r.sex_ratio_compliant != null && r.sex_ratio_compliant !== '' && !/^n\/?a$/i.test(r.sex_ratio_compliant)), dn = rows.filter(r => r.stocking_density_compliant != null && r.stocking_density_compliant !== '' && !/^n\/?a$/i.test(r.stocking_density_compliant)); if (p.n < 4) return null;
     const a = T.wilson(sr.filter(r => yes(r.sex_ratio_compliant)).length, sr.length), b = T.wilson(dn.filter(r => yes(r.stocking_density_compliant)).length, dn.length);
     return { n: p.n, stats: [['Median actual minus target biomass (kg)', fn(p.median, 1)], ['Sex ratio compliant', fpc(a.p)], ['Density compliant', fpc(b.p)]], comment: hyp('the median actual biomass equals the target biomass', p.p, `median difference ${fn(p.median, 1)} kg`, `Hapas hold a median ${fn(Math.abs(p.median), 1)} kg ${dirw(p.median, 'above', 'below')} target; rebalance stocking. Sex ratio compliance ${fpc(a.p)}, density ${fpc(b.p)}.`, `Biomass matches target. Sex ratio compliance ${fpc(a.p)}, density compliance ${fpc(b.p)}.`) };
   });
