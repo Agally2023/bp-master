@@ -1,5 +1,5 @@
 // Registry-driven import/derive/validate engine. Same rules as the Python report engine.
-import { isoWeek, sha256, todayIso, iso } from './util.js?v=202611300921';
+import { isoWeek, sha256, todayIso, iso } from './util.js?v=202611300932';
 
 export const ERR = /^#(REF!|VALUE!|DIV\/0!|N\/A|NAME\?|NUM!|NULL!)$/;
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -182,6 +182,7 @@ const hooks = {
     const p = rows.filter(r => r.row.exchanged == null); p.forEach(r => r.row.exchanged = 0);
     if (p.length) issues.push(['info', `${p.length} scheduled row(s) have no 'number exchanged' yet (counted as 0).`, p.length]);
     const o = rows.filter(r => r.row.exchanged > r.row.to_exchange); if (o.length) issues.push(['warning', `${o.length} row(s) exchanged more hapas than scheduled.`, o.length]);
+    const f = rows.filter(r => fillExchange(r.row)); if (f.length) issues.push(['info', `${f.length} row(s) had blank Days delayed / On time / Comments cells; filled from the dates so exports have no gaps.`, f.length]);
   },
   parasitology_samples(m, rows, issues) { const o = rows.filter(r => r.row.infected_samples > r.row.samples_collected); if (o.length) issues.push(['warning', `${o.length} row(s) have more positive samples than samples collected.`, o.length]); },
   bottom_rope_audits(m, rows, issues) {
@@ -189,6 +190,15 @@ const hooks = {
     if (d) issues.push(['warning', `${d} row(s) are the same hapa audited twice on one date (kept, as Excel counts them).`, d]);
   }
 };
+// Hapa exchange records are exported, so no column is left blank: delay, on-time flag and comment are worked out from the dates when the sheet has none.
+export function fillExchange(row, today = todayIso()) {
+  const day = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5; let ch = false;
+  const end = row.actual_date || (row.scheduled < today ? today : row.scheduled);
+  if (row.days_delayed == null && row.scheduled) { row.days_delayed = Math.max(0, Math.round(day(end) - day(row.scheduled))); ch = true; }
+  if (row.compliant == null) { row.compliant = row.actual_date ? (row.days_delayed <= 0 ? 'Yes' : 'No') : (row.days_delayed > 0 ? 'No' : 'Yes'); ch = true; }
+  if (row.comments == null || row.comments === '') { row.comments = !row.actual_date ? (row.days_delayed > 0 ? `Not exchanged, ${row.days_delayed} day(s) overdue` : 'Not yet due') : row.days_delayed > 0 ? `Delayed ${row.days_delayed} day(s)` : 'Changed as scheduled'; ch = true; }
+  return ch;
+}
 const PENDING = { day3_recounts: ['recount_date', 'recount_pcs', 'in_fish_no'], egg_separation_ratings: ['abp_rating'], hapa_exchanges: [] };
 // Bottom rope sheets leave a count blank when none was found (e.g. no untied ropes): that means 0, and the table columns are NOT NULL.
 const ZERO_FILL = { bottom_rope_audits: ['top_position', 'middle_position', 'bottom_position', 'not_tied', 'missing_hook', 'total_ropes', 'missing_posts', 'wrong_position_ropes'] };
