@@ -1,5 +1,5 @@
 // Registry-driven import/derive/validate engine. Same rules as the Python report engine.
-import { isoWeek, sha256, todayIso, iso } from './util.js?v=202611300948';
+import { isoWeek, sha256, todayIso, iso } from './util.js?v=202611301203';
 
 export const ERR = /^#(REF!|VALUE!|DIV\/0!|N\/A|NAME\?|NUM!|NULL!)$/;
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -178,9 +178,21 @@ function parseFlip(m, spec, rows, hi) {
     else if (h.toLowerCase().startsWith('days late to last')) stages.unshift({ name: spec.const?.kind === 'broodstock' ? 'Last egg collection' : 'Last fish transfer', exp: 0, j });
   });
   const out = []; let read = 0;
+  // Days per stage are worked out here from the dates in the sheet (stage date minus the previous stage's date; the first stage is measured from the scheduled flipping date), so the delay never depends on the file's own formulas. The sheet's day value is only used where the dates are missing.
+  const dayNo = v => v instanceof Date ? Math.floor(v.getTime() / 864e5) : typeof v === 'number' && v > 20000 && v < 80000 ? Math.floor(v) - 25569 : typeof v === 'string' && /^\d{4}-\d\d-\d\d/.test(v.trim()) ? Math.floor(Date.parse(v.trim().slice(0, 10) + 'T00:00:00Z') / 864e5) : null;
+  stages.sort((x, y) => x.j - y.j); const lastCol = hdr.findIndex(h => /^last (fish transfer|egg collection)/i.test(h)), isDay = h => /\(\d+\s*days?\)\s*$/i.test(h) || /^days late/i.test(h) || /^(month|year|week)$/i.test(h);
   for (let i = hi + 1; i < rows.length; i++) {
     const r = rows[i] || []; if (isEmpty(r[ci.pond]) || isEmpty(r[ci.sched])) continue; read++;
-    const sd = {}; for (const s of stages) { const v = Number(r[s.j]); if (!isEmpty(r[s.j]) && Number.isFinite(v)) sd[s.name] = v; }
+    const sd = {}, sch = dayNo(r[ci.sched]); let prev = sch;
+    stages.forEach((st, k) => {
+      const fileV = Number(r[st.j]), useFile = () => { if (!isEmpty(r[st.j]) && Number.isFinite(fileV)) sd[st.name] = fileV; };
+      if (k === 0 && /^last /i.test(st.name)) {   // days late to the last fish transfer / egg collection = that date minus the scheduled date
+        const d0 = lastCol >= 0 ? dayNo(r[lastCol]) : null; if (d0 != null && sch != null) sd[st.name] = d0 - sch; else useFile();
+        const dj = st.j > 0 && !isDay(hdr[st.j - 1]) ? dayNo(r[st.j - 1]) : null; prev = dj ?? d0 ?? prev; return;
+      }
+      const dn = st.j > 0 && !isDay(hdr[st.j - 1]) ? dayNo(r[st.j - 1]) : null;
+      if (dn != null && prev != null) { sd[st.name] = dn - prev; prev = dn; } else useFile();
+    });
     out.push({ rowNo: i + 1, raw: { pond: r[ci.pond], scheduled: r[ci.sched], stage_days: sd } });
   }
   return { rows: out, errs: {}, read, missing: [], reqMissing: ci.pond < 0 || ci.sched < 0 ? ['pond', 'scheduled'] : [], headerRow: hi + 1, hdr };
