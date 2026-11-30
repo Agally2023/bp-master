@@ -1,5 +1,5 @@
 // Registry-driven import/derive/validate engine. Same rules as the Python report engine.
-import { isoWeek, sha256, todayIso, iso } from './util.js?v=202611300943';
+import { isoWeek, sha256, todayIso, iso } from './util.js?v=202611300948';
 
 export const ERR = /^#(REF!|VALUE!|DIV\/0!|N\/A|NAME\?|NUM!|NULL!)$/;
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -70,6 +70,21 @@ export function normalizeRow(m, row) {
   return row;
 }
 const r4 = (v, n) => n == null ? v : Math.round(v * 10 ** n) / 10 ** n;
+// Formula columns of the parent Excel files (rebuilt here so the stored data, records and exports carry them): week/month/year from the date, ratios, differences, coverage.
+const CALC = {
+  do_temp_drone: r => ({ difference_in_do_between_first_and_secon: sub(r.do_second_use, r.do_first_use), difference_in_temp_between_first_and_sec: sub(r.temperature_second_use, r.temp_first_use) }),
+  do_temp_mis_truck: r => ({ difference_in_do_between_first_and_secon: sub(r.do_second_use, r.do_first_use), difference_in_temp_between_first_and_sec: sub(r.temperature_second_use, r.temp_first_use) }),
+  egg_disinfection: r => ({ parasites_per_100_eggs_before: div(r.parasite_count_before, r.eggs_sampled, 100), parasites_per_100_eggs_after: div(r.parasite_count_after, r.eggs_sampled, 100) }),
+  egg_viability: r => ({ unfertilized_eggs_before_disinfection_2: div(r.unfertilized_eggs_before_disinfection, r.sample), fertilized_but_dead_eggs_before_disinfec_2: div(r.fertilized_but_dead_eggs_before_disinfec, r.sample), fertilized_egg_before_disinfection_2: div(r.fertilized_egg_before_disinfection, r.sample) }),
+  fry_culling: r => ({ calculated_number_to_cull_per_tray: div(r.calculated_required_weight_per_tray, r.calculated_abw), actual_estimated_number_to_cull: div(r.actual_weight_per_tray, r.calculated_abw), difference_between_calculated_no_and_act: sub(div(r.calculated_required_weight_per_tray, r.calculated_abw), div(r.actual_weight_per_tray, r.calculated_abw)), variance_in_weight: sub(div(r.actual_weight_per_tray, r.calculated_required_weight_per_tray), 1) }),
+  broodstock_density: r => { const tb = r.female_biomass == null && r.male_biomass == null ? null : (+r.female_biomass || 0) + (+r.male_biomass || 0); return { f_m_ratio: div(r.female_count, r.male_count), actual_total_biomass: tb, actual_stocking_density: tb == null ? null : tb / 80, female_abw: div(r.female_biomass, r.female_count, 1000), male_abw: div(r.male_biomass, r.male_count, 1000) }; },
+  pond_feeding: r => ({ stocked_number: r.stocking_density_m2 == null || r.hapa_size == null ? null : +r.stocking_density_m2 * +r.hapa_size }),
+  hapa_cov_unaerated: r => hapaCov(r), hapa_cov_aerated: r => hapaCov(r),
+};
+const num_ = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
+const sub = (a, b) => num_(a) == null || num_(b) == null ? null : Math.round((num_(a) - num_(b)) * 1e6) / 1e6;
+const div = (a, b, k = 1) => num_(a) == null || !num_(b) ? null : Math.round(num_(a) / num_(b) * k * 1e6) / 1e6;
+const hapaCov = r => { const area = num_(r.number_of_active_hapas) == null || num_(r.active_hapa_area) == null ? null : num_(r.number_of_active_hapas) * num_(r.active_hapa_area); return { active_area: area, hapa_coverage: div(area, r.new_water_surface_area) }; };
 export function derive(m, row) {
   for (const d of m.derive || []) {
     const g = k => row[k] == null || row[k] === '' ? null : Number(row[k]);
@@ -87,6 +102,10 @@ export function derive(m, row) {
       case 'sumcols': row[d.out] = d.of.reduce((s, k) => s + (g(k) || 0), 0); break;
     }
   }
+  const dt = row.date || row.audit_date;
+  const names = new Set(m.fields.map(f => f.name));
+  if (dt) { const w = isoWeek(dt); const put = (k, v) => { if (names.has(k) && row[k] == null) row[k] = v; }; put('week', w.week); put('week_no', w.week); put('year', w.year); put('month', +String(dt).slice(5, 7)); }
+  if (CALC[m.key]) for (const [k, v] of Object.entries(CALC[m.key](row))) if (names.has(k) && row[k] == null) row[k] = v;
   return row;
 }
 // Pond Preparation Scoring: same rules as the "Pond Scoring" sheet (stage = KPIs met / 5; preparation = average of the stages;

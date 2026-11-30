@@ -1,5 +1,6 @@
 // Excel export in the Victory Farms template style: title in navy, "Victory Farms" + export date, light-navy header row with a thin rule,
 // entered values blue (0000FF), calculated values black, dates dd/mm/yyyy, numbers right-aligned with () for negatives, fish logo top right.
+import { derive } from './engine.js?v=202611300948';
 const X = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const colName = i => { let s = ''; for (i++; i; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
 const serial = iso => { const d = Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)); return d / 864e5 + 25569; };
@@ -49,7 +50,7 @@ export async function buildXlsx(JSZip, sheets, logo) {
     s.rows.forEach((r, ri) => {
       const rn = FIRST + ri;
       rows += `<row r="${rn}" ht="16.9" customHeight="1">` + s.cols.map((c, i) => {
-        const v = r[i]; if (v == null || v === '') return cell(rn, colOf(i), xfId(0, 0, 0, 0, 'left'), 'N/A', true);   // exports never contain empty cells
+        const v = r[i]; if (v == null || v === '') return c.calc ? '' : cell(rn, colOf(i), xfId(0, 0, 0, 0, 'left'), 'N/A', true);   // entered columns never export empty; formula columns follow the parent file (calculated, else blank)
         const h = i === 0 ? 'left' : 'right', font = c.kind === 'text' || c.calc ? 0 : 3;
         if (c.kind === 'date') return /^\d{4}-\d{2}-\d{2}/.test(v) ? cell(rn, colOf(i), xfId(font, 0, 0, NFID.date, h), Date.UTC(+v.slice(0, 4), +v.slice(5, 7) - 1, +v.slice(8, 10)) / 864e5 + 25569) : cell(rn, colOf(i), xfId(0, 0, 0, 0, 'left'), v, true);
         if (c.kind !== 'text' && typeof v === 'number' && isFinite(v)) return cell(rn, colOf(i), xfId(font, 0, 0, NFID[c.kind], h), v);
@@ -84,7 +85,7 @@ export async function buildXlsx(JSZip, sheets, logo) {
 export function moduleSheet(m, rows) {
   const fields = m.fields.filter(f => !f.virtual && f.type !== 'stages');
   const stageKeys = m.special === 'flip' ? [...new Set(rows.flatMap(r => Object.keys(r.stage_days || {})))] : [];
-  const cols = fields.map(f => ({ label: f.label, calc: !!(f.derived || f.excel_formula), f, kind: 'text' })), data = rows.map(r => fields.map(f => { const v = r[f.name]; return typeof v === 'boolean' ? (v ? 'Yes' : 'No') : v; }));
+  const cols = fields.map(f => ({ label: f.label, calc: !!(f.derived || f.excel_formula), f, kind: 'text' })), data = rows.map(r0 => { const r = derive(m, { ...r0 }); return fields.map(f => { const v = r[f.name]; return typeof v === 'boolean' ? (v ? 'Yes' : 'No') : v; }); });
   cols.forEach((c, i) => { c.kind = kind(c.f, data.map(r => r[i])); });
   stageKeys.forEach(k => { cols.push({ label: `${k} (days)`, calc: false, kind: 'int' }); rows.forEach((r, i) => data[i].push(r.stage_days?.[k] ?? null)); });
   const di = m.dateField ? fields.findIndex(f => f.name === m.dateField) : -1;

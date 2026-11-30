@@ -1,14 +1,14 @@
-import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202611300943';
-import { S, ensure, invalidate, modByKey } from '../state.js?v=202611300943';
-import { db } from '../db.js?v=202611300943';
-import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202611300943';
-import { importPanel, batchesPanel } from './import.js?v=202611300943';
-import { table } from './common.js?v=202611300943';
-import { zipLib } from '../xlsx.js?v=202611300943';
-import * as FS from '../folder-sync.js?v=202611300943';
-import * as GS from '../graph-sync.js?v=202611300943';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202611300943';
-import { download } from '../util.js?v=202611300943';
+import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202611300948';
+import { S, ensure, invalidate, modByKey } from '../state.js?v=202611300948';
+import { db } from '../db.js?v=202611300948';
+import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202611300948';
+import { importPanel, batchesPanel } from './import.js?v=202611300948';
+import { table } from './common.js?v=202611300948';
+import { zipLib } from '../xlsx.js?v=202611300948';
+import * as FS from '../folder-sync.js?v=202611300948';
+import * as GS from '../graph-sync.js?v=202611300948';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202611300948';
+import { download } from '../util.js?v=202611300948';
 
 const GROUPS = ['Incubation', 'Eggs', 'Fry', 'Nursery', 'Broodstock'];
 let current = 'ALL', tab = 'form';
@@ -42,7 +42,7 @@ async function records(m) {
   catch { await ensure([m.key]); const all = S.data[m.key] || []; total = all.length; rows = all.slice().sort((a, b) => String(b[m.dateField] || '').localeCompare(String(a[m.dateField] || ''))).slice(0, 100); }
   const cols = m.fields.filter(f => !f.virtual && f.type !== 'stages').slice(0, 9);
   return h('div', {}, h('div', { class: 'row' }, h('span', { class: 'muted' }, `${total.toLocaleString()} records stored · showing latest ${rows.length}`), exportBtn([m], m.label, 'Export all to Excel')),
-    table(cols.map(f => f.label), rows.map(r => cols.map(f => { const v = r[f.name]; return v == null || v === '' ? 'N/A' : typeof v === 'number' ? num(v, 3) : String(v); })), { empty: 'No records yet. Use the form or import an Excel file.' }));
+    table(cols.map(f => f.label), rows.map(r0 => { const r = derive(m, { ...r0 }); return cols.map(f => { const v = r[f.name]; return v == null || v === '' ? (f.derived || f.excel_formula ? '' : 'N/A') : typeof v === 'number' ? num(v, 3) : String(v); }); }), { empty: 'No records yet. Use the form or import an Excel file.' }));
 }
 
 // Times are automatic: the audit time is stamped when the record is saved (locked); other clock times start at the current time and can be corrected.
