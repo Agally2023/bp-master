@@ -55,7 +55,9 @@ export function download(name, blob) {
   const C = window.Capacitor;
   if (C?.isNativePlatform?.()) {
     (async () => {
-      const P = C.Plugins || {}, FSx = P.Filesystem || C.registerPlugin?.('Filesystem'), Sh = P.Share || C.registerPlugin?.('Share');
+      const P = C.Plugins || {}, call = (pl, m) => (o => C.nativePromise(pl, m, o));   // nativePromise talks to the native plugin directly, so it also works on a page loaded from the website
+      const has = pl => { try { return !!(C.PluginHeaders || []).some(x => x.name === pl) || !!P[pl]; } catch { return !!P[pl]; } };
+      const FSx = P.Filesystem?.writeFile ? P.Filesystem : (has('Filesystem') && C.nativePromise ? { writeFile: call('Filesystem', 'writeFile') } : (C.registerPlugin?.('Filesystem'))), Sh = P.Share?.share ? P.Share : (has('Share') && C.nativePromise ? { share: call('Share', 'share') } : (C.registerPlugin?.('Share')));
       try {
         if (!FSx?.writeFile || !Sh?.share) throw new Error('NOPLUGIN');
         const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
@@ -64,11 +66,11 @@ export function download(name, blob) {
       } catch (e) {
         const msg = String(e && e.message || e); if (/cancel/i.test(msg)) return;
         try {   // sharing failed: save straight into the phone's Documents folder instead
-          const FS2 = (C.Plugins || {}).Filesystem; if (!FS2?.writeFile) throw e;
+          const FS2 = FSx; if (!FS2?.writeFile) throw e;
           const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
           await FS2.writeFile({ path: name, data: b64, directory: 'DOCUMENTS', recursive: true }); alert(name + ' saved in the Documents folder of this phone.'); return;
         } catch (e2) { /* fall through to the message below */ }
-        alert('Could not save ' + name + ' (' + (msg === 'NOPLUGIN' ? 'this Android app build cannot save files yet: install the latest BP-Master.apk' : msg) + ').');
+        alert('Could not save ' + name + ' (' + (msg === 'NOPLUGIN' ? 'this Android app build cannot save files yet: install the latest BP-Master.apk. Found: ' + (C.PluginHeaders || []).map(x => x.name).join(', ') : msg) + ').');
       }
     })();
     return;
