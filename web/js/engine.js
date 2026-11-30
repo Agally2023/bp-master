@@ -1,5 +1,5 @@
 // Registry-driven import/derive/validate engine. Same rules as the Python report engine.
-import { isoWeek, sha256, todayIso, iso } from './util.js?v=202611300916';
+import { isoWeek, sha256, todayIso, iso } from './util.js?v=202611300921';
 
 export const ERR = /^#(REF!|VALUE!|DIV\/0!|N\/A|NAME\?|NUM!|NULL!)$/;
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -34,9 +34,15 @@ export function toIsoDate(v) {
   if (v instanceof Date) return isNaN(v) ? null : v.toISOString().slice(0, 10);
   if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10);
   if (typeof v !== 'string') return null; const s = v.trim();
-  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) {   // text dates must be real calendar days; "2026-31-08" (year-day-month) is read as 31 Aug 2026 instead of reaching the database as an invalid date
+    const ok = (y, mo, d) => mo >= 1 && mo <= 12 && d >= 1 && d <= new Date(Date.UTC(+y, +mo, 0)).getUTCDate();
+    if (ok(m[1], +m[2], +m[3])) return `${m[1]}-${m[2]}-${m[3]}`;
+    if (ok(m[1], +m[3], +m[2])) return `${m[1]}-${m[3]}-${m[2]}`;
+    return null;
+  }
   m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/.exec(s);
-  if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
+  if (m && +m[1] >= 1 && +m[1] <= 31 && +m[2] >= 1 && +m[2] <= 12) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
   return null;
 }
 export function coerce(f, v) {
