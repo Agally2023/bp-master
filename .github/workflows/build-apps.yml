@@ -36,6 +36,10 @@ jobs:
           npx cap add android
           npx @capacitor/assets generate --android --iconBackgroundColor '#FFFFFF' --iconBackgroundColorDark '#FFFFFF'
           npx cap sync android
+      - name: Use the fixed signing key (so every new APK installs over the old app without uninstalling)
+        run: |
+          mkdir -p ~/.android
+          cp mobile/debug.keystore ~/.android/debug.keystore
       - name: Build the APK
         working-directory: mobile/android
         run: ./gradlew assembleDebug
