@@ -330,11 +330,16 @@ def finish(out, week, images, exclude):
         for im in by.get((key, 'analysed_graph'), []):
             _, s = find_slide(prs, key)
             if s is not None: replace_chart_with_picture(s, im['path'], SLIDE_KEY[key][1])
-    for key, title, anchor in (('flip_photos', 'Images of Flipped Ponds Progress', 'flipping'), ('bio_photos', 'Biosecurity Images', 'ras_water')):
+    for key, title, anchor in (('flip_photos', 'Images of Flipped Ponds Progress', ('flipping', 'hapa_exchange', 'bottom_rope')), ('bio_photos', 'Biosecurity Images', ('ras_water', 'biosecurity', 'workstation'))):
         try:
             ph = sorted(by.get((key, 'photo'), []), key=lambda x: x['slot'])
             ti = next((i for i, s in enumerate(prs.slides) if _texts(s).strip().lower().startswith(title.lower())), None)   # the template's own picture slide holds last week's photos
-            pos = ti if ti is not None else (find_slide(prs, anchor)[0] + 1 if find_slide(prs, anchor)[0] is not None else None)
+            pos = ti
+            if pos is None:                                                    # place after the first anchor slide that exists; never skip the photos silently
+                for a in anchor:
+                    ai = find_slide(prs, a)[0]
+                    if ai is not None: pos = ai + 1; break
+                if pos is None and ph: pos = len(prs.slides)
             if pos is not None and ph and key not in exclude:
                 chunks = [ph[k:k + GRID_MAX] for k in range(0, len(ph), GRID_MAX)]   # every photo of the section is gridded on the slide (up to 12 per slide, then a continuation slide)
                 for n, c in enumerate(chunks):
