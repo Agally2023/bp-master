@@ -195,6 +195,28 @@ def _ln(parent_el, tag, rgb, w_emu):
     else: etree.SubElement(etree.SubElement(ln, A + 'solidFill'), A + 'srgbClr').set('val', rgb)
     return ln
 
+def _week_labels(ch):
+    """Charts whose x-axis is the ISO week: label each tick 'W40' (not a bare number) so weeks are unmistakable.
+    Edits only the category labels of every series (series formatting and values are untouched)."""
+    ca = ch.category_axis
+    if not (ca.has_title and 'week' in ca.axis_title.text_frame.text.lower()): return
+    C = '{http://schemas.openxmlformats.org/drawingml/2006/chart}'
+    for cat in ch._chartSpace.iter(C + 'cat'):
+        ref = cat[0] if len(cat) else None
+        if ref is None: continue
+        cache = ref.find(C + 'numCache') if ref.tag == C + 'numRef' else ref.find(C + 'strCache')
+        if cache is None: continue
+        pts = cache.findall(C + 'pt')
+        vals = [(p.find(C + 'v').text or '').strip() for p in pts]
+        if not vals or not all(re.fullmatch(r'\d{1,2}(\.0)?', v) for v in vals): continue
+        for p, v in zip(pts, vals): p.find(C + 'v').text = 'W' + v.split('.')[0]
+        if ref.tag == C + 'numRef':
+            ref.tag = C + 'strRef'; cache.tag = C + 'strCache'
+            fc = cache.find(C + 'formatCode')
+            if fc is not None: cache.remove(fc)
+            for p in pts:
+                if 'formatCode' in p.attrib: del p.attrib['formatCode']
+
 def apply_dashboard_look(prs):
     """Same texture as the dashboard: white clean chart area, soft grid lines, thin axis rules, no borders; tables without a grid, only thin row rules.
     Positions, sizes and content are untouched."""
@@ -204,6 +226,8 @@ def apply_dashboard_look(prs):
                 if getattr(sh, 'has_chart', False) and sh.has_chart:
                     ch = sh.chart
                     cs = ch._chartSpace
+                    try: _week_labels(ch)
+                    except Exception as e: print('week labels:', e)
                     for ax in (ch.category_axis, ch.value_axis):
                         try:
                             ax.format.line.color.rgb = RGBColor(0xCF, 0xD8, 0xCF); ax.format.line.width = Pt(0.75)
