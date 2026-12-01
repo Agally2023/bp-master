@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202612010548';
+import { S } from './state.js?v=202612010555';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202612010548';
-import { MONTHS, dayShort } from './period.js?v=202612010548';
+import { mean, sum, weekRange } from './util.js?v=202612010555';
+import { MONTHS, dayShort } from './period.js?v=202612010555';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -341,4 +341,20 @@ export function saltBath(data, y, w) {
     nHapas: weeks.map(x => (pBy.get(x) || []).length), nLake: weeks.map(x => (sBy.get(x) || []).length) };
   const cur = { before: pAvg(pBy.get(w), 'before'), after: pAvg(pBy.get(w), 'after'), nPaired: (pBy.get(w) || []).length, surv: sBy.has(w) ? avg(sBy.get(w).map(r => r.s)) : null, nLake: (sBy.get(w) || []).length };
   return { per, cur, nBath: bath.length, nPaired: paired.length, nPonds: new Set(paired.map(r => r.pond)).size, sites, before, after, red: before ? (before - after) / before : null, hapas, bands, ponds, wk, nLake: sv.length, mean: avg(sv.map(r => r.s)) };
+}
+
+// 22-day (terminal) survival as a curve, following the dashboard period (day / week / month): every pond-hapa transferred to the lake in the selected period, and the average per period to date.
+// Source: the Masterfile (Fingerling Transfer Worksheet tab); the survival column of the salt-bath file fills in hapas that are not in the Masterfile yet.
+export function terminalCurve(data, y, w) {
+  const mode = S.period, MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const perOf = ds => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(ds || '')); if (!m) return null; const t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    if (mode === 'month') return { y: +m[1], w: +m[2] };
+    if (mode === 'day') return { y: +m[1], w: Math.round((t - Date.UTC(+m[1], 0, 1)) / DAY) + 1 };
+    const th = t + (3 - ((new Date(t).getUTCDay() + 6) % 7)) * DAY, y0 = new Date(th).getUTCFullYear(); return { y: y0, w: 1 + Math.floor((th - Date.UTC(y0, 0, 4) + ((new Date(Date.UTC(y0, 0, 4)).getUTCDay() + 6) % 7) * DAY) / (7 * DAY)) }; };
+  const items = [], known = new Set();
+  for (const r of yearRows(data.transfer_to_lake, y, w)) { const v = fr(r.survival); known.add(`${String(r.pond).toUpperCase()}|${r.hapa_no}`); if (v != null && v > 0 && v <= 1 && r.pond) items.push({ id: `${String(r.pond).toUpperCase()}-${r.hapa_no ?? ''}`, per: r.iso_week, v, d: r.date_stocked_to_lake }); }
+  for (const r of data.salt_bath || []) { const v = fr(r.terminal_survival), p = perOf(r.transfer_date); if (v == null || v <= 0 || v > 1 || !r.pond || !p || p.y !== y || p.w > w) continue; if (known.has(`${String(r.pond).toUpperCase()}|${r.hapa_no}`) && items.some(i => i.id === `${String(r.pond).toUpperCase()}-${r.hapa_no ?? ''}` && i.d === r.transfer_date)) continue; items.push({ id: `${String(r.pond).toUpperCase()}-${r.hapa_no ?? ''}`, per: p.w, v, d: r.transfer_date }); }
+  const cur = items.filter(i => i.per === w).sort((a, b) => String(a.d).localeCompare(String(b.d)) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+  const by = group(items, i => i.per), pers = weeksTo(w, 12);
+  return { units: cur.map(i => i.id), values: cur.map(i => i.v), total: cur.length, avg: avg(cur.map(i => i.v)), trend: pers.map(x => by.has(x) ? avg(by.get(x).map(i => i.v)) : null), trendLabels: pers.map(wl), counts: pers.map(x => (by.get(x) || []).length) };
 }

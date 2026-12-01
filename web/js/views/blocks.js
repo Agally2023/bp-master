@@ -1,7 +1,7 @@
-import { h, pct } from '../util.js?v=202612010548';
-import { lineChart, barChart } from '../charts.js?v=202612010548';
-import { table, kpi, card } from './common.js?v=202612010548';
-import * as A from '../analytics.js?v=202612010548';
+import { h, pct } from '../util.js?v=202612010555';
+import { lineChart, barChart } from '../charts.js?v=202612010555';
+import { table, kpi, card, noData } from './common.js?v=202612010555';
+import * as A from '../analytics.js?v=202612010555';
 // Blocks shared by the dashboard and the report preview.
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const has = a => (a || []).some(v => v != null);
@@ -81,4 +81,14 @@ export function saltBlocks(a) {
     pctChart({ labels: a.bands.map(x => `${x.band} (n=${x.n})`), series: [{ name: 'Mean terminal survival', values: a.bands.map(x => x.mean), color: G }], xTitle: 'Salt concentration band (ppt)', yTitle: 'Terminal survival (%)' }),
     h('div', { class: 'note' }, 'Terminal (22-day) survival of the hapas that had a salt bath, grouped by the concentration used.')));
   return out;
+}
+
+// 22-day (terminal) survival curves: pond-hapas of the selected period and the trend per period, both as lines
+export function terminalCurveCard(a) {
+  const pc = v => (v * 100).toFixed(0) + '%', has = a.trend.some(v => v != null);
+  return card('Terminal (22-day) survival curve', h('div', {},
+    a.total ? lineChart({ labels: a.units, series: [{ name: '22-day survival', values: a.values }], xTitle: 'Pond-hapa transferred to the lake in the selected period', yTitle: '22-day survival (%)', min: 0, max: 1, fmt: pc, valueLabels: a.total <= 30, maxLabels: 40, joinGaps: true }) : noData('No pond-hapas with a 22-day survival were transferred to the lake in this period'),
+    h('div', { class: 'note' }, a.total ? `${a.total} pond-hapas, average ${(a.avg * 100).toFixed(1)}%.` : ''),
+    has ? lineChart({ labels: a.trendLabels, series: [{ name: 'Average 22-day survival', values: a.trend }], xTitle: 'Period of transfer to the lake', yTitle: 'Average 22-day survival (%)', min: 0, max: 1, fmt: pc, joinGaps: true, valueLabels: true }) : noData(),
+    h('div', { class: 'note' }, 'Source: VF Hatchery Masterfile, Fingerling Transfer Worksheet tab (22-day survival only; the salt-bath file fills in hapas that are not in the Masterfile yet). Survival above 100% excluded.')));
 }
