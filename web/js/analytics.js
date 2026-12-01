@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202612010904';
+import { S } from './state.js?v=202612011048';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202612010904';
-import { MONTHS, dayShort } from './period.js?v=202612010904';
+import { mean, sum, weekRange } from './util.js?v=202612011048';
+import { MONTHS, dayShort } from './period.js?v=202612011048';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -82,7 +82,10 @@ export function water(data, y, w) {
   return { days, vol, prev, r, n: pairs.length };
 }
 
-export function day3(data, y, w) {
+// One recount per pond-hapa and recount date: a re-imported file whose stocking date was corrected must never count the same recount twice
+export const uniqRecounts = rows => { const m = new Map(); for (const r of rows || []) m.set(`${r.unit || r.pond + '-' + r.hapa}|${String(r.recount_date).slice(0, 10)}`, r); return [...m.values()]; };
+export function day3(data0, y, w) {
+  const data = { ...data0, day3_recounts: uniqRecounts(data0.day3_recounts) };
   const d = inWeek(data.day3_recounts, y, w).filter(r => r.survival != null).sort((a, b) => String(a.unit).localeCompare(String(b.unit)));
   const failed = d.filter(r => r.survival < 0.97);
   // Monthly view: one average per month (all recounts dated in that month), instead of one bar per pond-hapa.

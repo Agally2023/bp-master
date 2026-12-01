@@ -1,8 +1,9 @@
 // Day-3 recounts vs terminal (22-day) survival of the same hapas, by month.
 // Day-3 survival: 3-Day Pond Survival (Recounts). Terminal survival: VF Hatchery Masterfile, Fingerling Transfer Worksheet tab (matched on pond + hapa, the transfer
 // following the recount); the salt-bath file's terminal survival fills in hapas that are not in the Masterfile yet.
-import * as T from './stats.js?v=202612010904';
+import * as T from './stats.js?v=202612011048';
 const { fp, fn, fpc, describe } = T;
+const uniqRecounts = rows => { const m = new Map(); for (const r of rows || []) m.set(`${r.unit || r.pond + '-' + r.hapa}|${String(r.recount_date).slice(0, 10)}`, r); return [...m.values()]; };   // one recount per pond-hapa and date
 const num = v => { if (v == null || v === '') return null; const x = Number(String(v).replace(/[^0-9.\-eE]/g, '')); return Number.isFinite(x) ? x : null; };
 const frac = v => { const x = num(v); return x == null ? null : x > 1.5 ? x / 100 : x; };
 const day = s => { const t = Date.parse(String(s || '').slice(0, 10) + 'T00:00:00Z'); return Number.isFinite(t) ? t / 864e5 : null; };
@@ -16,7 +17,7 @@ export function recountPairs(D) {
   for (const r of D.transfer_to_lake || []) { const s = frac(r.survival), d = day(r.date_stocked_to_lake); if (s == null || d == null) continue; const k = key(r.pond, r.hapa_no); (lake.get(k) || lake.set(k, []).get(k)).push({ d, s }); }
   for (const r of D.salt_bath || []) { const s = frac(r.terminal_survival); if (s == null) continue; bath.set(key(r.pond, r.hapa_no) + '|' + String(r.stocking_date || '').slice(0, 10), s); }
   const out = [];
-  for (const r of D.day3_recounts || []) {
+  for (const r of uniqRecounts(D.day3_recounts)) {
     const d3 = frac(r.survival), rd = day(r.recount_date); if (d3 == null || rd == null) continue;
     const k = key(r.pond, r.hapa);
     let term = null, via = null, td = null;

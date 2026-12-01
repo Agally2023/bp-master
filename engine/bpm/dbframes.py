@@ -31,6 +31,7 @@ def bottom_rope(rows, unit):
 
 def day3(rows):
     d = _dates(_df(rows, 'day3_recounts'), 'stocking_date', 'recount_date')
+    if not d.empty and 'recount_date' in d: d = d.drop_duplicates(subset=[c for c in ('pond', 'hapa', 'recount_date') if c in d], keep='last')      # one recount per pond-hapa and date
     if not d.empty: d['unit'] = d['pond'].astype(str) + '-' + d['hapa'].astype(str) if 'unit' not in d or d['unit'].isna().all() else d['unit']
     return d
 
