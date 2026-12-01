@@ -1,16 +1,16 @@
-import { h, clear, pct, num, fmtDate, toast, download, weekRange } from '../util.js?v=202612010830';
-import { S, ensure } from '../state.js?v=202612010830';
-import { periodize, periodLabel, relabel, MONTHS } from '../period.js?v=202612010830';
-import { wsFrequencyBlock } from './wsfreq.js?v=202612010830';
-import { sinkersBlock, srEffBlock, srFeedBlock, washBlock, flipMatrixBlocks, flipSummaryCharts, summaryKpis } from './blocks.js?v=202612010830';
+import { h, clear, pct, num, fmtDate, toast, download, weekRange } from '../util.js?v=202612010904';
+import { S, ensure } from '../state.js?v=202612010904';
+import { periodize, periodLabel, relabel, MONTHS } from '../period.js?v=202612010904';
+import { wsFrequencyBlock } from './wsfreq.js?v=202612010904';
+import { sinkersBlock, srEffBlock, srFeedBlock, washBlock, flipMatrixBlocks, flipSummaryCharts, summaryKpis } from './blocks.js?v=202612010904';
 const sinceYear = () => S.week.y - (S.week.w <= (S.period === 'week' ? 12 : S.period === 'month' ? 3 : 30) ? 1 : 0);   // trends read the selected year; the previous year is only needed in the first weeks
-import { db } from '../db.js?v=202612010830';
-import { statSection } from './statistics.js?v=202612010830';
-import * as A from '../analytics.js?v=202612010830';
-import { lineChart, barChart, PAL } from '../charts.js?v=202612010830';
+import { db } from '../db.js?v=202612010904';
+import { statSection } from './statistics.js?v=202612010904';
+import * as A from '../analytics.js?v=202612010904';
+import { lineChart, barChart, PAL } from '../charts.js?v=202612010904';
 const shortD = d => { const t = new Date(d + 'T00:00:00Z'); return t.getUTCDate() + '/' + (t.getUTCMonth() + 1); };
-import { weekPicker, table, band, bioTable } from './common.js?v=202612010830';
-import { zipLib } from '../xlsx.js?v=202612010830';
+import { weekPicker, table, band, bioTable } from './common.js?v=202612010904';
+import { zipLib } from '../xlsx.js?v=202612010904';
 
 const KEYS = ['workstation_audits', 'biosecurity_audits', 'parasitology_samples', 'ras_water_volume', 'ras_parasite_prevalence', 'day3_recounts', 'stocking_audits', 'fry_transfers', 'egg_separation_ratings', 'egg_volumetric_jars', 'pond_flips', 'bottom_rope_audits', 'hapa_exchanges', 'broodstock_density', 'pond_prep_scoring', 'sr_efficiency', 'sex_reversal_feed', 'hapa_wash_dispatch'];
 const CFG = window.BPM_CONFIG || {};
@@ -77,7 +77,7 @@ function monthlyCard(y0, m0) {
   const ms = h('select', { 'aria-label': 'Month' }, MONTHS.map((n, i) => h('option', { value: i + 1, selected: i + 1 === m0 }, n))), yr = h('select', { 'aria-label': 'Year' }, ys.map(k => h('option', { value: k, selected: k === y0 }, k)));
   const b = h('button', { class: 'btn', onclick: () => generateMonthly(+yr.value, +ms.value, b) }, 'Generate monthly PowerPoint');
   return h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, 'Monthly report (PowerPoint)'), h('span', { class: 'sp' }), ms, yr, db.user.role === 'admin' ? b : h('span', { class: 'muted' }, 'Administrators only')),
-    h('p', { class: 'muted' }, 'A summary table and one slide per measure for the whole month (weekly bars, month vs previous month, comment), plus the month\'s hygiene photos. Built from the records dated in the month.'));
+    h('p', { class: 'muted' }, 'The same slides as the weekly report, in the Victory Farms template, calculated for the whole month (trend charts run across the months of the year), with the month\'s photos. Built from the records dated in the month; comments are drafted from the data.'));
 }
 
 export async function render({ view, ctx }) {
@@ -124,7 +124,7 @@ export async function render({ view, ctx }) {
           h('div', { class: 'row mt' }, h('span', { class: 'muted' }, 'Analysed graph from PowerPoint/Excel (replaces the chart on the slide):'), uploadBtn(R, s.key, 1, 'analysed_graph', graph, locked || !canEdit, draw))))));
     }
     // Statistical analyses: own section in report format (objective, graph, table, editable Hypothesis comment, tick = PowerPoint slide)
-    try { const { recountCard } = await import('./recount.js?v=202612010830'); body.append(await recountCard({ y, R, canEdit, locked })); } catch (e) { console.error(e); }
+    try { const { recountCard } = await import('./recount.js?v=202612010904'); body.append(await recountCard({ y, R, canEdit, locked })); } catch (e) { console.error(e); }
     try { body.append(await statSection({ R, y, w, canEdit, locked })); } catch (e) { console.error(e); body.append(h('div', { class: 'note stale' }, 'Statistical analyses could not be loaded: ' + e.message)); }
   };
   weekPicker(ctx, raw, draw); view.append(body); await draw();

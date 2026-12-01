@@ -1,6 +1,7 @@
 """Draft comments from the numbers. These are STARTING TEXT; people edit or clear them in the app."""
 from __future__ import annotations
 import pandas as pd
+from . import period as _P
 
 def _pp(a, b):
     return None if a is None or b is None else (a - b) * 100
@@ -75,7 +76,7 @@ def parasitology(p, i, by_stage, week, ras):
 
 def _stale(df):
     a = getattr(df, 'attrs', {}).get('asof')
-    return f"Week {a[1]} data shown: no newer records have been entered yet." if a and a[2] else None
+    return f"{_P.wk(a[1])} data shown: no newer records have been entered yet." if a and a[2] else None
 
 def stocking(daily):
     v = daily['variance']

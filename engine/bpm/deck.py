@@ -1,5 +1,6 @@
 """Fill the Victory Farms weekly template. Charts stay native/editable; tables replace the Excel screenshots."""
 from __future__ import annotations
+from . import period as _P
 import copy, datetime as dt, re
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
@@ -209,7 +210,7 @@ def _week_labels(ch):
         pts = cache.findall(C + 'pt')
         vals = [(p.find(C + 'v').text or '').strip() for p in pts]
         if not vals or not all(re.fullmatch(r'\d{1,2}(\.0)?', v) for v in vals): continue
-        for p, v in zip(pts, vals): p.find(C + 'v').text = 'W' + v.split('.')[0]
+        for p, v in zip(pts, vals): p.find(C + 'v').text = _P.wl(v.split('.')[0])
         if ref.tag == C + 'numRef':
             ref.tag = C + 'strRef'; cache.tag = C + 'strCache'
             fc = cache.find(C + 'formatCode')
@@ -272,7 +273,7 @@ def build(template, out, year, week, report_date, ws_trend, ws_nc, comments, d3_
         if sh.has_text_frame and 'Week' in sh.text_frame.text:
             for p in sh.text_frame.paragraphs:
                 for r in p.runs:
-                    r.text = re.sub(r'Week\s*\d+', f'Week {week}', r.text)
+                    r.text = re.sub(r'Week\s*\d+', (f'{_P.wk(week)} {year}' if _P.MODE['month'] else f'Week {week}'), r.text)
         elif sh.has_text_frame and re.search(r'\d+\s*/\s*\d+', sh.text_frame.text):
             runs = [r for p in sh.text_frame.paragraphs for r in p.runs]
             runs[0].text = report_date.strftime('%d/%m/%Y')
@@ -339,7 +340,7 @@ def build(template, out, year, week, report_date, ws_trend, ws_nc, comments, d3_
     if extra and 'hapa' in extra:
         lst = prs.slides._sldIdLst; items = list(lst)
         lst.remove(items[-1]); lst.insert(len(items) - 2, items[-1])
-    prs.core_properties.title = f'VF BP Week {week} Report'
+    prs.core_properties.title = f'VF BP {_P.wk(week)} Report' + (f' {year}' if _P.MODE['month'] else '')
     whiten_comment_boxes(prs)
     apply_typography(prs)
     apply_dashboard_look(prs)
@@ -423,7 +424,7 @@ def asof_note(slide, anchor, df, week):
         return
     tb = slide.shapes.add_textbox(anchor.left, Emu(max(0, anchor.top - 210000)), anchor.width, Emu(200000))
     tf = tb.text_frame; tf.margin_left = tf.margin_top = tf.margin_bottom = 0; tf.word_wrap = True
-    r = tf.paragraphs[0].add_run(); r.text = f'No Week {week} data yet - showing latest available: Week {a[1]}'
+    r = tf.paragraphs[0].add_run(); r.text = f'No {_P.wk(week)} data yet - showing latest available: {_P.wk(a[1])}'
     r.font.size = Pt(9); r.font.italic = True; r.font.bold = True; r.font.color.rgb = RGBColor(0xC0, 0x00, 0x00)
 
 def _drop_shape(sh):
@@ -497,7 +498,7 @@ def batch3(prs, year, week, comments, x):
         if F.get('since') is not None:                                     # title follows the latest-2-weeks window instead of a fixed month
             tt = shape(s, 'Text Placeholder 1')
             if tt is not None and tt.has_text_frame and tt.text_frame.paragraphs[0].runs:
-                rr = tt.text_frame.paragraphs[0].runs; rr[0].text = f"Pond Flipping Audit: Latest 3 Weeks ({F['since'].strftime('%d %b')} - {F['until'].strftime('%d %b')})"
+                rr = tt.text_frame.paragraphs[0].runs; rr[0].text = (f"Pond Flipping Audit: {F['since'].strftime('%B %Y')}" if _P.MODE['month'] else f"Pond Flipping Audit: Latest 3 Weeks ({F['since'].strftime('%d %b')} - {F['until'].strftime('%d %b')})")
                 for r in rr[1:]: r.text = ''
         for pic_name, kind, label in (('Picture 2', 'broodstock', 'Broodstock ponds'), ('Picture 5', 'nursery', 'Nursery ponds')):
             piv, exp = F[kind]; pic = shape(s, pic_name)

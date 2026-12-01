@@ -65,13 +65,13 @@ class H(BaseHTTPRequestHandler):
             try: self._post()
             finally: gc.collect()
     def _monthly(self, body):
-        from bpm import monthly
-        import datetime as _dt
+        """Monthly deck: the same Victory Farms weekly template and slides, calculated per month (iso_week = month number)."""
         try: year, month = int(body['year']), int(body['month'])
         except (KeyError, TypeError, ValueError): return self._err(400, 'year and month are required')
         if not (2020 <= year <= 2100 and 1 <= month <= 12): return self._err(400, 'bad month')
-        tmp = tempfile.mkdtemp(prefix='bpm_'); out = os.path.join(tmp, 'monthly.pptx'); photos = []
-        pa, a, b = monthly.month_range(year, month); dfield = {m['key']: m.get('dateField') for m in REG['modules']}
+        import datetime as _dt
+        tmp = tempfile.mkdtemp(prefix='bpm_'); out = os.path.join(tmp, 'monthly.pptx'); src = None
+        a = _dt.date(year, month, 1); b = _dt.date(year + (month == 12), month % 12 + 1, 1); dfield = {m['key']: m.get('dateField') for m in REG['modules']}
         if LOCAL is not None: T = LOCAL
         else:
             tok = (self.headers.get('Authorization') or '')[7:]
@@ -81,23 +81,29 @@ class H(BaseHTTPRequestHandler):
             prof = sb(f"/rest/v1/bpm_profiles?id=eq.{me['id']}&select=role,active", tok)
             if not prof or not prof[0]['active'] or prof[0]['role'] != 'admin': return self._err(403, 'administrator only')
             T = {}
-            for t in monthly.need():
+            for t in NEED:       # the year so far, by each record's own date (the charts run across the months)
                 f, rows = dfield.get(t), []
-                while True:     # only the previous month and this month, by the record's own date
-                    part = sb(f'/rest/v1/bpm_{t}?select=*&{f}=gte.{pa}&{f}=lt.{b}', tok, headers={'Range-Unit': 'items', 'Range': f'{len(rows)}-{len(rows) + 999}'})
+                while True:
+                    part = sb(f'/rest/v1/bpm_{t}?select=*&{f}=gte.{year}-01-01&{f}=lt.{b}', tok, headers={'Range-Unit': 'items', 'Range': f'{len(rows)}-{len(rows) + 999}'})
                     rows += part
                     if len(part) < 1000: break
                 T[t] = rows
-            try:
-                for i, h in enumerate(sb(f'/rest/v1/bpm_hygiene_photos?select=area,item,status,photo_date,storage_path&photo_date=gte.{a}&photo_date=lt.{b}&order=photo_date.asc&limit=24', tok)):
-                    p = os.path.join(tmp, f'h{i}' + os.path.splitext(h['storage_path'])[1])
-                    open(p, 'wb').write(sb('/storage/v1/object/authenticated/bpm-report-images/' + urllib.parse.quote(h['storage_path']), tok, raw=True)); shrink(p)
-                    d = str(h.get('photo_date') or '')[:10]; photos.append((p, ', '.join(x for x in (h.get('area'), h.get('item'), h.get('status'), f'{d[8:10]}/{d[5:7]}/{d[:4]}') if x)))
-            except Exception as e: print('monthly photos failed', repr(e), file=sys.stderr)
-        empty = monthly.build_month(T, year, month, out, photos)
+            def get(q):
+                try: return sb(q, tok)
+                except Exception as e: print('photo query failed', repr(e), file=sys.stderr); return []
+            def fetch(bucket, path):
+                try:
+                    p = os.path.join(tmp, 'auto_' + str(abs(hash(bucket + path))) + os.path.splitext(path)[1])
+                    open(p, 'wb').write(sb(f'/storage/v1/object/authenticated/{bucket}/' + urllib.parse.quote(path), tok, raw=True)); return shrink(p)
+                except Exception as e: print('photo download failed', repr(e), file=sys.stderr); return None
+            last = b - _dt.timedelta(days=1)
+            src = dict(bio=get(f'/rest/v1/bio_photos?select=id,log_date,location,item,file_path&log_date=gte.{a}&log_date=lte.{last}&order=log_date.desc,id.desc'),
+                       hygiene=get(f'/rest/v1/bpm_hygiene_photos?select=area,item,status,photo_date,storage_path&photo_date=gte.{a}&photo_date=lte.{last}&order=photo_date.asc,created_at.asc&limit=24'),
+                       pond=get('/rest/v1/bpm_pond_photos?select=pond,stage,photo_date,storage_path&order=photo_date.desc,created_at.desc&limit=500'), fetch=fetch)
+        pipeline.build_week(T, year, month, out, TEMPLATE, STAGE_DEFS, {}, [], [], photo_src=src, stat_specs=[], month=True)
         data = open(out, 'rb').read(); shutil.rmtree(tmp, ignore_errors=True)
         self.send_response(200); self._cors(); self.send_header('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'); self.send_header('Content-Length', str(len(data))); self.send_header('Cache-Control', 'no-store')
-        self.send_header('X-Report-Warnings', ('No records this month for: ' + ', '.join(empty)).encode('ascii', 'replace').decode()[:900] if empty else ''); self.send_header('Access-Control-Expose-Headers', 'X-Report-Warnings'); self.end_headers(); self.wfile.write(data)
+        self.send_header('X-Report-Warnings', ' | '.join(pipeline.WARNINGS).encode('ascii', 'replace').decode()[:900]); self.send_header('Access-Control-Expose-Headers', 'X-Report-Warnings'); self.end_headers(); self.wfile.write(data)
     def _post(self):
         try:
             n = int(self.headers.get('Content-Length', 0))

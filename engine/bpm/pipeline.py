@@ -1,5 +1,6 @@
 """Weekly deck from database tables (same maths as build_report.py, which reads Excel directly)."""
 from __future__ import annotations
+from . import period as _P
 import datetime as dt
 import pandas as pd
 from . import analytics as A, comments as C, deck, dbframes as F, media, extras as X
@@ -30,17 +31,33 @@ def _safe_replace_chart(sh, cats, *args, **kwargs):
 
 deck.replace_chart = _safe_replace_chart
 
-def build_week(T, year, week, out, template, stage_defs, overrides=None, images=None, exclude=(), ras='RAS2', photo_src=None, stat_specs=None):
+def rekey_month(T):
+    """iso_year / iso_week := calendar year / month of each row's own date (see period.py)."""
+    import json as _j, os as _o
+    reg = _j.load(open(_o.path.join(_o.path.dirname(__file__), '..', '..', 'web', 'modules.json')))['modules']; df = {m['key']: m.get('dateField') for m in reg}
+    out = {}
+    for k, rows in T.items():
+        f = df.get(k); n = []
+        for r in rows or []:
+            d = str(r.get(f) or r.get('date') or '')[:10] if f else ''
+            if len(d) == 10 and d[4] == '-': r = {**r, 'iso_year': int(d[:4]), 'iso_week': int(d[5:7])}
+            n.append(r)
+        out[k] = n
+    return out
+
+def build_week(T, year, week, out, template, stage_defs, overrides=None, images=None, exclude=(), ras='RAS2', photo_src=None, stat_specs=None, month=False):
     """T: {module_key: [row dicts]}; overrides: {section_key: comment text}; images: [{section_key, slot, kind, path}]; exclude: section keys to drop."""
-    flip_prog = flip_tot = None; WARNINGS.clear()
+    flip_prog = flip_tot = None; WARNINGS.clear(); _P.MODE['month'] = bool(month)
+    if month: T = rekey_month(T)         # monthly deck: iso_week holds the month number, so the weekly analyses run per month
     ws = F.workstation(T.get('workstation_audits', [])); nur = F.bottom_rope(T.get('bottom_rope_audits', []), 'nursery'); bro = F.bottom_rope(T.get('bottom_rope_audits', []), 'broodstock')
     d3 = F.day3(T.get('day3_recounts', []))
     tr = A.workstation_trend(ws, year, week); nc = A.workstation_noncompliant(ws, year, week); sub = A.day3_week(d3, year, week)
     gn, gb = A.bottom_rope_weekly(nur, year, week), A.bottom_rope_weekly(bro, year, week)
     cm = {'workstation': C.workstation(tr, nc, A.workstation_reasons(nc)), 'day3': C.day3(sub, year, week),
           'bottom_rope_nursery': C.bottom_rope(gn, week), 'bottom_rope_broodstock': C.bottom_rope(gb, week)}
-    mon = dt.date.fromisocalendar(year, week, 1); sun = mon + dt.timedelta(days=6)
-    title = f"Day 3 survival (%) per unit – Week {week} ({mon:%d %b %Y} – {sun:%d %b %Y})"
+    if month: mon = dt.date(year, week, 1); sun = dt.date(year + (week == 12), week % 12 + 1, 1) - dt.timedelta(days=1)    # week = month number
+    else: mon = dt.date.fromisocalendar(year, week, 1); sun = mon + dt.timedelta(days=6)
+    title = f"Day 3 survival (%) per unit – {_P.wk(week)} ({mon:%d %b %Y} – {sun:%d %b %Y})"
     extra = {}
     try:
         if T.get('biosecurity_audits'):
@@ -87,7 +104,7 @@ def build_week(T, year, week, out, template, stage_defs, overrides=None, images=
                 import datetime as _dt
                 as_of = min(_dt.date.today(), sun if isinstance(sun, _dt.date) else sun.date())
                 lastx = {k: (stage_defs.get(k) or [{}])[-1].get('expected') for k in tot}
-                since = (sun if isinstance(sun, _dt.date) else sun.date()) - _dt.timedelta(days=20); until = sun if isinstance(sun, _dt.date) else sun.date()
+                since = mon if month else (sun if isinstance(sun, _dt.date) else sun.date()) - _dt.timedelta(days=20); until = sun if isinstance(sun, _dt.date) else sun.date()
                 tn, en, _ = A.flip_table(fl, 'nursery', year, sun.month, tot['nursery'], as_of, lastx['nursery'], since, until); tb, eb, _ = A.flip_table(fl, 'broodstock', year, sun.month, tot['broodstock'], as_of, lastx['broodstock'], since, until)
                 prog = {k: A.flip_progress(fl, k, tot[k], as_of, lastx[k]) for k in tot if tot[k]}; flip_prog, flip_tot = prog, tot
                 extra['flip'] = dict(nursery=(tn, en), broodstock=(tb, eb), since=since, until=until)
@@ -161,14 +178,19 @@ def build_week(T, year, week, out, template, stage_defs, overrides=None, images=
         except Exception as e: warn('Statistics slide ' + str(sp.get('id')), e)
     images = list(images or [])
     if photo_src:
-        try: images += _auto_photos(photo_src, images, flip_prog, flip_tot, year, week)
+        try: images += _auto_photos(photo_src, images, flip_prog, flip_tot, year, week, window=(mon.isoformat(), sun.isoformat()) if month else None)
         except Exception as e: warn('Photos', e)
     try: media.finish(out, week, images, set(exclude))
     except Exception as e: warn('Final pass (logos, photos, fonts)', e)   # the deck is already saved: never lose the whole report to a cosmetic step
+    if month:
+        try:
+            from pptx import Presentation as _Pr
+            prs = _Pr(out); _P.monthify_text(prs, week, year); prs.save(out)
+        except Exception as e: warn('Monthly wording', e)
     return cm
 
 
-def _auto_photos(src, images, prog, tot, year=None, week=None):
+def _auto_photos(src, images, prog, tot, year=None, week=None, window=None):
     """Fill the two picture grids when nobody uploaded photos by hand. src: {'bio': rows, 'pond': rows, 'fetch': fn(bucket, path) -> local file}."""
     out, have = [], {i['section_key'] for i in images if i.get('kind') == 'photo'}
     fetch = src['fetch']
@@ -180,7 +202,9 @@ def _auto_photos(src, images, prog, tot, year=None, week=None):
             if f: out.append(dict(section_key='bio_photos', slot=n, kind='photo', path=f, caption=cap))
     if 'flip_photos' not in have:
         wk = None
-        try: mon = dt.date.fromisocalendar(int(year), int(week), 1); wk = (mon.isoformat(), (mon + dt.timedelta(days=6)).isoformat())
+        try:
+            if window: wk = window
+            else: mon = dt.date.fromisocalendar(int(year), int(week), 1); wk = (mon.isoformat(), (mon + dt.timedelta(days=6)).isoformat())
         except Exception: pass
         for n, p in enumerate(A.pick_pond_photos(src.get('pond') or [], prog or {}, tot or {}, wk), 1):
             f = fetch('bpm-report-images', p['row']['storage_path'])

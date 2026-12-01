@@ -2,6 +2,7 @@
 Each function takes plain row dicts and returns a slide spec for media.add_spec_slide, or None when there is nothing to show."""
 from __future__ import annotations
 import re
+from . import period as _P
 from collections import defaultdict
 
 GREEN, GOLD, RED, CYAN, PURPLE = '0E812E', 'CB8306', 'C0392B', '00BDF0', '7030A0'
@@ -74,7 +75,7 @@ def sr_efficiency(rows, year, week):
     vals = [None if w not in by else sum(_f(x['males']) or 0 for x in by[w]) / max(1, sum(_f(x['samples']) or 0 for x in by[w])) for w in weeks]
     cur = by.get(week, []); last_i = _last(vals)
     tab = [[r.get('cage_no'), r.get('batch_code'), r.get('doc'), r.get('abw_g'), r.get('samples'), r.get('females'), f"{_f(r['pct_males']):.1%}"] for r in sorted(cur, key=lambda r: _f(r['pct_males']))[:10]]
-    ln = [f'Week {weeks[last_i]}: {vals[last_i]:.1%} males across {len(by[weeks[last_i]])} cages sampled (target ≥ 95%).' if last_i >= 0 else '']
+    ln = [f'{_P.wk(weeks[last_i])}: {vals[last_i]:.1%} males across {len(by[weeks[last_i]])} cages sampled (target ≥ 95%).' if last_i >= 0 else '']
     low = [r for r in rows if _f(r['pct_males']) < 0.95]
     ln.append(f'{len(low)} of {len(rows)} samples this year were below 95% males.')
     return dict(title='Sex Reversal (Male Conversion) Efficiency', anchor='bottom rope', charts=[dict(kind='line', cats=[str(w) for w in weeks], series=[('% males', vals, GREEN), ('Target (95%)', [0.95] * len(weeks), RED)], fmt='0%', y='Males (% of sample)', x='ISO week', h=0.34, min=0.5, max=1)],
