@@ -1,12 +1,12 @@
 // Statistics tab = a compact dashboard of the analyses (headline number, verdict, one line; tap a tile for its graph).
 // The full report format (objective, graph, table, editable Hypothesis comment, tick to include in the PowerPoint) is statSection(), shown on the Reports tab.
-import { h, clear, toast } from '../util.js?v=202612010700';
-import { S, ensure, setWeek, currentWeek } from '../state.js?v=202612010700';
-import { db } from '../db.js?v=202612010700';
-import { card, kpi } from './common.js?v=202612010700';
-import { lineChart, barChart } from '../charts.js?v=202612010700';
-import { build } from '../statlist.js?v=202612010700';
-import * as T from '../stats.js?v=202612010700';
+import { h, clear, toast } from '../util.js?v=202612010719';
+import { S, ensure, setWeek, currentWeek } from '../state.js?v=202612010719';
+import { db } from '../db.js?v=202612010719';
+import { card, kpi } from './common.js?v=202612010719';
+import { lineChart, barChart } from '../charts.js?v=202612010719';
+import { build } from '../statlist.js?v=202612010719';
+import * as T from '../stats.js?v=202612010719';
 
 export const STAT_KEYS = ['workstation_audits', 'parasitology_samples', 'ras_parasite_prevalence', 'ras_water_volume', 'stocking_audits', 'fry_transfers', 'fry_culling', 'egg_separation_ratings', 'egg_volumetric_jars', 'do_temp_drone', 'do_temp_mis_truck', 'egg_disinfection', 'egg_viability', 'day3_recounts', 'ibc_method_survival', 'biosecurity_audits', 'pond_flips', 'pond_prep_scoring', 'pond_feeding', 'hapa_wash_dispatch', 'bottom_rope_audits', 'hapa_exchanges', 'broodstock_density', 'hapa_cov_aerated', 'hapa_cov_unaerated', 'sr_efficiency', 'sex_reversal_feed', 'salt_bath', 'transfer_to_lake'];
 export const statKey = id => 'stat_' + id;
@@ -73,7 +73,7 @@ export async function statSection({ R, y, w, canEdit, locked }) {
   for (const a of list) {
     if (a.group !== group) { group = a.group; box.append(h('h3', { class: 'stat-group' }, group)); }
     const sv = saved.get(statKey(a.id)), text = h('textarea', { rows: 3, 'aria-label': 'Comment: ' + a.title, disabled: !editable }); text.value = sv?.comment || a.comment;
-    const inc = h('input', { type: 'checkbox', checked: !!sv && sv.include !== false, disabled: !editable, onchange: () => saveInc(a, inc.checked, text).catch(e => { toast('Could not save: ' + e.message, true); inc.checked = !inc.checked; }) }); incs.push(inc);
+    const inc = h('input', { type: 'checkbox', class: 'inctick', checked: !!sv && sv.include !== false, disabled: !editable, onchange: () => saveInc(a, inc.checked, text).catch(e => { toast('Could not save: ' + e.message, true); inc.checked = !inc.checked; }) }); incs.push(inc);
     let t; text.oninput = () => { clearTimeout(t); if (inc.checked) t = setTimeout(() => saveInc(a, true, text).catch(() => { }), 800); };
     box.append(h('details', { class: 'sec' }, h('summary', {}, h('span', {}, `${a.title}`), h('span', { class: 'sp' }), h('label', { class: 'muted', onclick: e => e.stopPropagation() }, inc, ' on PowerPoint')),
       h('div', { class: 'inner' }, h('p', { class: 'muted' }, 'Objective: ' + a.objective), h('div', { class: 'statchips' }, h('span', { class: 'chip' }, 'n = ' + (a.n ?? '–')), ...a.stats.map(([k, v]) => h('span', { class: 'chip' }, h('b', {}, k + ': '), String(v)))),

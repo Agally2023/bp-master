@@ -36,6 +36,11 @@ def replace_chart_with_picture(slide, path, name=None):
 def move_slide(prs, old, new):
     lst = prs.slides._sldIdLst; el = list(lst)[old]; lst.remove(el); lst.insert(new, el)
 
+GRID_MAX = 12
+def grid_dims(n):
+    """(columns, rows) of the photo grid for n photos."""
+    return (2, 2) if n <= 4 else (3, 2) if n <= 6 else (3, 3) if n <= 9 else (4, 3)
+
 def photo_slide(prs, after_idx, title, photos, layout_from):
     layout = prs.slides[layout_from].slide_layout; s = prs.slides.add_slide(layout); W_, H_ = int(prs.slide_width), int(prs.slide_height)
     top_ph = s.shapes.title if s.shapes.title is not None else next((ph for ph in s.placeholders if ph.top is not None and ph.top < Emu(914400) and ph.has_text_frame and ph.width > Emu(int(W_ * 0.5))), None)
@@ -50,16 +55,20 @@ def photo_slide(prs, after_idx, title, photos, layout_from):
     # 2x2 grid laid out like the Week 46 sample report (Biosecurity Images / Images of Flipped Ponds Progress): four equal cells of 5.25 x 2.6 in,
     # columns at x 0.95 and 6.44 in, rows at y 0.70 and 3.55 in. Every photo fills its cell (cropped, never stretched or shrunk), the caption sits bottom-right on the picture.
     inch = lambda v, ref: Emu(int(ref * v / (13.333 if ref == W_ else 7.5)))
-    cw, chh = inch(5.25, W_), inch(2.6, H_)
-    for i, (path, cap) in enumerate(photos[:4]):
-        col, row = i % 2, i // 2
-        x, y = inch((0.95, 6.44)[col], W_), inch((0.70, 3.55)[row], H_)
+    n = min(len(photos), GRID_MAX)
+    cols, rows = grid_dims(n)                                   # up to 4 photos: the 2x2 grid of the sample report; more photos are gridded on the same slide
+    X0, Y0, GX, GY, TW, TH = 0.95, 0.70, 0.24, 0.25, 10.74, 5.45            # same area as the 2x2 grid (0.95-11.69 in, 0.70-6.15 in)
+    cwi, chi = (TW - GX * (cols - 1)) / cols, (TH - GY * (rows - 1)) / rows
+    cw, chh = inch(cwi, W_), inch(chi, H_)
+    for i, (path, cap) in enumerate(photos[:n]):
+        col, row = i % cols, i // cols
+        x, y = inch(X0 + col * (cwi + GX), W_), inch(Y0 + row * (chi + GY), H_)
         pic = s.shapes.add_picture(path, x, y, cw, chh)
         iw, ih = pic.image.size; want = cw / chh; have = iw / ih                   # cover-crop to the cell
         if have > want: c = (1 - want / have) / 2; pic.crop_left = pic.crop_right = c
         else: c = (1 - have / want) / 2; pic.crop_top = pic.crop_bottom = c
         if cap:                                         # details (area/pond, status, date) in the bottom-right corner of the picture
-            pt = 14; bw = min(int(cw), int(len(cap) * pt * 7000 + 160000)); bh = int(H_ * 0.075) if len(cap) * pt * 7000 > cw * 0.9 else int(H_ * 0.045)
+            pt = 14 if n <= 4 else (11 if n <= 9 else 9); bw = min(int(cw), int(len(cap) * pt * 7000 + 160000)); bh = int(H_ * 0.075) if len(cap) * pt * 7000 > cw * 0.9 else int(H_ * 0.045)
             tb = s.shapes.add_textbox(Emu(x + cw - bw), Emu(y + chh - bh), Emu(bw), Emu(bh)); tf = tb.text_frame; tf.word_wrap = True
             tf.margin_left = tf.margin_right = Emu(54000); tf.margin_top = tf.margin_bottom = Emu(18000); tf.vertical_anchor = MSO_ANCHOR.BOTTOM
             p = tf.paragraphs[0]; p.alignment = PP_ALIGN.RIGHT
@@ -327,7 +336,7 @@ def finish(out, week, images, exclude):
             ti = next((i for i, s in enumerate(prs.slides) if _texts(s).strip().lower().startswith(title.lower())), None)   # the template's own picture slide holds last week's photos
             pos = ti if ti is not None else (find_slide(prs, anchor)[0] + 1 if find_slide(prs, anchor)[0] is not None else None)
             if pos is not None and ph and key not in exclude:
-                chunks = [ph[k:k + 4] for k in range(0, len(ph), 4)]            # a new 2x2 grid slide for every 4 photos
+                chunks = [ph[k:k + GRID_MAX] for k in range(0, len(ph), GRID_MAX)]   # every photo of the section is gridded on the slide (up to 12 per slide, then a continuation slide)
                 for n, c in enumerate(chunks):
                     photo_slide(prs, pos - 1 + n, title if n == 0 else f'{title} ({n + 1})', [(p['path'], p.get('caption') or '') for p in c], pos if ti is not None else pos - 1)
                 if ti is not None: _drop(prs, ti + len(chunks))

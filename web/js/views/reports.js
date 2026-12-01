@@ -1,16 +1,16 @@
-import { h, clear, pct, num, fmtDate, toast, download, weekRange } from '../util.js?v=202612010700';
-import { S, ensure } from '../state.js?v=202612010700';
-import { periodize, periodLabel, relabel } from '../period.js?v=202612010700';
-import { wsFrequencyBlock } from './wsfreq.js?v=202612010700';
-import { sinkersBlock, srEffBlock, srFeedBlock, washBlock, flipMatrixBlocks, flipSummaryCharts, summaryKpis } from './blocks.js?v=202612010700';
+import { h, clear, pct, num, fmtDate, toast, download, weekRange } from '../util.js?v=202612010719';
+import { S, ensure } from '../state.js?v=202612010719';
+import { periodize, periodLabel, relabel } from '../period.js?v=202612010719';
+import { wsFrequencyBlock } from './wsfreq.js?v=202612010719';
+import { sinkersBlock, srEffBlock, srFeedBlock, washBlock, flipMatrixBlocks, flipSummaryCharts, summaryKpis } from './blocks.js?v=202612010719';
 const sinceYear = () => S.week.y - (S.week.w <= (S.period === 'week' ? 12 : S.period === 'month' ? 3 : 30) ? 1 : 0);   // trends read the selected year; the previous year is only needed in the first weeks
-import { db } from '../db.js?v=202612010700';
-import { statSection } from './statistics.js?v=202612010700';
-import * as A from '../analytics.js?v=202612010700';
-import { lineChart, barChart, PAL } from '../charts.js?v=202612010700';
+import { db } from '../db.js?v=202612010719';
+import { statSection } from './statistics.js?v=202612010719';
+import * as A from '../analytics.js?v=202612010719';
+import { lineChart, barChart, PAL } from '../charts.js?v=202612010719';
 const shortD = d => { const t = new Date(d + 'T00:00:00Z'); return t.getUTCDate() + '/' + (t.getUTCMonth() + 1); };
-import { weekPicker, table, band, bioTable } from './common.js?v=202612010700';
-import { zipLib } from '../xlsx.js?v=202612010700';
+import { weekPicker, table, band, bioTable } from './common.js?v=202612010719';
+import { zipLib } from '../xlsx.js?v=202612010719';
 
 const KEYS = ['workstation_audits', 'biosecurity_audits', 'parasitology_samples', 'ras_water_volume', 'ras_parasite_prevalence', 'day3_recounts', 'stocking_audits', 'fry_transfers', 'egg_separation_ratings', 'egg_volumetric_jars', 'pond_flips', 'bottom_rope_audits', 'hapa_exchanges', 'broodstock_density', 'pond_prep_scoring', 'sr_efficiency', 'sex_reversal_feed', 'hapa_wash_dispatch'];
 const CFG = window.BPM_CONFIG || {};
@@ -87,12 +87,14 @@ export async function render({ view, ctx }) {
     const gen = h('button', { class: 'btn', disabled: !isAdmin || report.status !== 'approved', title: isAdmin ? (report.status === 'approved' ? '' : 'Approve the report first') : 'Only an administrator can export', onclick: () => generate(report) }, 'Generate PPT');
     body.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, `Week ${w} report`), h('span', { class: 'pill ' + (report.status === 'approved' || report.status === 'exported' ? 'ok' : 'warn') }, STATUS[report.status]), h('span', { class: 'sp' }), nextBtns, h('button', { class: 'btn sec', onclick: () => pack(R, calc) }, 'Data pack (JSON)'), h('button', { class: 'btn sec', onclick: () => packZip(R, calc) }, 'Data pack + photos (ZIP)'), gen),
       h('p', { class: 'muted' }, 'Slides follow the weekly deck order. Edit the comment under each slide, add photos or attach your analysed graph; use the tick to leave a slide out. Only an administrator can approve and export.')));
+    const setAll = on => { const bx = [...body.querySelectorAll('input.inctick:not(:disabled)')].filter(b => b.checked !== on); bx.forEach(b => { b.checked = on; b.dispatchEvent(new Event('change', { bubbles: true })); }); toast(on ? 'All slides and analyses selected' : 'All slides and analyses cleared'); };
+    if (!locked && canEdit) body.append(h('div', { class: 'row', style: 'margin:10px 0;gap:8px' }, h('span', { class: 'muted' }, 'Slides to include in the report (review and approval):'), h('button', { class: 'btn sec sm', type: 'button', onclick: () => setAll(true) }, 'Select all'), h('button', { class: 'btn sec sm', type: 'button', onclick: () => setAll(false) }, 'Clear all')));
     const slides = h('div', {}); body.append(slides);
     for (const s of SECTIONS) {
       const st = secState(s.key), a = calc[s.key]; const draft = A.draftComment(s.key, a);
       const text = h('textarea', { disabled: locked || !canEdit, 'aria-label': `Comment for ${s.title}`, rows: 3 }); text.value = st.comment ?? draft;
       let t; text.oninput = () => { clearTimeout(t); t = setTimeout(() => db.saveSection(report.id, s.key, { comment: text.value }).then(() => { st.comment = text.value; }), 700); };
-      const inc = h('input', { type: 'checkbox', checked: st.include !== false, disabled: locked || !canEdit, onchange: e => db.saveSection(report.id, s.key, { include: e.target.checked }) });
+      const inc = h('input', { type: 'checkbox', class: 'inctick', checked: st.include !== false, disabled: locked || !canEdit, onchange: e => db.saveSection(report.id, s.key, { include: e.target.checked }) });
       const prev = h('div', { class: 'slide' }, h('h3', {}, s.title), h('div', { class: 'sbody' }, s.photos ? photoGrid(R, s, locked || !canEdit, draw) : h('div', {}, ...s.body(a)), ...(s.photos ? [] : [h('div', {}, h('div', { class: 'sbox' }, h('ul', {}, (st.comment ?? draft).split('\n').filter(Boolean).map(l => h('li', {}, l)))))])),
         h('img', { class: 'slogo', src: 'assets/victoryfarms-logo.png', alt: '' }), h('div', { class: 'sfoot' }, 'Victory Farms Confidential'), h('div', { class: 'sno' }, s.slide));
       const graph = R.images.find(i => i.section_key === s.key && i.kind === 'analysed_graph');
@@ -101,7 +103,7 @@ export async function render({ view, ctx }) {
           h('div', { class: 'row mt' }, h('span', { class: 'muted' }, 'Analysed graph from PowerPoint/Excel (replaces the chart on the slide):'), uploadBtn(R, s.key, 1, 'analysed_graph', graph, locked || !canEdit, draw))))));
     }
     // Statistical analyses: own section in report format (objective, graph, table, editable Hypothesis comment, tick = PowerPoint slide)
-    try { const { recountCard } = await import('./recount.js?v=202612010700'); body.append(await recountCard({ y, R, canEdit, locked })); } catch (e) { console.error(e); }
+    try { const { recountCard } = await import('./recount.js?v=202612010719'); body.append(await recountCard({ y, R, canEdit, locked })); } catch (e) { console.error(e); }
     try { body.append(await statSection({ R, y, w, canEdit, locked })); } catch (e) { console.error(e); body.append(h('div', { class: 'note stale' }, 'Statistical analyses could not be loaded: ' + e.message)); }
   };
   weekPicker(ctx, raw, draw); view.append(body); await draw();
@@ -134,8 +136,11 @@ async function autoPhotos(data, y, w) {
   return out;
 }
 function photoGrid(R, s, disabled, redraw) {
-  const grid = h('div', { class: 'slots', style: 'grid-template-columns:repeat(2,1fr);flex:1' });
-  for (let slot = 1; slot <= 4; slot++) {
+  // every photo of the section is gridded on the slide: 2x2 up to 4 photos, then 3x2, 3x3, 4x3 (as in the exported PowerPoint)
+  const manual = R.images.filter(i => i.section_key === s.key && i.kind === 'photo').map(i => i.slot), auto = (R.auto?.[s.key] || []).length;
+  const total = Math.min(12, Math.max(4, ...manual, auto)), cols = total <= 4 ? 2 : total <= 6 ? 3 : total <= 9 ? 3 : 4;
+  const grid = h('div', { class: 'slots', style: `grid-template-columns:repeat(${cols},1fr);flex:1` });
+  for (let slot = 1; slot <= total; slot++) {
     const im = R.images.find(i => i.section_key === s.key && i.slot === slot && i.kind === 'photo');
     const au = !im && (R.auto?.[s.key] || [])[slot - 1];
     const f = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
@@ -147,8 +152,8 @@ function photoGrid(R, s, disabled, redraw) {
     if (im) wrap.append(captionBar(im, disabled)); 
     grid.append(wrap);
   }
-  const more = (R.auto?.[s.key] || []).length - 4;
-  if (more > 0) return h('div', {}, grid, h('div', { class: 'muted', style: 'margin-top:6px' }, `+${more} more photo${more > 1 ? 's' : ''} go on additional slides in the PowerPoint.`));
+  const more = Math.max(auto, ...manual) - total;
+  if (more > 0) return h('div', {}, grid, h('div', { class: 'muted', style: 'margin-top:6px' }, `+${more} more photo${more > 1 ? 's' : ''} go on a continuation slide in the PowerPoint.`));
   return grid;
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
