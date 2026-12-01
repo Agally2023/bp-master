@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202612010719';
+import { S } from './state.js?v=202612010725';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202612010719';
-import { MONTHS, dayShort } from './period.js?v=202612010719';
+import { mean, sum, weekRange } from './util.js?v=202612010725';
+import { MONTHS, dayShort } from './period.js?v=202612010725';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -302,13 +302,14 @@ export function pickBioPhotos(rows, n = 4) {
   return first.concat(rest).slice(0, n).map(r => ({ path: r.file_path, caption: [r.item, r.location, dmy(r.log_date)].filter(Boolean).join(', '), bio: true }));
 }
 /** Pond flipping: the latest photo of every pond still in progress, whatever week it was taken. */
-export function pickPondPhotos(data, y, w, photos) {
+export function pickPondPhotos(data, y, w, photos, wk = null) {
   const latest = new Map(); for (const p of photos) { const k = String(p.pond).trim().toLowerCase(); if (!latest.has(k)) latest.set(k, p); }   // photos arrive newest first
   const seen = new Set(), out = [];
   for (const r of flips(data, y, w).progress) {
     const k = String(r.pond).trim().toLowerCase(), p = latest.get(k); if (!p || seen.has(k)) continue; seen.add(k);
     out.push({ row: p, caption: [r.pond, p.stage || `${r.done} of ${r.total} stages done`, dmy(p.photo_date)].join(', ') });
   }
+  if (wk) { const used = new Set(out.map(o => o.row)); for (const p of photos) { const d = String(p.photo_date || '').slice(0, 10); if (d >= wk.lo && d <= wk.hi && !used.has(p)) out.push({ row: p, caption: [p.pond, p.stage, dmy(p.photo_date)].filter(Boolean).join(', ') }); } }   // every photo uploaded in the report week goes on the slide, any pond
   return out;
 }
 

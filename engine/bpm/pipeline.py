@@ -161,14 +161,14 @@ def build_week(T, year, week, out, template, stage_defs, overrides=None, images=
         except Exception as e: warn('Statistics slide ' + str(sp.get('id')), e)
     images = list(images or [])
     if photo_src:
-        try: images += _auto_photos(photo_src, images, flip_prog, flip_tot)
+        try: images += _auto_photos(photo_src, images, flip_prog, flip_tot, year, week)
         except Exception as e: warn('Photos', e)
     try: media.finish(out, week, images, set(exclude))
     except Exception as e: warn('Final pass (logos, photos, fonts)', e)   # the deck is already saved: never lose the whole report to a cosmetic step
     return cm
 
 
-def _auto_photos(src, images, prog, tot):
+def _auto_photos(src, images, prog, tot, year=None, week=None):
     """Fill the two picture grids when nobody uploaded photos by hand. src: {'bio': rows, 'pond': rows, 'fetch': fn(bucket, path) -> local file}."""
     out, have = [], {i['section_key'] for i in images if i.get('kind') == 'photo'}
     fetch = src['fetch']
@@ -178,8 +178,11 @@ def _auto_photos(src, images, prog, tot):
         for n, (bucket, path, cap) in enumerate(picks, 1):
             f = fetch(bucket, path)
             if f: out.append(dict(section_key='bio_photos', slot=n, kind='photo', path=f, caption=cap))
-    if 'flip_photos' not in have and prog:
-        for n, p in enumerate(A.pick_pond_photos(src.get('pond') or [], prog, tot or {}), 1):
+    if 'flip_photos' not in have:
+        wk = None
+        try: mon = dt.date.fromisocalendar(int(year), int(week), 1); wk = (mon.isoformat(), (mon + dt.timedelta(days=6)).isoformat())
+        except Exception: pass
+        for n, p in enumerate(A.pick_pond_photos(src.get('pond') or [], prog or {}, tot or {}, wk), 1):
             f = fetch('bpm-report-images', p['row']['storage_path'])
             if f: out.append(dict(section_key='flip_photos', slot=n, kind='photo', path=f, caption=p['caption']))
     return out

@@ -256,7 +256,7 @@ def pick_hygiene_photos(rows):
     """Hygiene & biosecurity photos uploaded in Data entry: every photo of the week, oldest first. rows: bpm_hygiene_photos (already limited to the week)."""
     return [dict(row=r, bucket='bpm-report-images', path=r['storage_path'], caption=', '.join(str(x) for x in (r.get('area'), r.get('item'), r.get('status'), _dmy(r.get('photo_date'))) if x)) for r in sorted(rows, key=lambda r: str(r.get('photo_date')))]
 
-def pick_pond_photos(photos, progress, totals):
+def pick_pond_photos(photos, progress, totals, week=None):
     """Pond flipping: the latest photo of every pond still in progress, whatever week it was taken.
     photos: bpm_pond_photos newest first; progress: {kind: [(pond, scheduled, stages_done)]}; totals: {kind: stage count}."""
     latest = {}
@@ -267,6 +267,12 @@ def pick_pond_photos(photos, progress, totals):
             k = str(pond).strip().lower(); p = latest.get(k)
             if p is None or k in seen: continue
             seen.add(k); out.append(dict(row=p, caption=', '.join([str(pond), p.get('stage') or f'{n} of {totals.get(kind)} stages done', _dmy(p.get('photo_date'))])))
+    if week:                                        # every photo uploaded for the report week goes on the slide too (any pond, not only those in progress)
+        lo, hi = week; used = {id(o['row']) for o in out}
+        for p in photos:
+            d = str(p.get('photo_date') or '')[:10]
+            if lo <= d <= hi and id(p) not in used:
+                out.append(dict(row=p, caption=', '.join(x for x in (str(p['pond']), p.get('stage') or '', _dmy(p.get('photo_date'))) if x)))
     return out
 
 
