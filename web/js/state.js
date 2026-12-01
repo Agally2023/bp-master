@@ -1,5 +1,5 @@
-import { db } from './db.js?v=202612010742';
-import { isoWeek, weekRange } from './util.js?v=202612010742';
+import { db } from './db.js?v=202612010830';
+import { isoWeek, weekRange } from './util.js?v=202612010830';
 export const S = { reg: null, week: null, data: {}, loaded: new Set(), listeners: [] };
 export const modByKey = k => S.reg.modules.find(m => m.key === k);
 // Dashboard / report preview download only the columns they read (no row_hash, batch or audit-user ids): about a third less data.

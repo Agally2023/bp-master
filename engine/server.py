@@ -64,11 +64,46 @@ class H(BaseHTTPRequestHandler):
         with BUILD_LOCK:          # queue builds instead of running them in parallel
             try: self._post()
             finally: gc.collect()
+    def _monthly(self, body):
+        from bpm import monthly
+        import datetime as _dt
+        try: year, month = int(body['year']), int(body['month'])
+        except (KeyError, TypeError, ValueError): return self._err(400, 'year and month are required')
+        if not (2020 <= year <= 2100 and 1 <= month <= 12): return self._err(400, 'bad month')
+        tmp = tempfile.mkdtemp(prefix='bpm_'); out = os.path.join(tmp, 'monthly.pptx'); photos = []
+        pa, a, b = monthly.month_range(year, month); dfield = {m['key']: m.get('dateField') for m in REG['modules']}
+        if LOCAL is not None: T = LOCAL
+        else:
+            tok = (self.headers.get('Authorization') or '')[7:]
+            if not tok: return self._err(401, 'sign in required')
+            try: me = sb('/auth/v1/user', tok)
+            except urllib.error.HTTPError: return self._err(401, 'invalid or expired session')
+            prof = sb(f"/rest/v1/bpm_profiles?id=eq.{me['id']}&select=role,active", tok)
+            if not prof or not prof[0]['active'] or prof[0]['role'] != 'admin': return self._err(403, 'administrator only')
+            T = {}
+            for t in monthly.need():
+                f, rows = dfield.get(t), []
+                while True:     # only the previous month and this month, by the record's own date
+                    part = sb(f'/rest/v1/bpm_{t}?select=*&{f}=gte.{pa}&{f}=lt.{b}', tok, headers={'Range-Unit': 'items', 'Range': f'{len(rows)}-{len(rows) + 999}'})
+                    rows += part
+                    if len(part) < 1000: break
+                T[t] = rows
+            try:
+                for i, h in enumerate(sb(f'/rest/v1/bpm_hygiene_photos?select=area,item,status,photo_date,storage_path&photo_date=gte.{a}&photo_date=lt.{b}&order=photo_date.asc&limit=24', tok)):
+                    p = os.path.join(tmp, f'h{i}' + os.path.splitext(h['storage_path'])[1])
+                    open(p, 'wb').write(sb('/storage/v1/object/authenticated/bpm-report-images/' + urllib.parse.quote(h['storage_path']), tok, raw=True)); shrink(p)
+                    d = str(h.get('photo_date') or '')[:10]; photos.append((p, ', '.join(x for x in (h.get('area'), h.get('item'), h.get('status'), f'{d[8:10]}/{d[5:7]}/{d[:4]}') if x)))
+            except Exception as e: print('monthly photos failed', repr(e), file=sys.stderr)
+        empty = monthly.build_month(T, year, month, out, photos)
+        data = open(out, 'rb').read(); shutil.rmtree(tmp, ignore_errors=True)
+        self.send_response(200); self._cors(); self.send_header('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'); self.send_header('Content-Length', str(len(data))); self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Report-Warnings', ('No records this month for: ' + ', '.join(empty)).encode('ascii', 'replace').decode()[:900] if empty else ''); self.send_header('Access-Control-Expose-Headers', 'X-Report-Warnings'); self.end_headers(); self.wfile.write(data)
     def _post(self):
         try:
             n = int(self.headers.get('Content-Length', 0))
             if n > MAX_BODY: return self._err(413, 'too large')
             body = json.loads(self.rfile.read(n) or '{}')
+            if 'month' in body: return self._monthly(body)
             try: year, week = int(body['year']), int(body['week'])
             except (KeyError, TypeError, ValueError): return self._err(400, 'year and week are required')
             if not (2020 <= year <= 2100 and 1 <= week <= 53): return self._err(400, 'bad week')
