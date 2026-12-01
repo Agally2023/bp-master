@@ -186,6 +186,61 @@ def whiten_comment_boxes(prs):
             except Exception:
                 pass
 
+def _ln(parent_el, tag, rgb, w_emu):
+    from lxml import etree
+    A = '{http://schemas.openxmlformats.org/drawingml/2006/main}'
+    for old in parent_el.findall(A + tag): parent_el.remove(old)
+    ln = etree.SubElement(parent_el, A + tag, w=str(w_emu), cap='flat', cmpd='sng', algn='ctr')
+    if rgb is None: etree.SubElement(ln, A + 'noFill')
+    else: etree.SubElement(etree.SubElement(ln, A + 'solidFill'), A + 'srgbClr').set('val', rgb)
+    return ln
+
+def apply_dashboard_look(prs):
+    """Same texture as the dashboard: white clean chart area, soft grid lines, thin axis rules, no borders; tables without a grid, only thin row rules.
+    Positions, sizes and content are untouched."""
+    for sl in prs.slides:
+        for sh in sl.shapes:
+            try:
+                if getattr(sh, 'has_chart', False) and sh.has_chart:
+                    ch = sh.chart
+                    cs = ch._chartSpace
+                    for ax in (ch.category_axis, ch.value_axis):
+                        try:
+                            ax.format.line.color.rgb = RGBColor(0xCF, 0xD8, 0xCF); ax.format.line.width = Pt(0.75)
+                        except Exception: pass
+                    try:
+                        ch.value_axis.has_major_gridlines = True
+                        g = ch.value_axis.major_gridlines.format.line; g.color.rgb = RGBColor(0xE8, 0xEE, 0xE8); g.width = Pt(0.5)
+                    except Exception: pass
+                    try: ch.category_axis.has_major_gridlines = False
+                    except Exception: pass
+                    sp = cs.find('{http://schemas.openxmlformats.org/drawingml/2006/chart}spPr')      # chart area: white, no border
+                    if sp is None:
+                        from pptx.oxml import parse_xml
+                        sp = parse_xml('<c:spPr xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>')
+                        ch_el = cs.find('{http://schemas.openxmlformats.org/drawingml/2006/chart}chart')
+                        ch_el.addnext(sp)
+                if getattr(sh, 'has_table', False) and sh.has_table:
+                    tbl = sh.table; n = len(tbl.rows)
+                    sid = tbl._tbl.tblPr.find('{http://schemas.openxmlformats.org/drawingml/2006/main}tableStyleId')
+                    if sid is not None: sid.text = '{2D5ABB26-0587-4C30-8999-92F81FD0307C}'      # No Style, No Grid
+                    for r in range(n):
+                        for c in range(len(tbl.columns)):
+                            tcPr = tbl.cell(r, c)._tc.get_or_add_tcPr()
+                            for t in ('lnL', 'lnR', 'lnT', 'lnB'):
+                                for old in tcPr.findall('{http://schemas.openxmlformats.org/drawingml/2006/main}' + t): tcPr.remove(old)
+                            from lxml import etree
+                            A = '{http://schemas.openxmlformats.org/drawingml/2006/main}'
+                            lines = []
+                            for t in ('lnL', 'lnR', 'lnT', 'lnB'):
+                                ln = etree.Element(A + t, w='6350' if t == 'lnB' and r else '0')
+                                if t == 'lnB' and r: etree.SubElement(etree.SubElement(ln, A + 'solidFill'), A + 'srgbClr').set('val', '262626' if r == n - 1 and False else 'DFE7DF')
+                                else: etree.SubElement(ln, A + 'noFill')
+                                lines.append(ln)
+                            for i, ln in enumerate(lines): tcPr.insert(i, ln)      # borders come first in a:tcPr
+            except Exception as e:
+                print('dashboard look:', e)
+
 def build(template, out, year, week, report_date, ws_trend, ws_nc, comments, d3_sub, d3_title, br, extra=None):
     prs = Presentation(template)
     S = lambda n: prs.slides[n - 1]
@@ -265,6 +320,7 @@ def build(template, out, year, week, report_date, ws_trend, ws_nc, comments, d3_
     prs.core_properties.title = f'VF BP Week {week} Report'
     whiten_comment_boxes(prs)
     apply_typography(prs)
+    apply_dashboard_look(prs)
     prs.save(out)
 
 
