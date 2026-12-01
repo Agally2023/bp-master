@@ -226,8 +226,6 @@ def apply_dashboard_look(prs):
                 if getattr(sh, 'has_chart', False) and sh.has_chart:
                     ch = sh.chart
                     cs = ch._chartSpace
-                    try: _week_labels(ch)
-                    except Exception as e: print('week labels:', e)
                     for ax in (ch.category_axis, ch.value_axis):
                         try:
                             ax.format.line.color.rgb = RGBColor(0xCF, 0xD8, 0xCF); ax.format.line.width = Pt(0.75)
