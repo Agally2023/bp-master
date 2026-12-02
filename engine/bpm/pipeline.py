@@ -162,9 +162,9 @@ def build_week(T, year, week, out, template, stage_defs, overrides=None, images=
         try:
             if key in exclude or not T.get(tbl): continue
             spec = fn_(T[tbl], year, week)
-            if spec:
-                if (overrides or {}).get(key): spec['lines'] = [l.strip() for l in overrides[key].split('\n') if l.strip()]
-                media.add_spec_slide(out, spec)
+            specs = spec if isinstance(spec, list) else ([spec] if spec else [])          # an analysis can span more than one slide
+            if specs and (overrides or {}).get(key): specs[0]['lines'] = [l.strip() for l in overrides[key].split('\n') if l.strip()]
+            for sp_ in reversed(specs): media.add_spec_slide(out, sp_)
         except Exception as e: warn('Slide ' + key, e)
     for sp in reversed(stat_specs or []):                    # Statistics tab: each ticked analysis is a slide (chart, table, hypothesis comment), placed after the flipping slides
         try:

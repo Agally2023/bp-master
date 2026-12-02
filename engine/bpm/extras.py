@@ -94,21 +94,29 @@ def dyke(rows, year, week):
     trend = [avg(by[w]) if w in by else None for w in weeks]
     dm = lambda x: f"{x[8:10]}/{x[5:7]} {x[11:16]}"
     late = sorted((r for r in cur if r['h'] > r['t']), key=lambda r: -r['h'])
-    tab = [[r['pond'], r['n'], dm(r['ex']), dm(r['co']), f"{r['h']:.1f}", f"{r['h'] - r['t']:.1f}", (r['why'] or '-')[:58]] for r in late[:5]]
     charts = []
     if cur: charts.append(dict(kind='line', cats=[r['pond'] for r in cur], series=[('Hours on dyke', [r['h'] for r in cur], GREEN), (f'Maximum ({tgt:g} h)', [tgt] * len(cur), RED)], fmt='0', y='Hours on the dyke before collection', x='Pond (in order of collection)', h=0.34, min=0))
     charts.append(dict(kind='barline', cats=[str(w) for w in weeks], series=[('Average hours on dyke', trend, GREEN)], line=(f'Maximum ({tgt:g} h)', [tgt] * len(weeks), RED), fmt='0', y='Average hours on the dyke', x='ISO week', h=0.34, min=0))
-    ln = []
+    ln, tiles = [], []
     if cur:
         hap = sum(r['n'] for r in cur); ok = sum(r['n'] for r in cur if r['h'] <= r['t'])
+        tiles = [dict(head=[f'Collected within {tgt:g} h', 'Average hours on dyke', 'Longest stay', f'Ponds over {tgt:g} h'],
+                      rows=[[f'{ok / hap:.1%} ({ok} of {hap} hapas)', f"{avg(cur):.1f} h", f"{max(r['h'] for r in cur):.1f} h", f"{len(late)} of {len(cur)} collected"]], widths=[30, 24, 20, 26])]
         ln.append(f"{ok} of {hap} hapas ({ok / hap:.0%}) were collected within {tgt:g} hours of exchange this week; average {avg(cur):.1f} h, longest {max(r['h'] for r in cur):.1f} h ({len(late)} of {len(cur)} ponds over the maximum).")
-        why = defaultdict(int)
-        for r in late: why[r['why'] or 'no reason recorded'] += 1
-        if why: ln.append('Reasons: ' + '; '.join(f'{k} ({v} pond{"s" if v > 1 else ""})' for k, v in sorted(why.items(), key=lambda x: -x[1])) + '.')
+        why = defaultdict(list)
+        for r in late: why[r['why'] or 'No reason recorded'].append(r)
+        if why: ln.append('Reasons: ' + '; '.join(f'{k} ({len(v)} pond{"s" if len(v) > 1 else ""})' for k, v in sorted(why.items(), key=lambda x: -len(x[1]))) + '.')
     else: ln.append('No dirty hapas were collected this week.')
     ln.append('[Add comment]')
-    return dict(title='Dirty Hapas: Hours on the Dyke Before Collection', anchor='hapa exchange', charts=charts,
-                tables=[dict(head=['Pond', 'Hapas', 'Exchanged', 'Collected', 'Hours', 'Over by (h)', 'Reason'], rows=tab, widths=[9, 8, 12, 12, 9, 11, 39])] if tab else [], lines=ln)
+    first = dict(title='Dirty Hapas: Hours on the Dyke Before Collection', anchor='hapa exchange', charts=charts, tables=tiles, lines=ln)
+    if not late: return first
+    tab = [[r['pond'], r['n'], dm(r['ex']), dm(r['co']), f"{r['h']:.1f}", f"{r['h'] - r['t']:.1f}", (r['why'] or '-')[:58]] for r in late[:12]]
+    rs = [[k, len(v), sum(r['n'] for r in v), f"{sum(r['h'] - r['t'] for r in v) / len(v):.1f}"] for k, v in sorted(why.items(), key=lambda x: -len(x[1]))]
+    second = dict(title=f'Dirty Hapas: Ponds Over the {tgt:g}-Hour Maximum', anchor='hapa exchange', charts=[],
+                  tables=[dict(head=['Pond', 'Hapas', 'Exchanged', 'Collected', 'Hours', 'Over by (h)', 'Reason'], rows=tab, widths=[9, 8, 12, 12, 9, 11, 39]),
+                          dict(head=[f'Reason for staying over {tgt:g} h', 'Ponds', 'Hapas', 'Average over (h)'], rows=rs[:6], widths=[52, 14, 14, 20])],
+                  lines=[f'{len(late)} of {len(cur)} ponds collected this week stayed longer than {tgt:g} hours' + (f' (first {len(tab)} shown, longest first).' if len(late) > len(tab) else ' (longest first).')])
+    return [first, second]
 
 def sr_feed(rows, year, week):
     rows = [r for r in rows if r.get('iso_year') == year and r['iso_week'] <= week]
