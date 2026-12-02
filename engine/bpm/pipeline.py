@@ -48,6 +48,12 @@ def rekey_month(T):
 def build_week(T, year, week, out, template, stage_defs, overrides=None, images=None, exclude=(), ras='RAS2', photo_src=None, stat_specs=None, month=False):
     """T: {module_key: [row dicts]}; overrides: {section_key: comment text}; images: [{section_key, slot, kind, path}]; exclude: section keys to drop."""
     flip_prog = flip_tot = None; WARNINGS.clear(); _P.MODE['month'] = bool(month)
+    exclude = set(exclude or ())
+    T = dict(T)
+    for sec, tabs in (('stocking', ['stocking_audits']), ('transfers', ['fry_transfers']), ('eggs', ['egg_separation_ratings', 'egg_volumetric_jars']), ('biosecurity', ['biosecurity_audits']), ('ras_water', ['ras_water_volume', 'ras_parasite_prevalence']),
+                      ('parasitology', ['parasitology_samples']), ('hapa_exchange', ['hapa_exchanges']), ('brood_density', ['broodstock_density'])):
+        if sec in exclude:
+            for t_ in tabs: T[t_] = []                       # an unselected section is not analysed at all
     if month: T = rekey_month(T)         # monthly deck: iso_week holds the month number, so the weekly analyses run per month
     ws = F.workstation(T.get('workstation_audits', [])); nur = F.bottom_rope(T.get('bottom_rope_audits', []), 'nursery'); bro = F.bottom_rope(T.get('bottom_rope_audits', []), 'broodstock')
     d3 = F.day3(T.get('day3_recounts', []))

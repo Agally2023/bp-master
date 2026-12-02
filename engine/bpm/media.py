@@ -14,6 +14,26 @@ SLIDE_KEY = {'workstation': ('Workstations Compli', None), 'biosecurity': ('Bios
              'parasitology': ('Incubation Parasitology', None), 'day3': ('hapas rec', None), 'eggs': ('Egg Stage', 'Chart 22'),
              'bottom_rope': ('Bottom Rope', None), 'hapa_exchange': ('Hapa Exchange', None), 'flipping': ('Pond Flipping Audit', None)}
 
+# Every slide of a report belongs to one section; a section that is not selected must never leave a slide behind.
+# A slide is recognised by the start of one of its shapes' text (its title), so template slides and slides added by the engine are treated alike.
+SLIDE_OF = {'workstation': ['incubation workstations compli'], 'ws_frequency': ['workstation non-conformances'], 'biosecurity': ['biosecurity and hygiene'], 'ras_water': ['biosecurity: ras water volume', 'ras water volume'],
+            'bio_photos': ['biosecurity images'], 'parasitology': ['incubation parasitology'], 'day3': ['day 3  pond recounts', 'day 3 pond recounts', 'day 3 survival'],
+            'flipping': ['pond flipping audit'], 'days_late': ['days late summary'], 'flip_photos': ['images of flipped ponds progress'], 'prep_scoring': ['pond preparation'],
+            'bottom_rope': ['nursery bottom rope checks', 'broodstock bottom rope checks', 'bottom rope checks', 'bottom rope non-conformance'], 'rope_analysis': ['bottom rope conformance'], 'sinkers': ['bottom rope sinkers'],
+            'hapa_exchange': ['pond hapa exchange compliance', 'hapa exchange compliance'], 'brood_density': ['broodstock stocking density'], 'dyke': ['dirty hapas'],
+            'sr_efficiency': ['sex reversal (male'], 'sr_feed': ['sex reversal feed'], 'hapa_wash': ['hapas received, washed']}
+SHARED_SLIDE = ('stocking', 'transfers', 'eggs')            # one template slide ('Incubation to Pond Transfer Audit') carries all three; it goes only when all three are unselected
+def drop_excluded(prs, exclude):
+    exclude = set(exclude); gone = 0
+    def heads(sl): return [sh.text_frame.text.strip().lower() for sh in sl.shapes if sh.has_text_frame and sh.text_frame.text.strip()]
+    for i in range(len(prs.slides) - 1, -1, -1):
+        hs = heads(prs.slides[i]); key = None
+        for k in sorted(exclude & set(SLIDE_OF), key=lambda k: -max(len(n) for n in SLIDE_OF[k])):
+            if any(h.startswith(n) for h in hs for n in SLIDE_OF[k]): key = k; break
+        if key is None and set(SHARED_SLIDE) <= exclude and any(h.startswith('incubation to pond transfer audit') for h in hs): key = 'shared'
+        if key is not None: _drop(prs, i); gone += 1
+    return gone
+
 def _texts(slide):
     return ' '.join(sh.text_frame.text for sh in slide.shapes if sh.has_text_frame)
 
@@ -348,11 +368,9 @@ def finish(out, week, images, exclude):
             elif ti is not None: _drop(prs, ti)                              # no photos for this week: never show last week's pictures
         except Exception as e:
             from .pipeline import warn; warn('Picture grid ' + title, e)
-    lst = prs.slides._sldIdLst
-    for key in sorted(exclude & set(SLIDE_KEY), key=lambda k: 0):  # excluded sections lose their slide
-        i, _ = find_slide(prs, key)
-        if i is not None:
-            sid = list(lst)[i]; prs.part.drop_rel(sid.rId); lst.remove(sid)
+    try: drop_excluded(prs, exclude)                       # unselected sections lose every slide they own
+    except Exception as e:
+        from .pipeline import warn; warn('Excluded slides', e)
     from .pipeline import warn      # cosmetic passes must never stop the report from being produced
     for name, fn in (('Table styling', restyle_tables), ('Logos', add_table_logos), ('Chart colours', no_red_bars)):
         try: fn(prs)
