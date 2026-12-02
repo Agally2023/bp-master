@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202612021001';
+import { S } from './state.js?v=202612021007';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202612021001';
-import { MONTHS, dayShort } from './period.js?v=202612021001';
+import { mean, sum, weekRange } from './util.js?v=202612021007';
+import { MONTHS, dayShort } from './period.js?v=202612021007';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -280,6 +280,9 @@ export function draftComment(key, a) {
     case 'brood_density': { const bd = a, f = (l, fn, nm) => l ? `${nm} ${fn(l.v)}${bd.thisWeek && l.w === bd.week ? '' : ` (no recounts this week; last recorded week ${l.w})`}` : `${nm}: no recounts recorded`;
       return `Broodstock ${f(bd.lastRatio, v => `${v.toFixed(2)}:1, ${(v / SEX_TARGET * 100).toFixed(0)}% of the 3:1 standard`, 'sex ratio was')}; ${f(bd.lastDensity, v => `${v.toFixed(2)} kg/m2, ${(v / bd.target_density * 100).toFixed(0)}% of the ${bd.target_density} kg/m2 target`, 'mean stocking density was')}.${bd.thisWeek ? ` ${bd.hapas} hapas were recounted this week.` : ''}`; }
     case 'prep_scoring': return a.length ? `${a.length} pond(s) flipped this month were scored; lowest overall: ${a[0].pond} at ${a[0].overall_score == null ? '-' : (a[0].overall_score * 100).toFixed(0) + '%'}.` : 'No ponds were scored this month.';
+    case 'dyke': { const st = a.st; if (!a.cur.length) return 'No dirty hapas were collected this week.';
+      const why = a.reasons.map(r => `${r.why} (${r.batches} pond${r.batches > 1 ? 's' : ''})`).join('; ');
+      return `${st.within} of ${st.hapas} hapas (${(st.pct * 100).toFixed(0)}%) were collected within ${a.target} hours of exchange this week; average ${st.avg.toFixed(1)} h, longest ${st.max.toFixed(1)} h (${st.late.length} of ${st.batches} ponds over the maximum).${why ? '\nReasons: ' + why + '.' : ''}`; }
     case 'sinkers': return a.nursery.last || a.broodstock.last ? ['nursery', 'broodstock'].map(k => a[k].last ? `${k[0].toUpperCase() + k.slice(1)}: ${p(a[k].last.v)} of the ${a[k].std}-sinker standard (week ${a[k].last.w}).` : '').filter(Boolean).join(' ') : 'No sinker counts recorded this year.';
     case 'sr_efficiency': return a.last ? `Week ${a.last.w}: ${p(a.last.v)} males across ${a.last.cages} cage(s) sampled (target ${p(SR_TARGET)}). ${a.below} of ${a.total} samples this year were below the target.` : 'No sex reversal efficiency samples recorded.';
     case 'sr_feed': return a.total ? `${a.total} feed preparation(s) audited this year; SOP not followed in ${a.sopNo}.` : 'No sex reversal feed audits recorded.';

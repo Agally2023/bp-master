@@ -81,6 +81,35 @@ def sr_efficiency(rows, year, week):
     return dict(title='Sex Reversal (Male Conversion) Efficiency', anchor='bottom rope', charts=[dict(kind='line', cats=[str(w) for w in weeks], series=[('% males', vals, GREEN), ('Target (95%)', [0.95] * len(weeks), RED)], fmt='0%', y='Males (% of sample)', x='ISO week', h=0.34, min=0.5, max=1)],
                 tables=[dict(head=['Cage', 'Batch', 'DOC', 'ABW (g)', 'Samples', 'Females', '% males'], rows=tab, widths=[12, 20, 8, 10, 10, 10, 10])] if tab else [], lines=ln)
 
+def dyke(rows, year, week):
+    """Dirty hapas: hours each pond's hapas stayed on the dyke between hapa exchange and collection (maximum 24 h). Period = collection week."""
+    rows = [r for r in rows if r.get('iso_year') == year and r.get('iso_week') and r['iso_week'] <= week and _f(r.get('hours_on_dyke')) is not None and r.get('collection_at')]
+    if not rows: return None
+    def rec(r): return dict(pond=r.get('pond') or '', n=int(_f(r.get('hapas')) or 0), ex=str(r.get('exchange_at') or ''), co=str(r.get('collection_at') or ''), h=_f(r['hours_on_dyke']), t=_f(r.get('target_hours')) or 24, why=(r.get('comments') or '').strip(), wk=r['iso_week'])
+    recs = sorted((rec(r) for r in rows), key=lambda r: (r['co'], r['pond'])); cur = [r for r in recs if r['wk'] == week]
+    tgt = (cur or recs)[0]['t']
+    def avg(l): n = sum(r['n'] for r in l); return sum(r['h'] * r['n'] for r in l) / n if n else None
+    weeks = _weeks(rows, year, week); by = defaultdict(list)
+    for r in recs: by[r['wk']].append(r)
+    trend = [avg(by[w]) if w in by else None for w in weeks]
+    dm = lambda x: f"{x[8:10]}/{x[5:7]} {x[11:16]}"
+    late = sorted((r for r in cur if r['h'] > r['t']), key=lambda r: -r['h'])
+    tab = [[r['pond'], r['n'], dm(r['ex']), dm(r['co']), f"{r['h']:.1f}", f"{r['h'] - r['t']:.1f}", (r['why'] or '-')[:58]] for r in late[:5]]
+    charts = []
+    if cur: charts.append(dict(kind='line', cats=[r['pond'] for r in cur], series=[('Hours on dyke', [r['h'] for r in cur], GREEN), (f'Maximum ({tgt:g} h)', [tgt] * len(cur), RED)], fmt='0', y='Hours on the dyke before collection', x='Pond (in order of collection)', h=0.34, min=0))
+    charts.append(dict(kind='line', cats=[str(w) for w in weeks], series=[('Average hours on dyke', trend, GREEN), (f'Maximum ({tgt:g} h)', [tgt] * len(weeks), RED)], fmt='0', y='Average hours on the dyke', x='ISO week', h=0.34, min=0))
+    ln = []
+    if cur:
+        hap = sum(r['n'] for r in cur); ok = sum(r['n'] for r in cur if r['h'] <= r['t'])
+        ln.append(f"{ok} of {hap} hapas ({ok / hap:.0%}) were collected within {tgt:g} hours of exchange this week; average {avg(cur):.1f} h, longest {max(r['h'] for r in cur):.1f} h ({len(late)} of {len(cur)} ponds over the maximum).")
+        why = defaultdict(int)
+        for r in late: why[r['why'] or 'no reason recorded'] += 1
+        if why: ln.append('Reasons: ' + '; '.join(f'{k} ({v} pond{"s" if v > 1 else ""})' for k, v in sorted(why.items(), key=lambda x: -x[1])) + '.')
+    else: ln.append('No dirty hapas were collected this week.')
+    ln.append('[Add comment]')
+    return dict(title='Dirty Hapas: Hours on the Dyke Before Collection', anchor='hapa exchange', charts=charts,
+                tables=[dict(head=['Pond', 'Hapas', 'Exchanged', 'Collected', 'Hours', 'Over by (h)', 'Reason'], rows=tab, widths=[9, 8, 12, 12, 9, 11, 39])] if tab else [], lines=ln)
+
 def sr_feed(rows, year, week):
     rows = [r for r in rows if r.get('iso_year') == year and r['iso_week'] <= week]
     if not rows: return None
