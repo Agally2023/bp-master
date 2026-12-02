@@ -1,7 +1,7 @@
-import { h, pct } from '../util.js?v=202612021009';
-import { lineChart, barChart } from '../charts.js?v=202612021009';
-import { table, kpi, card, noData } from './common.js?v=202612021009';
-import * as A from '../analytics.js?v=202612021009';
+import { h, pct } from '../util.js?v=202612021014';
+import { lineChart, barChart } from '../charts.js?v=202612021014';
+import { table, kpi, card, noData } from './common.js?v=202612021014';
+import * as A from '../analytics.js?v=202612021014';
 // Blocks shared by the dashboard and the report preview.
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const has = a => (a || []).some(v => v != null);
@@ -67,7 +67,7 @@ export function saltBlocks(a) {
   const pc = v => v == null ? '–' : (v * 100).toFixed(1) + '%', G = '#0E812E', R = '#CB8306', B = '#00BDF0', out = [];
   const pctChart = (o) => barChart({ ...o, fmt: v => (v * 100).toFixed(0) + '%', min: 0 });
   if (a.sites.length) out.push(card('Salt bath: parasite prevalence before and after',
-    h('div', { class: 'kpis' }, kpi('Before the bath', pc(a.before), { cls: 'red' }), kpi('After the bath', pc(a.after), { cls: 'green' }), kpi('Reduction', a.red == null ? '–' : (a.red * 100).toFixed(0) + '%'), kpi('Hapas sampled', `${a.nPaired} (${a.nPonds} ponds)`)),
+    h('div', { class: 'kpis' }, kpi('Salt bath: prevalence before', pc(a.before), { cls: 'red' }), kpi('Salt bath: prevalence after', pc(a.after), { cls: 'green' }), kpi('Salt bath: reduction', a.red == null ? '–' : (a.red * 100).toFixed(0) + '%'), kpi('Salt bath: hapas sampled', `${a.nPaired} (${a.nPonds} ponds)`)),
     h('div', { class: 'note' }, a.cur.nPaired ? `Selected period: prevalence ${pc(a.cur.before)} before and ${pc(a.cur.after)} after the bath (${a.cur.nPaired} hapas). The figures above are the year to date.` : 'No hapas were sampled before and after the bath in the selected period; the figures above are the year to date.'),
     pctChart({ labels: a.sites.map(s => s.lab), series: [{ name: 'Before bath', values: a.sites.map(s => s.before), color: R }, { name: 'After bath', values: a.sites.map(s => s.after), color: G }], xTitle: 'Parasite and site', yTitle: 'Mean prevalence (%)' }),
     h('div', { class: 'note' }, a.nPaired < 10 ? `Only ${a.nPaired} hapas have parasite counts before and after the bath, so read this as an indication, not a conclusion.` : 'Mean prevalence of the sampled hapas, before and after the salt bath.')));
@@ -98,10 +98,10 @@ export function dykeBlocks(a) {
   const f1 = v => v == null ? '–' : v.toFixed(1), hm = v => { const t = Math.round(v * 60); return `${Math.floor(t / 60)}h ${String(t % 60).padStart(2, '0')}m`; }, dm = s => { const d = String(s).slice(8, 10), m = String(s).slice(5, 7); return s ? `${+d}/${+m} ${String(s).slice(11, 16)}` : '–'; };
   const st = a.st, has = a.cur.length > 0;
   const kp = has ? h('div', { class: 'kpis' },
-    kpi('Collected within ' + a.target + ' h', st.pct == null ? '–' : (st.pct * 100).toFixed(1) + '%', { note: `${st.within} of ${st.hapas} hapas`, good: st.pct >= 0.9 }),
-    kpi('Average hours on dyke', f1(st.avg) + ' h', { cls: 'gold', note: `per hapa · maximum ${a.target} h` }),
-    kpi('Longest stay', f1(st.max) + ' h', { cls: 'cyan', note: st.max > a.target ? `${(st.max - a.target).toFixed(1)} h over the maximum` : 'within the maximum' }),
-    kpi('Ponds over ' + a.target + ' h', String(st.late.length), { note: `of ${st.batches} collected`, good: st.late.length === 0 })) : null;
+    kpi('Dirty hapas collected within ' + a.target + ' h', st.pct == null ? '–' : (st.pct * 100).toFixed(1) + '%', { note: `${st.within} of ${st.hapas} hapas`, good: st.pct >= 0.9 }),
+    kpi('Dirty hapas: average hours on dyke', f1(st.avg) + ' h', { cls: 'gold', note: `per hapa · maximum ${a.target} h` }),
+    kpi('Dirty hapas: longest stay', f1(st.max) + ' h', { cls: 'cyan', note: st.max > a.target ? `${(st.max - a.target).toFixed(1)} h over the maximum` : 'within the maximum' }),
+    kpi('Dirty hapas: ponds over ' + a.target + ' h', String(st.late.length), { note: `of ${st.batches} collected`, good: st.late.length === 0 })) : null;
   const curve = has ? lineChart({ labels: a.labels, series: [{ name: 'Hours on dyke', values: a.values }], xTitle: 'Pond (in order of collection)', yTitle: 'Hours on the dyke before collection', min: 0, target: a.target, targetLabel: a.target + ' h maximum', fmt: v => String(Math.round(v * 10) / 10), valueLabels: a.values.length <= 16, maxLabels: 40, w: Math.max(520, a.values.length * 18) }) : null;
   const trend = a.avgTrend.some(v => v != null) ? barChart({ labels: a.trendLabels, series: [{ name: 'Average hours on dyke', values: a.avgTrend }], xTitle: 'ISO week', yTitle: 'Average hours on the dyke', min: 0, target: a.target, targetLabel: a.target + ' h maximum', fmt: v => String(Math.round(v * 10) / 10), valueLabels: true }) : null;
   const late = st.late.length ? table(['Pond', 'Hapas', 'Exchanged', 'Collected', 'Hours on dyke', 'Over by (h)', 'Reason'], st.late.map(r => [r.pond, r.n, dm(r.ex), dm(r.co), { v: f1(r.h), cls: 'poor' }, f1(r.h - r.t), r.why || '–']), { num: [1, 4, 5] }) : null;

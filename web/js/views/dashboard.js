@@ -1,13 +1,13 @@
-import { h, clear, pct, num, fmtDate, weekRange } from '../util.js?v=202612021009';
-import { S, ensure } from '../state.js?v=202612021009';
-import { periodize, relabel } from '../period.js?v=202612021009';
-import { wsFrequencyBlock } from './wsfreq.js?v=202612021009';
+import { h, clear, pct, num, fmtDate, weekRange } from '../util.js?v=202612021014';
+import { S, ensure } from '../state.js?v=202612021014';
+import { periodize, relabel } from '../period.js?v=202612021014';
+import { wsFrequencyBlock } from './wsfreq.js?v=202612021014';
 const sinceYear = () => S.week.y - (S.week.w <= (S.period === 'week' ? 12 : S.period === 'month' ? 3 : 30) ? 1 : 0);   // trends read the selected year; the previous year is only needed in the first weeks
-import { srEffBlock, srFeedBlock, washBlock, flipSummaryCharts, flipMatrixBlocks, saltBlocks, terminalCurveCard, dykeBlocks } from './blocks.js?v=202612021009';
-import * as A from '../analytics.js?v=202612021009';
-import { lineChart, barChart, PAL } from '../charts.js?v=202612021009';
+import { srEffBlock, srFeedBlock, washBlock, flipSummaryCharts, flipMatrixBlocks, saltBlocks, terminalCurveCard, dykeBlocks } from './blocks.js?v=202612021014';
+import * as A from '../analytics.js?v=202612021014';
+import { lineChart, barChart, PAL } from '../charts.js?v=202612021014';
 const shortD = d => { const t = new Date(d + 'T00:00:00Z'); return t.getUTCDate() + '/' + (t.getUTCMonth() + 1); };
-import { weekPicker, kpi, table, band, card, noData, bioTable } from './common.js?v=202612021009';
+import { weekPicker, kpi, table, band, card, noData, bioTable } from './common.js?v=202612021014';
 
 const sn = a => { const t = A.asOfNote(a, S.week.w); return t ? h('div', { class: 'note stale' }, t) : null; };
 const KEYS = ['salt_bath', 'transfer_to_lake', 'pond_prep_scoring', 'workstation_audits', 'biosecurity_audits', 'parasitology_samples', 'ras_water_volume', 'ras_parasite_prevalence', 'day3_recounts', 'stocking_audits', 'fry_transfers', 'egg_separation_ratings', 'egg_volumetric_jars', 'pond_flips', 'bottom_rope_audits', 'hapa_exchanges', 'sr_efficiency', 'sex_reversal_feed', 'hapa_wash_dispatch', 'dirty_hapas'];
@@ -25,7 +25,8 @@ export async function render({ view, ctx }) {
     const sk = A.sinkers(data, y, w);
     const skKpi = (nm, u) => kpi('Sinkers: ' + nm, u.last ? pct(u.last.v, 1) : '–', { cls: 'cyan', note: u.last ? (u.last.w === w ? `avg ${u.last.avg.toFixed(1)} of ${u.std} sinkers/hapa` : `last: wk ${u.last.w}, avg ${u.last.avg.toFixed(1)} of ${u.std}`) : 'no counts recorded' });
     const kpiSR = kpi('Broodstock sex ratio', '…', { cls: 'cyan', note: 'loading' }), kpiSD = kpi('Broodstock stocking density', '…', { cls: 'gold', note: 'loading' });
-    body.append(h('div', { class: 'kpis' },
+    const toTop = box => { for (const k of [...box.querySelectorAll('.kpis')]) { tiles.append(...k.children); k.remove(); } };   // every tile goes to the row at the top of the page
+    const tiles = h('div', { class: 'kpis' },
       kpi('Workstation compliance', pct(ws.current, 1), { note: ws.nc.length + ' non-compliant audit(s)', good: ws.nc.length === 0 }),
       kpi('Biosecurity score', pct(bio.current, 1), { cls: 'gold' }),
       kpi('3-day survival (avg)', pct(d3.avg, 1), { cls: 'cyan', note: d3.total ? `${d3.failed}/${d3.total} below 97%` : '', good: d3.failed === 0 }),
@@ -35,7 +36,8 @@ export async function render({ view, ctx }) {
       kpi('Hapa exchange: Broodstock', pct(hx.broodstock.current, 1), { note: hx.broodstock.current == null && hx.broodstock.last ? `last: wk ${hx.broodstock.last.w}, ${pct(hx.broodstock.last.v, 1)}` : '', cls: 'gold' }),
       skKpi('Nursery (4)', sk.nursery),
       skKpi('Broodstock (10)', sk.broodstock),
-      kpiSR, kpiSD));
+      kpiSR, kpiSD);
+    body.append(tiles);
     const g = (...k) => h('div', { class: 'grid g2 mt' }, ...k);
     // 1 workstation
     body.append(g(card('Incubation workstation compliance trend', has(ws.trend) ? lineChart({ labels: ws.labels, series: [{ name: 'Compliance', values: ws.trend }], xTitle: 'ISO week', yTitle: 'Compliance (%)', min: 0, max: 1, fmt: v => (v * 100).toFixed(0) + '%', target: 1, targetLabel: '100%', valueLabels: true }) : noData(),
@@ -96,7 +98,7 @@ export async function render({ view, ctx }) {
     { const [c1, c2, t] = srFeedBlock(srf); body.append(card('Sex reversal feed audit', c1 ? h('div', { class: 'grid g2' }, c1, c2) : noData(), t, h('div', { class: 'note' }, A.draftComment('sr_feed', srf)))); }
     { const [c, t] = washBlock(hwd); body.append(card('Hapas received, washed and dispatched', c || noData(), t, h('div', { class: 'note' }, A.draftComment('hapa_wash', hwd)))); }
     { const slot = h('div', { style: 'grid-column:1/-1' }), tslot = h('div', {}), pslot = h('div', {}), sec = h('div', { class: 'grid g2 mt' }, ...saltBlocks(A.saltBath(data, y, w)), terminalCurveCard(A.terminalCurve(data, y, w)), pslot, tslot, slot);   // every salt bath / terminal survival tile together in one grid
-      body.append(h('h2', { class: 'stat-group' }, 'Salt bath and terminal survival'), sec); import('./recount.js?v=202612021009').then(m => m.recountCard({ y })).then(c => slot.append(c)).catch(e => console.warn('recount', e)); }
+      body.append(h('h2', { class: 'stat-group' }, 'Salt bath and terminal survival'), sec); toTop(sec); import('./recount.js?v=202612021014').then(m => m.recountCard({ y })).then(c => slot.append(c)).catch(e => console.warn('recount', e)); }
     body.append(h('div', { class: 'note', style: 'text-align:right;opacity:.6' }, 'App version: ' + (new URL(import.meta.url).searchParams.get('v') || 'dev')));
     const holder = h('div', {}, g(card('Broodstock sex ratio and stocking density', h('div', { class: 'note' }, 'Loading broodstock recounts…'))));   // loaded after the page appears so the dashboard opens fast
     body.append(holder); const tok = body._tok = (body._tok || 0) + 1;
@@ -104,7 +106,7 @@ export async function render({ view, ctx }) {
       const old = (l, f, hit) => l && !(bd.thisWeek && l.w === w) ? `last recount: wk ${l.w}` : l ? `${bd.hapas} hapas recounted` : 'no recounts';
       kpiSR.replaceWith(kpi('Broodstock sex ratio', bd.lastRatio ? bd.lastRatio.v.toFixed(2) + ':1' : '–', { cls: 'cyan', note: bd.lastRatio ? `${pct(bd.lastRatio.v / A.SEX_TARGET, 0)} of 3:1 · ${old(bd.lastRatio)}` : 'no recounts', good: bd.lastRatio ? Math.abs(bd.lastRatio.v / A.SEX_TARGET - 1) <= 0.1 : null }));
       kpiSD.replaceWith(kpi('Broodstock stocking density', bd.lastDensity ? bd.lastDensity.v.toFixed(2) + ' kg/m²' : '–', { cls: 'gold', note: bd.lastDensity ? `${pct(bd.lastDensity.v / bd.target_density, 0)} of target · ${old(bd.lastDensity)}` : 'no recounts', good: bd.lastDensity ? Math.abs(bd.lastDensity.v / bd.target_density - 1) <= 0.1 : null })); relabel(body, S.period); });
-    body.append(h('h2', { class: 'stat-group' }, 'Dirty hapas on the dyke'), h('div', { class: 'grid g2 mt' }, ...dykeBlocks(A.dyke(data, y, w)).filter(Boolean)));
+    body.append(h('h2', { class: 'stat-group' }, 'Dirty hapas on the dyke')); ((dk => { body.append(dk); toTop(dk); })(h('div', { class: 'grid g2 mt' }, ...dykeBlocks(A.dyke(data, y, w)).filter(Boolean))));
     const ra = A.ropeAnalysis(data, y, w), rp = Object.values(ra.lines).some(has);
     body.append(card('Bottom rope conformance: Nursery vs Broodstock (% of hapas that passed all four checks)', rp ? lineChart({ labels: ra.labels, series: [{ name: 'Nursery', values: ra.lines.Nursery, color: '#CB8306' }, { name: 'Broodstock', values: ra.lines.Broodstock, color: '#0E812E' }], xTitle: A.periodTitle ? A.periodTitle() : 'ISO week', yTitle: 'Hapas conforming (%)', min: 0, max: 1, joinGaps: true, fmt: v => (v * 100).toFixed(0) + '%', maxLabels: 30 }) : noData()));
     body.append(g(...['Nursery', 'Broodstock'].map(k => { const z = ra.kinds[k]; return card(`Bottom rope failures by pond and hapa: ${k}${z.audited ? ` (${z.failed} of ${z.audited} hapas failed)` : ''}`,
