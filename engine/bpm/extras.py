@@ -5,7 +5,7 @@ import re
 from . import period as _P
 from collections import defaultdict
 
-GREEN, GOLD, RED, CYAN, PURPLE = '0E812E', 'CB8306', 'C0392B', '00BDF0', '7030A0'
+GREEN, GOLD, RED, CYAN, PURPLE = '0E812E', 'CB8306', 'D7263D', '00BDF0', '9B59D0'
 SINKER_STD = {'nursery': 4, 'broodstock': 10}
 REASONS = [('Lunch break', r'lunch'), ('Breakfast / tea break', r'breakfast|tea'), ('Stocking / transfer duties', r'stock|transfer'), ('Recount / sampling', r'recount|sampl'),
            ('Meeting', r'meeting|briefing'), ('Sump / maintenance', r'sump|repair|maint'), ('Leave / sickness', r'sick|leave|off duty|absent'), ('Washroom', r'wash ?room|toilet|restroom')]

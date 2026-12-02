@@ -1,5 +1,5 @@
 // Registry-driven import/derive/validate engine. Same rules as the Python report engine.
-import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612011048';
+import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612021001';
 
 export const ERR = /^#(REF!|VALUE!|DIV\/0!|N\/A|NAME\?|NUM!|NULL!)$/;
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -45,10 +45,24 @@ export function toIsoDate(v) {
   if (m && +m[1] >= 1 && +m[1] <= 31 && +m[2] >= 1 && +m[2] <= 12) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
   return null;
 }
+// Date and time as local wall-clock text 'YYYY-MM-DD HH:MM' (no time zone shift); Excel serial numbers keep their time of day
+export function toIsoDateTime(v) {
+  const wall = ms => new Date(Math.round(ms / 60000) * 60000).toISOString().slice(0, 16).replace('T', ' ');
+  if (v instanceof Date) return isNaN(v) ? null : wall(v.getTime());
+  if (typeof v === 'number' && v > 20000 && v < 80000) return wall((v - 25569) * 86400000);
+  if (typeof v !== 'string') return null; const s = v.trim();
+  let m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?/.exec(s);
+  if (m) return `${m[1]}-${m[2]}-${m[3]} ${(m[4] || '0').padStart(2, '0')}:${m[5] || '00'}`;
+  m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})(?:[ T](\d{1,2}):(\d{2}))?/.exec(s);
+  if (m && +m[1] >= 1 && +m[1] <= 31 && +m[2] >= 1 && +m[2] <= 12) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')} ${(m[4] || '0').padStart(2, '0')}:${m[5] || '00'}`; }
+  return null;
+}
+export const hoursBetween = (a, b) => { if (!a || !b) return null; const t = x => Date.UTC(+x.slice(0, 4), +x.slice(5, 7) - 1, +x.slice(8, 10), +x.slice(11, 13) || 0, +x.slice(14, 16) || 0); return Math.round((t(b) - t(a)) / 36e5 * 100) / 100; };
 export function coerce(f, v) {
   if (isEmpty(v)) return null;
   switch (f.type) {
     case 'date': return toIsoDate(v);
+    case 'datetime': return toIsoDateTime(v);
     case 'int': { const n = Number(typeof v === 'string' ? v.replace(/,/g, '') : v); return Number.isFinite(n) ? Math.round(n) : null; }
     case 'num': { const n = Number(typeof v === 'string' ? v.replace(/,/g, '').replace(/%$/, '') : v); return Number.isFinite(n) ? n : null; }
     case 'bool': return v === true || /^(true|yes|1)$/i.test(String(v));
@@ -98,6 +112,9 @@ export function derive(m, row) {
       case 'gt0': row[d.out] = (g(d.of) || 0) > 0; break;
       case 'concat': row[d.out] = d.parts.every(k => row[k] != null && row[k] !== '') ? d.parts.map(k => row[k]).join(d.sep) : null; break;
       case 'countpos': row[d.out] = d.of.filter(k => (g(k) || 0) > 0).length; break;
+      case 'hours': row[d.out] = hoursBetween(row[d.a], row[d.b]); if (row[d.out] != null && d.round != null) row[d.out] = Math.round(row[d.out] * 10 ** d.round) / 10 ** d.round; break;
+      case 'datepart': row[d.out] = row[d.of] ? String(row[d.of]).slice(0, 10) : null; break;
+      case 'default': if (row[d.field] == null || row[d.field] === '') row[d.field] = d.value; break;
       case 'pond_prep': pondPrep(m, row); break;
       case 'sumcols': row[d.out] = d.of.reduce((s, k) => s + (g(k) || 0), 0); break;
     }
@@ -216,6 +233,11 @@ const hooks = {
     const o = rows.filter(r => r.row.exchanged > r.row.to_exchange); if (o.length) issues.push(['warning', `${o.length} row(s) exchanged more hapas than scheduled.`, o.length]);
     const f = rows.filter(r => fillExchange(r.row)); if (f.length) issues.push(['info', `${f.length} row(s) had blank Days delayed / On time / Comments cells; filled from the dates so exports have no gaps.`, f.length]);
   },
+  dirty_hapas(m, rows, issues) {
+    const neg = rows.filter(r => r.row.hours_on_dyke != null && r.row.hours_on_dyke <= 0);
+    if (neg.length) { issues.push(['error', `${neg.length} row(s) where collection is not after the exchange time were rejected.`, neg.length, neg.slice(0, 6).map(r => 'row ' + r.rowNo)]); rows.splice(0, rows.length, ...rows.filter(r => !neg.includes(r))); }
+    const over = rows.filter(r => r.row.hours_on_dyke > (r.row.target_hours || 24)); if (over.length) issues.push(['info', `${over.length} row(s) stayed on the dyke longer than the ${rows[0]?.row.target_hours || 24}-hour maximum.`, over.length]);
+  },
   parasitology_samples(m, rows, issues) { const o = rows.filter(r => r.row.infected_samples > r.row.samples_collected); if (o.length) issues.push(['warning', `${o.length} row(s) have more positive samples than samples collected.`, o.length]); },
   bottom_rope_audits(m, rows, issues) {
     const seen = new Map(); let d = 0; for (const r of rows) { const k = [r.row.unit_type, r.row.audit_date, r.row.pond_id, r.row.hapa_no].join('|'); if (seen.has(k)) d++; seen.set(k, 1); }
@@ -243,11 +265,11 @@ export function fillDensity(row) {
   set('stocking_density_compliant', empty ? 'N/A' : Math.abs(d - t) <= 0.1 * t ? 'Yes' : 'No');
   return ch;
 }
-const PENDING = { day3_recounts: ['recount_date', 'recount_pcs', 'in_fish_no'], egg_separation_ratings: ['abp_rating'], hapa_exchanges: [] };
+const PENDING = { day3_recounts: ['recount_date', 'recount_pcs', 'in_fish_no'], egg_separation_ratings: ['abp_rating'], hapa_exchanges: [], dirty_hapas: ['collection_at'] };
 // Bottom rope sheets leave a count blank when none was found (e.g. no untied ropes): that means 0, and the table columns are NOT NULL.
 const ZERO_FILL = { bottom_rope_audits: ['top_position', 'middle_position', 'bottom_position', 'not_tied', 'missing_hook', 'total_ropes', 'missing_posts', 'wrong_position_ropes'] };
 // Pre-formatted spare rows at the bottom of these sheets (no date, pond or hapa, only formula zeros) are skipped quietly, not reported as rejected.
-const SPARE_IF_EMPTY = { bottom_rope_audits: ['audit_date', 'pond_id', 'hapa_no'], salt_bath: ['pond', 'hapa_no'], transfer_to_lake: ['pond', 'date_stocked_to_lake'], hapa_exchanges: ['scheduled', 'pond', 'to_exchange'] };
+const SPARE_IF_EMPTY = { bottom_rope_audits: ['audit_date', 'pond_id', 'hapa_no'], salt_bath: ['pond', 'hapa_no'], transfer_to_lake: ['pond', 'date_stocked_to_lake'], hapa_exchanges: ['scheduled', 'pond', 'to_exchange'], dirty_hapas: ['exchange_at', 'hapas'] };
 
 export function validate(m, spec, parsed, { today = todayIso() } = {}) {
   const issues = []; const add = (sev, msg, n, sample) => issues.push({ severity: sev, message: msg, count: n, sample: sample || [] });
@@ -274,7 +296,8 @@ export function validate(m, spec, parsed, { today = todayIso() } = {}) {
     const miss = m.fields.filter(f => f.req && !f.derived && (row[f.name] == null || row[f.name] === ''));
     if (miss.length) { rej(`missing ${miss.map(f => f.label).join(', ')}`, 'row ' + pr.rowNo); continue; }
     if (POND_MAP.size) { const bad = m.fields.find(f => f.pond && row[f.name] != null && !POND_MAP.has(pondKey(row[f.name]))); if (bad) { rej(`${bad.label} not on the pond list`, `row ${pr.rowNo}: ${row[bad.name]}`); continue; } }
-    const df = m.dateField; const dv = df ? row[df] : null;
+    const df = m.dateField; if (df && m.fields.find(f => f.name === df)?.derived) derive(m, row);   // the period date can itself be worked out from a date-time
+    const dv = df ? row[df] : null;
     if (df && row[df] == null) { rej('invalid date', 'row ' + pr.rowNo); continue; }
     if (dv && dv > today) { rej(`dated after ${today} (check day/month order)`, dv); continue; }
     if (dv && m.minDate && dv < m.minDate) { rej(`dated before ${m.minDate} (likely a year typo)`, dv); continue; }

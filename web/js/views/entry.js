@@ -1,14 +1,14 @@
-import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612011048';
-import { S, ensure, invalidate, modByKey } from '../state.js?v=202612011048';
-import { db } from '../db.js?v=202612011048';
-import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612011048';
-import { importPanel, batchesPanel } from './import.js?v=202612011048';
-import { table } from './common.js?v=202612011048';
-import { zipLib } from '../xlsx.js?v=202612011048';
-import * as FS from '../folder-sync.js?v=202612011048';
-import * as GS from '../graph-sync.js?v=202612011048';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612011048';
-import { download } from '../util.js?v=202612011048';
+import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612021001';
+import { S, ensure, invalidate, modByKey } from '../state.js?v=202612021001';
+import { db } from '../db.js?v=202612021001';
+import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612021001';
+import { importPanel, batchesPanel } from './import.js?v=202612021001';
+import { table } from './common.js?v=202612021001';
+import { zipLib } from '../xlsx.js?v=202612021001';
+import * as FS from '../folder-sync.js?v=202612021001';
+import * as GS from '../graph-sync.js?v=202612021001';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612021001';
+import { download } from '../util.js?v=202612021001';
 
 const GROUPS = ['Incubation', 'Eggs', 'Fry', 'Nursery', 'Broodstock'];
 let current = 'ALL', tab = 'form';
@@ -61,6 +61,7 @@ function inputFor(m, f) {
   if (f.type === 'select' && f.options) return h('select', common, h('option', { value: '' }, '—'), f.options.map(o => h('option', {}, o)));
   if (f.type === 'bool') return h('select', common, h('option', { value: '' }, '—'), h('option', { value: 'true' }, 'Yes'), h('option', { value: 'false' }, 'No'));
   if (f.type === 'date') return h('input', { ...common, type: 'date', max: todayIso(), min: m.minDate });
+  if (f.type === 'datetime') return h('input', { ...common, type: 'datetime-local', max: todayIso() + 'T23:59' });
   if (f.type === 'int' || f.type === 'num') return h('input', { ...common, type: 'number', step: f.type === 'int' ? '1' : 'any', min: f.min, max: f.max, inputmode: 'decimal' });
   if (TIME_LOCKED.has(f.name)) return h('input', { ...common, type: 'text', value: nowHM(), readonly: true, title: 'Filled in automatically when the record is saved' });
   if (TIME_AUTO.has(f.name)) return h('input', { ...common, type: 'time', value: nowHM(), readonly: TIME_LOCKED.has(f.name), title: TIME_LOCKED.has(f.name) ? 'Filled in automatically when the record is saved' : 'Current time; correct it if the event happened earlier' });

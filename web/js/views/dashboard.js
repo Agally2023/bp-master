@@ -1,16 +1,16 @@
-import { h, clear, pct, num, fmtDate, weekRange } from '../util.js?v=202612011048';
-import { S, ensure } from '../state.js?v=202612011048';
-import { periodize, relabel } from '../period.js?v=202612011048';
-import { wsFrequencyBlock } from './wsfreq.js?v=202612011048';
+import { h, clear, pct, num, fmtDate, weekRange } from '../util.js?v=202612021001';
+import { S, ensure } from '../state.js?v=202612021001';
+import { periodize, relabel } from '../period.js?v=202612021001';
+import { wsFrequencyBlock } from './wsfreq.js?v=202612021001';
 const sinceYear = () => S.week.y - (S.week.w <= (S.period === 'week' ? 12 : S.period === 'month' ? 3 : 30) ? 1 : 0);   // trends read the selected year; the previous year is only needed in the first weeks
-import { srEffBlock, srFeedBlock, washBlock, flipSummaryCharts, flipMatrixBlocks, saltBlocks, terminalCurveCard } from './blocks.js?v=202612011048';
-import * as A from '../analytics.js?v=202612011048';
-import { lineChart, barChart, PAL } from '../charts.js?v=202612011048';
+import { srEffBlock, srFeedBlock, washBlock, flipSummaryCharts, flipMatrixBlocks, saltBlocks, terminalCurveCard, dykeBlocks } from './blocks.js?v=202612021001';
+import * as A from '../analytics.js?v=202612021001';
+import { lineChart, barChart, PAL } from '../charts.js?v=202612021001';
 const shortD = d => { const t = new Date(d + 'T00:00:00Z'); return t.getUTCDate() + '/' + (t.getUTCMonth() + 1); };
-import { weekPicker, kpi, table, band, card, noData, bioTable } from './common.js?v=202612011048';
+import { weekPicker, kpi, table, band, card, noData, bioTable } from './common.js?v=202612021001';
 
 const sn = a => { const t = A.asOfNote(a, S.week.w); return t ? h('div', { class: 'note stale' }, t) : null; };
-const KEYS = ['salt_bath', 'transfer_to_lake', 'pond_prep_scoring', 'workstation_audits', 'biosecurity_audits', 'parasitology_samples', 'ras_water_volume', 'ras_parasite_prevalence', 'day3_recounts', 'stocking_audits', 'fry_transfers', 'egg_separation_ratings', 'egg_volumetric_jars', 'pond_flips', 'bottom_rope_audits', 'hapa_exchanges', 'sr_efficiency', 'sex_reversal_feed', 'hapa_wash_dispatch'];
+const KEYS = ['salt_bath', 'transfer_to_lake', 'pond_prep_scoring', 'workstation_audits', 'biosecurity_audits', 'parasitology_samples', 'ras_water_volume', 'ras_parasite_prevalence', 'day3_recounts', 'stocking_audits', 'fry_transfers', 'egg_separation_ratings', 'egg_volumetric_jars', 'pond_flips', 'bottom_rope_audits', 'hapa_exchanges', 'sr_efficiency', 'sex_reversal_feed', 'hapa_wash_dispatch', 'dirty_hapas'];
 const has = a => a.some(v => v != null);
 
 export async function render({ view, ctx }) {
@@ -96,7 +96,7 @@ export async function render({ view, ctx }) {
     { const [c1, c2, t] = srFeedBlock(srf); body.append(card('Sex reversal feed audit', c1 ? h('div', { class: 'grid g2' }, c1, c2) : noData(), t, h('div', { class: 'note' }, A.draftComment('sr_feed', srf)))); }
     { const [c, t] = washBlock(hwd); body.append(card('Hapas received, washed and dispatched', c || noData(), t, h('div', { class: 'note' }, A.draftComment('hapa_wash', hwd)))); }
     { const slot = h('div', { style: 'grid-column:1/-1' }), tslot = h('div', {}), pslot = h('div', {}), sec = h('div', { class: 'grid g2 mt' }, ...saltBlocks(A.saltBath(data, y, w)), terminalCurveCard(A.terminalCurve(data, y, w)), pslot, tslot, slot);   // every salt bath / terminal survival tile together in one grid
-      body.append(h('h2', { class: 'stat-group' }, 'Salt bath and terminal survival'), sec); import('./recount.js?v=202612011048').then(m => m.recountCard({ y })).then(c => slot.append(c)).catch(e => console.warn('recount', e)); }
+      body.append(h('h2', { class: 'stat-group' }, 'Salt bath and terminal survival'), sec); import('./recount.js?v=202612021001').then(m => m.recountCard({ y })).then(c => slot.append(c)).catch(e => console.warn('recount', e)); }
     body.append(h('div', { class: 'note', style: 'text-align:right;opacity:.6' }, 'App version: ' + (new URL(import.meta.url).searchParams.get('v') || 'dev')));
     const holder = h('div', {}, g(card('Broodstock sex ratio and stocking density', h('div', { class: 'note' }, 'Loading broodstock recounts…'))));   // loaded after the page appears so the dashboard opens fast
     body.append(holder); const tok = body._tok = (body._tok || 0) + 1;
@@ -104,6 +104,7 @@ export async function render({ view, ctx }) {
       const old = (l, f, hit) => l && !(bd.thisWeek && l.w === w) ? `last recount: wk ${l.w}` : l ? `${bd.hapas} hapas recounted` : 'no recounts';
       kpiSR.replaceWith(kpi('Broodstock sex ratio', bd.lastRatio ? bd.lastRatio.v.toFixed(2) + ':1' : '–', { cls: 'cyan', note: bd.lastRatio ? `${pct(bd.lastRatio.v / A.SEX_TARGET, 0)} of 3:1 · ${old(bd.lastRatio)}` : 'no recounts', good: bd.lastRatio ? Math.abs(bd.lastRatio.v / A.SEX_TARGET - 1) <= 0.1 : null }));
       kpiSD.replaceWith(kpi('Broodstock stocking density', bd.lastDensity ? bd.lastDensity.v.toFixed(2) + ' kg/m²' : '–', { cls: 'gold', note: bd.lastDensity ? `${pct(bd.lastDensity.v / bd.target_density, 0)} of target · ${old(bd.lastDensity)}` : 'no recounts', good: bd.lastDensity ? Math.abs(bd.lastDensity.v / bd.target_density - 1) <= 0.1 : null })); relabel(body, S.period); });
+    body.append(h('h2', { class: 'stat-group' }, 'Dirty hapas on the dyke'), h('div', { class: 'grid g2 mt' }, ...dykeBlocks(A.dyke(data, y, w)).filter(Boolean)));
     const ra = A.ropeAnalysis(data, y, w), rp = Object.values(ra.lines).some(has);
     body.append(card('Bottom rope conformance: Nursery vs Broodstock (% of hapas that passed all four checks)', rp ? lineChart({ labels: ra.labels, series: [{ name: 'Nursery', values: ra.lines.Nursery, color: '#CB8306' }, { name: 'Broodstock', values: ra.lines.Broodstock, color: '#0E812E' }], xTitle: A.periodTitle ? A.periodTitle() : 'ISO week', yTitle: 'Hapas conforming (%)', min: 0, max: 1, joinGaps: true, fmt: v => (v * 100).toFixed(0) + '%', maxLabels: 30 }) : noData()));
     body.append(g(...['Nursery', 'Broodstock'].map(k => { const z = ra.kinds[k]; return card(`Bottom rope failures by pond and hapa: ${k}${z.audited ? ` (${z.failed} of ${z.audited} hapas failed)` : ''}`,

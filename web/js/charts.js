@@ -1,6 +1,6 @@
-import { download } from './util.js?v=202612011048';
-import { S } from './state.js?v=202612011048';
-import { periodWord } from './period.js?v=202612011048';
+import { download } from './util.js?v=202612021001';
+import { S } from './state.js?v=202612021001';
+import { periodWord } from './period.js?v=202612021001';
 // Dependency-free SVG charts in the Victory Farms palette.
 // Bars never use red (red is reserved for targets / non-compliance markers): their own palette, in order
 export const BARPAL = ['#0E812E', '#CB8306', '#00BDF0', '#3B6FD4', '#9B59D0', '#14A3A3'];
@@ -9,6 +9,17 @@ const NS = 'http://www.w3.org/2000/svg';
 const el = (t, a = {}, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
 const fmtDef = v => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)).replace(/\.0+$/, '');
 
+// One look for every graph: a single red / gold / purple (older call sites passed slightly different hex values), both axis titles on every graph,
+// and value labels only while they stay readable (more than 16 labels (points x lines) would overprint each other).
+const SAME = { '#C0392B': '#D7263D', '#c0392b': '#D7263D', '#FFC000': '#CB8306', '#ffc000': '#CB8306', '#7030A0': '#9B59D0', '#7030a0': '#9B59D0' };
+const hue = c => SAME[c] || c;
+function norm(o) {
+  const n = { ...o, series: o.series.map(s => ({ ...s, color: s.color ? hue(s.color) : s.color })) };
+  if (n.line) n.line = { ...n.line, color: n.line.color ? hue(n.line.color) : n.line.color };
+  if (!n.yTitle && n.series.length === 1 && n.series[0].name) n.yTitle = n.series[0].name;
+  if (n.valueLabels && !n.stacked && n.valueLabels !== 'always' && n.labels.length * n.series.length > 16) n.valueLabels = false;
+  return n;
+}
 function frame(o) {
   const W = o.w || 520, H = (o.h || 250) + (o.xTitle ? 18 : 0), m = { t: 14, r: 14, b: (o.labels.length > 9 ? 44 : 30) + (o.xTitle ? 18 : 0), l: o.yTitle ? 60 : 44 };
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': o.title || 'chart' });
@@ -51,8 +62,8 @@ function finish(c, o) {
   if (o.series.length > 1 || o.legend) { const lg = document.createElement('div'); lg.className = 'legend'; o.series.forEach((s, i) => { const sp = document.createElement('span'); const sw = document.createElement('i'); sw.style.background = s.color || PAL[i % PAL.length]; sp.append(sw, s.name); lg.append(sp); }); wrap.append(lg); }
   return wrap;
 }
-export function lineChart(o) {
-  const c = frame(o), { svg, m, iw, y, f } = c, n = o.labels.length, x = i => m.l + (n === 1 ? iw / 2 : i * iw / (n - 1));
+export function lineChart(o0) {
+  const o = norm(o0), c = frame(o), { svg, m, iw, y, f } = c, n = o.labels.length, x = i => m.l + (n === 1 ? iw / 2 : i * iw / (n - 1));
   o.labels.forEach((l, i) => { if ((n - 1 - i) % c.step === 0) svg.append(el('text', { x: x(i), y: c.H - m.b + 15, 'text-anchor': 'middle', fill: '#444' }, l)); });
   o.series.forEach((s, k) => {
     const col = o.series.length === 1 ? PAL[0] : (s.color || PAL[k % PAL.length]); let d = '', pen = false;   // a single line is always Victory Farms green
@@ -67,8 +78,8 @@ export function lineChart(o) {
   });
   return finish(c, o);
 }
-export function barChart(o) {
-  const c = frame(o), { svg, m, iw, y, f } = c, n = o.labels.length, gw = iw / n, k = o.stacked ? 1 : o.series.length, bw = Math.min(34, gw * 0.76 / k);
+export function barChart(o0) {
+  const o = norm(o0), c = frame(o), { svg, m, iw, y, f } = c, n = o.labels.length, gw = iw / n, k = o.stacked ? 1 : o.series.length, bw = Math.min(34, gw * 0.76 / k);
   o.labels.forEach((l, i) => {
     const cx = m.l + gw * (i + 0.5);
     if ((o.labels.length - 1 - i) % c.step === 0) svg.append(el('text', { x: cx, y: c.H - m.b + 15, 'text-anchor': 'middle', fill: '#444' }, String(l).slice(0, o.labelLen || 10)));

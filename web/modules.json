@@ -4127,6 +4127,129 @@
      }
     }
    ]
+  },
+  {
+   "key": "dirty_hapas",
+   "label": "Dirty Hapas Tracking (hours on the dyke)",
+   "group": "Broodstock",
+   "dateField": "collection_date",
+   "natural": [
+    "pond",
+    "exchange_at"
+   ],
+   "fields": [
+    {
+     "name": "pond",
+     "label": "Pond",
+     "type": "text",
+     "req": true,
+     "pond": true
+    },
+    {
+     "name": "hapas",
+     "label": "Number of hapas",
+     "type": "int",
+     "req": false
+    },
+    {
+     "name": "exchange_at",
+     "label": "Time of exchange",
+     "type": "datetime",
+     "req": true
+    },
+    {
+     "name": "collection_at",
+     "label": "Time of collection",
+     "type": "datetime",
+     "req": true
+    },
+    {
+     "name": "target_hours",
+     "label": "Target (maximum hours on dyke)",
+     "type": "num",
+     "req": false,
+     "min": 0,
+     "max": 240
+    },
+    {
+     "name": "comments",
+     "label": "Comments",
+     "type": "text",
+     "req": false
+    },
+    {
+     "name": "hours_on_dyke",
+     "label": "Hours stayed on dyke",
+     "type": "num",
+     "derived": true
+    },
+    {
+     "name": "exchange_date",
+     "label": "Exchange date",
+     "type": "date",
+     "derived": true
+    },
+    {
+     "name": "collection_date",
+     "label": "Collection date",
+     "type": "date",
+     "derived": true
+    },
+    {
+     "name": "iso_year",
+     "label": "ISO year",
+     "type": "int",
+     "derived": true
+    },
+    {
+     "name": "iso_week",
+     "label": "ISO week",
+     "type": "int",
+     "derived": true
+    }
+   ],
+   "derive": [
+    {
+     "fn": "default",
+     "field": "target_hours",
+     "value": 24
+    },
+    {
+     "fn": "hours",
+     "out": "hours_on_dyke",
+     "a": "exchange_at",
+     "b": "collection_at",
+     "round": 2
+    },
+    {
+     "fn": "datepart",
+     "out": "exchange_date",
+     "of": "exchange_at"
+    },
+    {
+     "fn": "datepart",
+     "out": "collection_date",
+     "of": "collection_at"
+    },
+    {
+     "fn": "isoweek",
+     "date": "collection_date"
+    }
+   ],
+   "imports": [
+    {
+     "sheet": "Raw Data",
+     "header": "Pond",
+     "map": {
+      "pond": "pond",
+      "hapas": "number of hapas",
+      "exchange_at": "time of exchange",
+      "collection_at": "time of collection",
+      "target_hours": "target",
+      "comments": "comments"
+     }
+    }
+   ]
   }
  ],
  "islands": [

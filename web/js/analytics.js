@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202612011048';
+import { S } from './state.js?v=202612021001';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202612011048';
-import { MONTHS, dayShort } from './period.js?v=202612011048';
+import { mean, sum, weekRange } from './util.js?v=202612021001';
+import { MONTHS, dayShort } from './period.js?v=202612021001';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -361,4 +361,16 @@ export function terminalCurve(data, y, w) {
   const cur = items.filter(i => i.per === w).sort((a, b) => String(a.d).localeCompare(String(b.d)) || a.id.localeCompare(b.id, undefined, { numeric: true }));
   const by = group(items, i => i.per), pers = weeksTo(w, 12);
   return { units: cur.map(i => i.id), values: cur.map(i => i.v), total: cur.length, avg: avg(cur.map(i => i.v)), trend: pers.map(x => by.has(x) ? avg(by.get(x).map(i => i.v)) : null), trendLabels: pers.map(wl), counts: pers.map(x => (by.get(x) || []).length) };
+}
+
+// Dirty hapas tracking: hours each pond's hapas stayed on the dyke between hapa exchange and collection (maximum 24 h). Period = collection date.
+export function dyke(data, y, w) {
+  const all = yearRows(data.dirty_hapas, y, w).filter(r => r.hours_on_dyke != null && r.collection_at);
+  const rec = r => ({ pond: r.pond, n: Number(r.hapas) || 0, ex: String(r.exchange_at || ''), co: String(r.collection_at || ''), h: Number(r.hours_on_dyke), t: Number(r.target_hours) || 24, why: (r.comments || '').trim(), per: r.iso_week });
+  const recs = all.map(rec).sort((a, b) => a.co.localeCompare(b.co) || a.pond.localeCompare(b.pond, undefined, { numeric: true }));
+  const stat = list => { const hap = list.reduce((s, r) => s + r.n, 0), within = list.filter(r => r.h <= r.t).reduce((s, r) => s + r.n, 0), late = list.filter(r => r.h > r.t);
+    return { batches: list.length, hapas: hap, within, pct: hap ? within / hap : null, avg: hap ? list.reduce((s, r) => s + r.h * r.n, 0) / hap : null, max: list.length ? Math.max(...list.map(r => r.h)) : null, late }; };
+  const cur = recs.filter(r => r.per === w), by = group(recs, r => r.per), pers = weeksTo(w, 12), st = stat(cur);
+  const reasons = [...group(st.late, r => r.why || 'No reason recorded')].map(([why, l]) => ({ why, batches: l.length, hapas: l.reduce((s, r) => s + r.n, 0), avgOver: l.reduce((s, r) => s + (r.h - r.t), 0) / l.length })).sort((a, b) => b.hapas - a.hapas);
+  return { cur, st, reasons, target: cur[0]?.t || 24, labels: cur.map(r => r.pond), values: cur.map(r => r.h), trendLabels: pers.map(wl), avgTrend: pers.map(x => by.has(x) ? stat(by.get(x)).avg : null), pctTrend: pers.map(x => by.has(x) ? stat(by.get(x)).pct : null) };
 }
