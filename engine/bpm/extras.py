@@ -97,7 +97,7 @@ def dyke(rows, year, week):
     tab = [[r['pond'], r['n'], dm(r['ex']), dm(r['co']), f"{r['h']:.1f}", f"{r['h'] - r['t']:.1f}", (r['why'] or '-')[:58]] for r in late[:5]]
     charts = []
     if cur: charts.append(dict(kind='line', cats=[r['pond'] for r in cur], series=[('Hours on dyke', [r['h'] for r in cur], GREEN), (f'Maximum ({tgt:g} h)', [tgt] * len(cur), RED)], fmt='0', y='Hours on the dyke before collection', x='Pond (in order of collection)', h=0.34, min=0))
-    charts.append(dict(kind='line', cats=[str(w) for w in weeks], series=[('Average hours on dyke', trend, GREEN), (f'Maximum ({tgt:g} h)', [tgt] * len(weeks), RED)], fmt='0', y='Average hours on the dyke', x='ISO week', h=0.34, min=0))
+    charts.append(dict(kind='barline', cats=[str(w) for w in weeks], series=[('Average hours on dyke', trend, GREEN)], line=(f'Maximum ({tgt:g} h)', [tgt] * len(weeks), RED), fmt='0', y='Average hours on the dyke', x='ISO week', h=0.34, min=0))
     ln = []
     if cur:
         hap = sum(r['n'] for r in cur); ok = sum(r['n'] for r in cur if r['h'] <= r['t'])

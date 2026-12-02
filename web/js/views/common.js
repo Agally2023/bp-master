@@ -1,8 +1,8 @@
-import { h, clear, pct, fmtDate } from '../util.js?v=202612021007';
-import { S, setWeek, setPeriod, currentWeek } from '../state.js?v=202612021007';
-import { MODES, periodize, periodLabel, periodRangeText, currentPeriod } from '../period.js?v=202612021007';
-import { weeksAvailable } from '../analytics.js?v=202612021007';
-import { weekRange } from '../util.js?v=202612021007';
+import { h, clear, pct, fmtDate } from '../util.js?v=202612021009';
+import { S, setWeek, setPeriod, currentWeek } from '../state.js?v=202612021009';
+import { MODES, periodize, periodLabel, periodRangeText, currentPeriod } from '../period.js?v=202612021009';
+import { weeksAvailable } from '../analytics.js?v=202612021009';
+import { weekRange } from '../util.js?v=202612021009';
 
 // Weekly / Monthly / Daily switch and the period list. `raw` is the loaded data; the list is built from the data re-keyed for the chosen view.
 export function weekPicker(ctx, raw, onChange) {
