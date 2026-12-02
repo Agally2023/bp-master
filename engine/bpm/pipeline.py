@@ -166,8 +166,8 @@ def build_week(T, year, week, out, template, stage_defs, overrides=None, images=
     for key, fn_, tbl in (('sinkers', X.sinkers, 'bottom_rope_audits'), ('ws_frequency', X.ws_frequency, 'workstation_audits'), ('sr_efficiency', X.sr_efficiency, 'sr_efficiency'),
                           ('sr_feed', X.sr_feed, 'sex_reversal_feed'), ('hapa_wash', X.hapa_wash, 'hapa_wash_dispatch'), ('dyke', X.dyke, 'dirty_hapas')):
         try:
-            if key in exclude or not T.get(tbl): continue
-            spec = fn_(T[tbl], year, week)
+            if key in exclude or not (T.get(tbl) or (key == 'hapa_wash' and (T.get('hapa_stocked') or T.get('hapa_exchanges')))): continue
+            spec = fn_(T.get(tbl) or [], year, week, exchanges=T.get('hapa_exchanges'), stocked=T.get('hapa_stocked'), flips=T.get('pond_flips'), stage_defs=stage_defs, density=T.get('broodstock_density')) if key == 'hapa_wash' else fn_(T[tbl], year, week)
             specs = spec if isinstance(spec, list) else ([spec] if spec else [])          # an analysis can span more than one slide
             if specs and (overrides or {}).get(key): specs[0]['lines'] = [l.strip() for l in overrides[key].split('\n') if l.strip()]
             for sp_ in reversed(specs): media.add_spec_slide(out, sp_)

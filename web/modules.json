@@ -3691,6 +3691,21 @@
    ],
    "imports": [
     {
+     "sheet": "Input",
+     "header": "Date",
+     "map": {
+      "date": "date",
+      "hapa_size": "hapa size",
+      "received": "number received",
+      "washed": "number washed",
+      "rate_per_hapa": "rate per hapa",
+      "orders": "orders",
+      "dispatched": "number dispatched",
+      "exchanged": "number exchanged",
+      "new_stocking": "new stocking"
+     }
+    },
+    {
      "sheet": "Data",
      "header": "Date",
      "map": {
@@ -4247,6 +4262,126 @@
       "collection_at": "time of collection",
       "target_hours": "target",
       "comments": "comments"
+     }
+    }
+   ]
+  },
+  {
+   "key": "hapa_stocked",
+   "label": "Hapas Installed (Hapa Stocked)",
+   "group": "Nursery",
+   "dateField": "actual_date",
+   "fields": [
+    {
+     "name": "stocking_date",
+     "label": "Stocking date",
+     "type": "date",
+     "req": true
+    },
+    {
+     "name": "pond",
+     "label": "Pond",
+     "type": "text",
+     "req": true,
+     "pond": true
+    },
+    {
+     "name": "to_install",
+     "label": "Number of hapas to install",
+     "type": "int",
+     "req": false
+    },
+    {
+     "name": "hapa_size",
+     "label": "Hapa size",
+     "type": "text",
+     "req": false
+    },
+    {
+     "name": "actual_date",
+     "label": "Actual date installed",
+     "type": "date",
+     "req": false
+    },
+    {
+     "name": "stocked_incubation",
+     "label": "Hapas stocked by incubation",
+     "type": "int",
+     "req": false
+    },
+    {
+     "name": "stocked_pond_fry",
+     "label": "Hapas stocked by pond fry",
+     "type": "int",
+     "req": false
+    },
+    {
+     "name": "number_installed",
+     "label": "Number installed",
+     "type": "int",
+     "req": false
+    },
+    {
+     "name": "days_delayed",
+     "label": "Days delayed",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "difference",
+     "label": "Difference installed vs planned",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "comments",
+     "label": "Comments",
+     "type": "text",
+     "req": false
+    },
+    {
+     "name": "rejected",
+     "label": "Rejected hapas",
+     "type": "int",
+     "req": false
+    },
+    {
+     "name": "iso_year",
+     "label": "ISO year",
+     "type": "int",
+     "derived": true
+    },
+    {
+     "name": "iso_week",
+     "label": "ISO week",
+     "type": "int",
+     "derived": true
+    }
+   ],
+   "derive": [
+    {
+     "fn": "isoweek",
+     "date": "actual_date"
+    }
+   ],
+   "imports": [
+    {
+     "sheet": "Hapa Stocked",
+     "header": "Stoking Date",
+     "exact": true,
+     "map": {
+      "stocking_date": "stoking date",
+      "pond": "pond",
+      "to_install": "number of hapas to install",
+      "hapa_size": "hapa size",
+      "actual_date": "actual date installed",
+      "stocked_incubation": "hapas stocked by incubation",
+      "stocked_pond_fry": "hapas stocked by pond fry",
+      "number_installed": "number installed",
+      "days_delayed": "days delayed",
+      "difference": "difference between hapa installed",
+      "comments": "comments",
+      "rejected": "rejected hapas"
      }
     }
    ]

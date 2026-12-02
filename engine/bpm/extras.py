@@ -131,19 +131,71 @@ def sr_feed(rows, year, week):
                 tables=[dict(head=['Date', 'Feed type', 'Prepared (kg)', 'Hormone (kg)', 'Hygiene', 'Feed quality', 'SOP followed'], rows=tab, widths=[12, 30, 12, 12, 10, 12, 12])],
                 lines=[f'{len(rows)} feed preparations audited this year; SOP not followed in {len(sop)}.'])
 
-def hapa_wash(rows, year, week):
-    rows = [r for r in rows if r.get('iso_year') == year and r['iso_week'] <= week]
-    if not rows: return None
-    weeks = _weeks(rows, year, week); by = defaultdict(list)
-    for r in rows: by[r['iso_week']].append(r)
-    tot = lambda k, w: sum(_f(x.get(k)) or 0 for x in by[w]) if w in by else None
+SECOND_FILL = re.compile(r'2nd\s*fill', re.I)
+def _iso(d):
+    import datetime as dt
+    if isinstance(d, str): d = dt.date.fromisoformat(d[:10])
+    elif hasattr(d, 'date') and not isinstance(d, dt.date): d = d.date()
+    elif isinstance(d, dt.datetime): d = d.date()
+    c = d.isocalendar(); return c[0], c[1]
+def flip_installs_80(flips, stage_defs, density, year, week):
+    """80 m2 (broodstock) hapas installed per ISO week: the day the 2nd fill begins is the day the hapas are set, so each flipped broodstock pond
+    contributes its hapa count in the week of scheduled + days of the stages before the 2nd fill. Returns {week: hapas}."""
+    import datetime as dt
+    defs = (stage_defs or {}).get('broodstock') or []
+    names = [d['name'] for d in defs]; k = next((n for n, d in enumerate(names) if SECOND_FILL.search(d)), None)
+    if k is None: return {}
+    per = defaultdict(set)
+    for r in density or []:
+        if r.get('pond') and r.get('hapa_no') not in (None, ''): per[str(r['pond']).strip().upper()].add(str(r['hapa_no']).strip().upper())
+    counts = sorted(len(v) for v in per.values()); typical = counts[len(counts) // 2] if counts else 0
+    out = defaultdict(int)
+    for r in flips or []:
+        if r.get('kind') != 'broodstock' or not r.get('scheduled'): continue
+        sd = r.get('stage_days') or {}; base = r['scheduled']
+        base = dt.date.fromisoformat(base[:10]) if isinstance(base, str) else (base.date() if isinstance(base, dt.datetime) else base)
+        days = 0
+        for n in names[:k + 1]:
+            d = _f(sd.get(n)); days += d if d is not None else (_f(defs[names.index(n)].get('expected')) or 0)
+        # the 2nd fill begins when the stages before it are complete
+        days -= (_f(sd.get(names[k])) if _f(sd.get(names[k])) is not None else (_f(defs[k].get('expected')) or 0))
+        y, w = _iso(base + dt.timedelta(days=int(days)))
+        n_h = len(per.get(str(r['pond']).strip().upper(), ())) or typical
+        if y == year and w <= week and n_h: out[w] += n_h
+    return dict(out)
+
+def hapa_wash(rows, year, week, exchanges=None, stocked=None, flips=None, stage_defs=None, density=None):
+    """Hapas washed / dispatched (VF Nets file), exchanged (Nursery + Broodstock Exchange tabs), installed (Hapa Stocked tab for the non-80 m2 sizes + 80 m2 from the flipping file)."""
+    inyr = lambda L: [r for r in (L or []) if r.get('iso_year') == year and r.get('iso_week') and r['iso_week'] <= week]
+    rows, exchanges, stocked = inyr(rows), inyr(exchanges), inyr(stocked)
+    inst80 = flip_installs_80(flips, stage_defs, density, year, week)
+    if not (rows or exchanges or stocked or inst80): return None
+    weeks = _weeks(rows + exchanges + stocked + [dict(iso_year=year, iso_week=w) for w in inst80], year, week)
+    def by_week(L, k):
+        o = defaultdict(float)
+        for r in L:
+            v = _f(r.get(k))
+            if v is not None: o[r['iso_week']] += v
+        return o
+    wash, disp = by_week(rows, 'washed'), by_week(rows, 'dispatched')
+    exch = by_week([r for r in exchanges if _f(r.get('exchanged'))], 'exchanged')
+    is80 = lambda r: re.match(r'\s*80', str(r.get('hapa_size') or ''))
+    ins = by_week([r for r in stocked if not is80(r)], 'number_installed')
+    for w, v in inst80.items(): ins[w] += v
+    ser = lambda o, has: [o.get(w, 0) if (o.get(w) or has) else None for w in weeks]
     size = defaultdict(lambda: defaultdict(float))
     for r in rows:
-        for k in ('received', 'washed', 'dispatched', 'exchanged', 'cost'): size[r.get('hapa_size') or '?'][k] += _f(r.get(k)) or 0
-    tab = [[s, int(v['received']), int(v['washed']), int(v['dispatched']), int(v['exchanged']), f"{v['cost']:,.0f}"] for s, v in sorted(size.items(), key=lambda x: -x[1]['washed'])]
-    cost = sum(v['cost'] for v in size.values())
-    return dict(title='Hapas Received, Washed and Dispatched', anchor='bottom rope', charts=[dict(kind='bar', cats=[str(w) for w in weeks], series=[('Washed', [tot('washed', w) for w in weeks], GREEN), ('Dispatched', [tot('dispatched', w) for w in weeks], GOLD), ('Exchanged', [tot('exchanged', w) for w in weeks], CYAN)], fmt='0', y='Hapas (no.)', x='ISO week', h=0.34)],
-                tables=[dict(head=['Hapa size', 'Received', 'Washed', 'Dispatched', 'Exchanged', 'Wash cost'], rows=tab, widths=[22, 12, 12, 12, 12, 14])], lines=[f'Year to date: {int(sum(v["washed"] for v in size.values())):,} hapas washed, {int(sum(v["dispatched"] for v in size.values())):,} dispatched; wash cost {cost:,.0f}.'])
+        for k in ('washed', 'dispatched'): size[r.get('hapa_size') or '?'][k] += _f(r.get(k)) or 0
+    for r in stocked:
+        if not is80(r): size[r.get('hapa_size') or '?']['installed'] += _f(r.get('number_installed')) or 0
+    size['80 m2 (flipping file)']['installed'] += sum(inst80.values())
+    tab = [[s_, int(v['washed']), int(v['dispatched']), int(v['installed'])] for s_, v in sorted(size.items(), key=lambda x: -(x[1]['washed'] + x[1]['installed'])) if v['washed'] or v['dispatched'] or v['installed']]
+    T = lambda o: int(sum(o.values()))
+    return dict(title='Hapas Washed, Dispatched, Installed and Exchanged', anchor='bottom rope',
+                charts=[dict(kind='bar', cats=[str(w) for w in weeks], series=[('Washed', [wash.get(w) for w in weeks], GREEN), ('Dispatched', [disp.get(w) for w in weeks], GOLD),
+                        ('Installed', [ins.get(w) for w in weeks], PURPLE), ('Exchanged', [exch.get(w) for w in weeks], CYAN)], fmt='0', y='Hapas (no.)', x='ISO week', h=0.34)],
+                tables=[dict(head=['Hapa size', 'Washed', 'Dispatched', 'Installed'], rows=tab, widths=[30, 14, 14, 14])],
+                lines=[f'Year to date: {T(wash):,} hapas washed, {T(disp):,} dispatched, {T(ins):,} installed ({T(inst80):,} of them 80 m2 from pond flipping), {T(exch):,} exchanged.'])
 
 def days_late(piv, exp, label, since, until):
     """Days Late Summary for every pond whose flip started in the latest 3 weeks: days taken per stage (bars) against expected days (line), plus the stage x pond days-late table. 8 ponds per slide, most delayed first. Returns a list of specs."""

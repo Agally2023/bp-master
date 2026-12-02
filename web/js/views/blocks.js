@@ -1,7 +1,7 @@
-import { h, pct } from '../util.js?v=202612021140';
-import { lineChart, barChart } from '../charts.js?v=202612021140';
-import { table, kpi, card, noData } from './common.js?v=202612021140';
-import * as A from '../analytics.js?v=202612021140';
+import { h, pct } from '../util.js?v=202612021934';
+import { lineChart, barChart } from '../charts.js?v=202612021934';
+import { table, kpi, card, noData } from './common.js?v=202612021934';
+import * as A from '../analytics.js?v=202612021934';
 // Blocks shared by the dashboard and the report preview.
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const has = a => (a || []).some(v => v != null);
@@ -23,8 +23,8 @@ export function srFeedBlock(a, o = {}) {
 }
 export function washBlock(a, o = {}) {
   if (!a.sizes.length) return [null];
-  return [barChart({ labels: a.labels, series: [{ name: 'Washed', values: a.washed, color: '#0E812E' }, { name: 'Dispatched', values: a.dispatched, color: '#CB8306' }, { name: 'Exchanged', values: a.exchanged, color: '#00BDF0' }], xTitle: 'ISO week', yTitle: 'Hapas (no.)', min: 0, fmt: v => String(Math.round(v)), legend: true, h: o.h }),
-    table(['Hapa size', 'Received', 'Washed', 'Dispatched', 'Exchanged', 'Wash cost'], a.sizes.map(r => [r.size, r.received, r.washed, r.dispatched, r.exchanged, Math.round(r.cost).toLocaleString()]), { num: [1, 2, 3, 4, 5] })];
+  return [barChart({ labels: a.labels, series: [{ name: 'Washed', values: a.washed, color: '#0E812E' }, { name: 'Dispatched', values: a.dispatched, color: '#CB8306' }, { name: 'Installed', values: a.installed, color: '#9B59D0' }, { name: 'Exchanged', values: a.exchanged, color: '#00BDF0' }], xTitle: 'ISO week', yTitle: 'Hapas (no.)', min: 0, fmt: v => String(Math.round(v)), legend: true, h: o.h }),
+    table(['Hapa size', 'Washed', 'Dispatched', 'Installed'], a.sizes.map(r => [r.size, r.washed, r.dispatched, r.installed]), { num: [1, 2, 3] })];
 }
 // Days Late Summary table (stage x pond, days late = days taken minus expected) for ponds whose flip started in the latest 3 weeks.
 export function flipMatrixBlocks(fl) {

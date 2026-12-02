@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202612021140';
+import { S } from './state.js?v=202612021934';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202612021140';
-import { MONTHS, dayShort } from './period.js?v=202612021140';
+import { mean, sum, weekRange } from './util.js?v=202612021934';
+import { MONTHS, dayShort } from './period.js?v=202612021934';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -206,11 +206,38 @@ export function srFeed(data, y, w) {
   const tot = k => weeks.map(x => by.has(x) ? sum(by.get(x).map(r => +r[k] || 0)) : null);
   return { labels: weeks.map(wl), prepared: tot('feed_prepared_kg'), hormone: tot('hormone_qty'), rows: rows.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 8), total: rows.length, sopNo: rows.filter(r => /^n/i.test(String(r.sop_followed || '').trim())).length };
 }
+// 80 m2 (broodstock) hapas are installed on the day the 2nd fill begins: scheduled date + the days of the stages before it. Each flipped pond adds its hapa count to that ISO week.
+export function flipInstalls80(data, y, w) {
+  const defs = S.reg?.modules.find(m => m.key === 'pond_flips')?.stages?.broodstock || [], k = defs.findIndex(d => /2nd\s*fill/i.test(d.name)), out = new Map();
+  if (k < 0) return out;
+  const per = new Map(); for (const r of data.broodstock_density || []) if (r.pond && r.hapa_no != null && r.hapa_no !== '') (per.get(String(r.pond).trim().toUpperCase()) || per.set(String(r.pond).trim().toUpperCase(), new Set()).get(String(r.pond).trim().toUpperCase())).add(String(r.hapa_no).trim().toUpperCase());
+  const cnt = [...per.values()].map(v => v.size).sort((a, b) => a - b), typical = cnt.length ? cnt[cnt.length >> 1] : 0;
+  const flips = new Map(); for (const r of data.pond_flips || []) { if (String(r.kind).toLowerCase() !== 'broodstock' || !r.scheduled) continue; const key = r.pond + '|' + r.scheduled; const o = flips.get(key) || flips.set(key, { pond: r.pond, scheduled: r.scheduled, sd: {} }).get(key); Object.assign(o.sd, r.stage_days || {}); }
+  for (const f of flips.values()) {
+    let days = 0; for (let i = 0; i < k; i++) { const d = f.sd[defs[i].name]; days += d != null ? Math.max(0, Number(d) || 0) : (defs[i].expected || 0); }
+    const d = new Date(new Date(f.scheduled + 'T00:00:00Z').getTime() + days * DAY), c = isoOf(d);
+    const n = per.get(String(f.pond).trim().toUpperCase())?.size || typical;
+    if (c.y === y && c.w <= w && n) out.set(c.w, (out.get(c.w) || 0) + n);
+  }
+  return out;
+}
+const isoOf = d => { const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return { y: t.getUTCFullYear(), w: Math.ceil(((t - y0) / DAY + 1) / 7) }; };
+// Washed / dispatched: VF Nets file; exchanged: Nursery + Broodstock Exchange tabs; installed: Hapa Stocked tab (all but 80 m2) + 80 m2 from the flipping file.
 export function hapaWash(data, y, w) {
-  const rows = yearRows(data.hapa_wash_dispatch, y, w), weeks = spanWeeks(rows, w), by = group(rows, r => r.iso_week);
-  const tot = k => weeks.map(x => by.has(x) ? sum(by.get(x).map(r => +r[k] || 0)) : null);
-  const sizes = [...group(rows, r => r.hapa_size || '?')].map(([size, g]) => ({ size, received: sum(g.map(r => +r.received || 0)), washed: sum(g.map(r => +r.washed || 0)), dispatched: sum(g.map(r => +r.dispatched || 0)), exchanged: sum(g.map(r => +r.exchanged || 0)), cost: sum(g.map(r => +r.cost || 0)) })).sort((a, b) => b.washed - a.washed);
-  return { labels: weeks.map(wl), washed: tot('washed'), dispatched: tot('dispatched'), exchanged: tot('exchanged'), sizes, total: { washed: sum(sizes.map(r => r.washed)), dispatched: sum(sizes.map(r => r.dispatched)), cost: sum(sizes.map(r => r.cost)) } };
+  const rows = yearRows(data.hapa_wash_dispatch, y, w), exch = yearRows(data.hapa_exchanges, y, w).filter(r => r.exchanged != null && +r.exchanged), stk = yearRows(data.hapa_stocked, y, w), inst80 = flipInstalls80(data, y, w);
+  const is80 = r => /^\s*80/.test(String(r.hapa_size || '')), ins = stk.filter(r => !is80(r));
+  const weeks = spanWeeks([...rows, ...exch, ...stk, ...[...inst80.keys()].map(x => ({ iso_week: x }))], w);
+  const wk = (L, k) => { const m = new Map(); for (const r of L) { const v = +r[k]; if (r[k] != null && !isNaN(v)) m.set(r.iso_week, (m.get(r.iso_week) || 0) + v); } return m; };
+  const wash = wk(rows, 'washed'), disp = wk(rows, 'dispatched'), ex = wk(exch, 'exchanged'), inn = wk(ins, 'number_installed');
+  for (const [x, v] of inst80) inn.set(x, (inn.get(x) || 0) + v);
+  const ser = m => weeks.map(x => m.has(x) ? m.get(x) : null);
+  const sz = new Map(), at = n => sz.get(n) || sz.set(n, { size: n, washed: 0, dispatched: 0, installed: 0 }).get(n);
+  for (const r of rows) { const o = at(r.hapa_size || '?'); o.washed += +r.washed || 0; o.dispatched += +r.dispatched || 0; }
+  for (const r of ins) at(r.hapa_size || '?').installed += +r.number_installed || 0;
+  const t80 = [...inst80.values()].reduce((a, b) => a + b, 0); if (t80) at('80 m2 (flipping file)').installed += t80;
+  const sizes = [...sz.values()].filter(r => r.washed || r.dispatched || r.installed).sort((a, b) => (b.washed + b.installed) - (a.washed + a.installed));
+  const T = m => [...m.values()].reduce((a, b) => a + b, 0);
+  return { labels: weeks.map(wl), washed: ser(wash), dispatched: ser(disp), installed: ser(inn), exchanged: ser(ex), sizes, total: { washed: T(wash), dispatched: T(disp), installed: T(inn), exchanged: T(ex), inst80: t80 } };
 }
 export const hapaUnits = [['nursery', 'Nursery (PNS)'], ['broodstock', 'Broodstock (BS)']];
 
@@ -286,7 +313,7 @@ export function draftComment(key, a) {
     case 'sinkers': return a.nursery.last || a.broodstock.last ? ['nursery', 'broodstock'].map(k => a[k].last ? `${k[0].toUpperCase() + k.slice(1)}: ${p(a[k].last.v)} of the ${a[k].std}-sinker standard (week ${a[k].last.w}).` : '').filter(Boolean).join(' ') : 'No sinker counts recorded this year.';
     case 'sr_efficiency': return a.last ? `Week ${a.last.w}: ${p(a.last.v)} males across ${a.last.cages} cage(s) sampled (target ${p(SR_TARGET)}). ${a.below} of ${a.total} samples this year were below the target.` : 'No sex reversal efficiency samples recorded.';
     case 'sr_feed': return a.total ? `${a.total} feed preparation(s) audited this year; SOP not followed in ${a.sopNo}.` : 'No sex reversal feed audits recorded.';
-    case 'hapa_wash': return a.sizes.length ? `Year to date ${a.total.washed.toLocaleString()} hapas washed and ${a.total.dispatched.toLocaleString()} dispatched; wash cost ${Math.round(a.total.cost).toLocaleString()}.` : 'No hapa wash / dispatch records.';
+    case 'hapa_wash': return a.sizes.length ? `Year to date ${a.total.washed.toLocaleString()} hapas washed, ${a.total.dispatched.toLocaleString()} dispatched, ${a.total.installed.toLocaleString()} installed (${a.total.inst80.toLocaleString()} of them 80 m2 from pond flipping), ${a.total.exchanged.toLocaleString()} exchanged.` : 'No hapa wash, dispatch, installation or exchange records.';
     default: return '';
   }
 }

@@ -1,16 +1,16 @@
-import { h, clear, pct, num, fmtDate, weekRange } from '../util.js?v=202612021140';
-import { S, ensure } from '../state.js?v=202612021140';
-import { periodize, relabel } from '../period.js?v=202612021140';
-import { wsFrequencyBlock } from './wsfreq.js?v=202612021140';
+import { h, clear, pct, num, fmtDate, weekRange } from '../util.js?v=202612021934';
+import { S, ensure } from '../state.js?v=202612021934';
+import { periodize, relabel } from '../period.js?v=202612021934';
+import { wsFrequencyBlock } from './wsfreq.js?v=202612021934';
 const sinceYear = () => S.week.y - (S.week.w <= (S.period === 'week' ? 12 : S.period === 'month' ? 3 : 30) ? 1 : 0);   // trends read the selected year; the previous year is only needed in the first weeks
-import { srEffBlock, srFeedBlock, washBlock, flipSummaryCharts, flipMatrixBlocks, saltBlocks, terminalCurveCard, dykeBlocks } from './blocks.js?v=202612021140';
-import * as A from '../analytics.js?v=202612021140';
-import { lineChart, barChart, PAL } from '../charts.js?v=202612021140';
+import { srEffBlock, srFeedBlock, washBlock, flipSummaryCharts, flipMatrixBlocks, saltBlocks, terminalCurveCard, dykeBlocks } from './blocks.js?v=202612021934';
+import * as A from '../analytics.js?v=202612021934';
+import { lineChart, barChart, PAL } from '../charts.js?v=202612021934';
 const shortD = d => { const t = new Date(d + 'T00:00:00Z'); return t.getUTCDate() + '/' + (t.getUTCMonth() + 1); };
-import { weekPicker, kpi, table, band, card, noData, bioTable } from './common.js?v=202612021140';
+import { weekPicker, kpi, table, band, card, noData, bioTable } from './common.js?v=202612021934';
 
 const sn = a => { const t = A.asOfNote(a, S.week.w); return t ? h('div', { class: 'note stale' }, t) : null; };
-const KEYS = ['salt_bath', 'transfer_to_lake', 'pond_prep_scoring', 'workstation_audits', 'biosecurity_audits', 'parasitology_samples', 'ras_water_volume', 'ras_parasite_prevalence', 'day3_recounts', 'stocking_audits', 'fry_transfers', 'egg_separation_ratings', 'egg_volumetric_jars', 'pond_flips', 'bottom_rope_audits', 'hapa_exchanges', 'sr_efficiency', 'sex_reversal_feed', 'hapa_wash_dispatch', 'dirty_hapas'];
+const KEYS = ['salt_bath', 'transfer_to_lake', 'pond_prep_scoring', 'workstation_audits', 'biosecurity_audits', 'parasitology_samples', 'ras_water_volume', 'ras_parasite_prevalence', 'day3_recounts', 'stocking_audits', 'fry_transfers', 'egg_separation_ratings', 'egg_volumetric_jars', 'pond_flips', 'bottom_rope_audits', 'hapa_exchanges', 'sr_efficiency', 'sex_reversal_feed', 'hapa_wash_dispatch', 'hapa_stocked', 'dirty_hapas'];
 const has = a => a.some(v => v != null);
 
 export async function render({ view, ctx }) {
@@ -96,13 +96,14 @@ export async function render({ view, ctx }) {
     const sre = A.srEfficiency(data, y, w), srf = A.srFeed(data, y, w), hwd = A.hapaWash(data, y, w);
     { const [c, t] = srEffBlock(sre); body.append(card('Sex reversal (male conversion) efficiency', c || noData(), t, h('div', { class: 'note' }, A.draftComment('sr_efficiency', sre)))); }
     { const [c1, c2, t] = srFeedBlock(srf); body.append(card('Sex reversal feed audit', c1 ? h('div', { class: 'grid g2' }, c1, c2) : noData(), t, h('div', { class: 'note' }, A.draftComment('sr_feed', srf)))); }
-    { const [c, t] = washBlock(hwd); body.append(card('Hapas received, washed and dispatched', c || noData(), t, h('div', { class: 'note' }, A.draftComment('hapa_wash', hwd)))); }
+    const washCard = d => { const a = A.hapaWash(d, y, w), [c, t] = washBlock(a); return card('Hapas washed, dispatched, installed and exchanged', c || noData(), t, h('div', { class: 'note' }, A.draftComment('hapa_wash', a))); };
+    const washSlot = h('div', {}, washCard(data)); body.append(washSlot);
     { const slot = h('div', { style: 'grid-column:1/-1' }), tslot = h('div', {}), pslot = h('div', {}), sec = h('div', { class: 'grid g2 mt' }, ...saltBlocks(A.saltBath(data, y, w)), terminalCurveCard(A.terminalCurve(data, y, w)), pslot, tslot, slot);   // every salt bath / terminal survival tile together in one grid
-      body.append(h('h2', { class: 'stat-group' }, 'Salt bath and terminal survival'), sec); toTop(sec); import('./recount.js?v=202612021140').then(m => m.recountCard({ y })).then(c => slot.append(c)).catch(e => console.warn('recount', e)); }
+      body.append(h('h2', { class: 'stat-group' }, 'Salt bath and terminal survival'), sec); toTop(sec); import('./recount.js?v=202612021934').then(m => m.recountCard({ y })).then(c => slot.append(c)).catch(e => console.warn('recount', e)); }
     body.append(h('div', { class: 'note', style: 'text-align:right;opacity:.6' }, 'App version: ' + (new URL(import.meta.url).searchParams.get('v') || 'dev')));
     const holder = h('div', {}, g(card('Broodstock sex ratio and stocking density', h('div', { class: 'note' }, 'Loading broodstock recounts…'))));   // loaded after the page appears so the dashboard opens fast
     body.append(holder); const tok = body._tok = (body._tok || 0) + 1;
-    ensure(['broodstock_density'], S.week.y, true).then(() => { if (body._tok !== tok) return; const bd = A.broodDensity(data, y, w); holder.replaceChildren(bdCards(bd));
+    ensure(['broodstock_density'], S.week.y, true).then(() => { if (body._tok !== tok) return; washSlot.replaceChildren(washCard(data)); const bd = A.broodDensity(data, y, w); holder.replaceChildren(bdCards(bd));
       const old = (l, f, hit) => l && !(bd.thisWeek && l.w === w) ? `last recount: wk ${l.w}` : l ? `${bd.hapas} hapas recounted` : 'no recounts';
       kpiSR.replaceWith(kpi('Broodstock sex ratio', bd.lastRatio ? bd.lastRatio.v.toFixed(2) + ':1' : '–', { cls: 'cyan', note: bd.lastRatio ? `${pct(bd.lastRatio.v / A.SEX_TARGET, 0)} of 3:1 · ${old(bd.lastRatio)}` : 'no recounts', good: bd.lastRatio ? Math.abs(bd.lastRatio.v / A.SEX_TARGET - 1) <= 0.1 : null }));
       kpiSD.replaceWith(kpi('Broodstock stocking density', bd.lastDensity ? bd.lastDensity.v.toFixed(2) + ' kg/m²' : '–', { cls: 'gold', note: bd.lastDensity ? `${pct(bd.lastDensity.v / bd.target_density, 0)} of target · ${old(bd.lastDensity)}` : 'no recounts', good: bd.lastDensity ? Math.abs(bd.lastDensity.v / bd.target_density - 1) <= 0.1 : null })); relabel(body, S.period); });
