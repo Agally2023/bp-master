@@ -207,7 +207,7 @@ td.redtxt{color:#e00000;font-weight:700}
 :root[data-theme=amoled] .btn.sec{background:#0a0b0a;color:#7be59d;border-color:#2a332c}
 :root[data-theme=amoled] .btn.danger{background:#a8101c;border-color:#a8101c}
 :root[data-theme=amoled] .btn.ghost{background:transparent;color:inherit}
-:root[data-theme=amoled] .icon-btn{color:#7be59d;border-color:#243026}.icon-btn:hover{background:#0f1a12}
+:root[data-theme=amoled] .icon-btn{color:#7be59d;border-color:#243026}:root[data-theme=amoled] .icon-btn:hover{background:#0f1a12}
 :root[data-theme=amoled] .derived,:root[data-theme=amoled] .drop,:root[data-theme=amoled] .slot{background:#070907;border-color:#2a4a33}
 :root[data-theme=amoled] table.t{--tint:#0d1a33;--entered:#6C9BFF}
 :root[data-theme=amoled] table.t th{background:#0d1a33;color:#cfe0ff}
@@ -215,7 +215,7 @@ td.redtxt{color:#e00000;font-weight:700}
 :root[data-theme=amoled] td.good{color:#b9f3c8}:root[data-theme=amoled] td.avg{color:#ffe08a}:root[data-theme=amoled] td.poor{color:#ffb3ba}
 :root[data-theme=amoled] td.late{background:#b3121f!important}
 :root[data-theme=amoled] td.redtxt{color:#ff6b6b}
-:root[data-theme=amoled] .pill{background:#14201a;color:#7be59d}.pill.err{background:var(--poor);color:#ffb3ba}.pill.warn{background:var(--avg);color:#ffe08a}.pill.info{background:#0d2a3d;color:#8fd3f5}.pill.ok{background:var(--good);color:#b9f3c8}
+:root[data-theme=amoled] .pill{background:#14201a;color:#7be59d}:root[data-theme=amoled] .pill.err{background:var(--poor);color:#ffb3ba}:root[data-theme=amoled] .pill.warn{background:var(--avg);color:#ffe08a}:root[data-theme=amoled] .pill.info{background:#0d2a3d;color:#8fd3f5}:root[data-theme=amoled] .pill.ok{background:var(--good);color:#b9f3c8}
 :root[data-theme=amoled] .err-msg{background:var(--poor);color:#ffb3ba}
 :root[data-theme=amoled] .up,:root[data-theme=amoled] .kpi .d.good{color:#4cd07a}:root[data-theme=amoled] .down,:root[data-theme=amoled] .kpi .d.bad{color:#ff6b6b}
 :root[data-theme=amoled] .chart text{fill:hsl(0 0% calc(var(--txt-l,88%) - 12%))}
