@@ -1,5 +1,5 @@
 // Registry-driven import/derive/validate engine. Same rules as the Python report engine.
-import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612021934';
+import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612030237';
 
 export const ERR = /^#(REF!|VALUE!|DIV\/0!|N\/A|NAME\?|NUM!|NULL!)$/;
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -99,6 +99,7 @@ const num_ = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Numb
 const sub = (a, b) => num_(a) == null || num_(b) == null ? null : Math.round((num_(a) - num_(b)) * 1e6) / 1e6;
 const div = (a, b, k = 1) => num_(a) == null || !num_(b) ? null : Math.round(num_(a) / num_(b) * k * 1e6) / 1e6;
 const hapaCov = r => { const area = num_(r.number_of_active_hapas) == null || num_(r.active_hapa_area) == null ? null : num_(r.number_of_active_hapas) * num_(r.active_hapa_area); return { active_area: area, hapa_coverage: div(area, r.new_water_surface_area) }; };
+const hapaSize = v => { const t = String(v ?? '').trim(); if (!t) return v; const rs = /\bra[a-z]*el\b/i.test(t), n = /^(\d+)\s*(m²|m2|s\b)/i.exec(t); if (n) return rs ? `${n[1]}s Raschel` : `${n[1]}s hapas`; if (/^ra[a-z]*el$/i.test(t)) return '80s Raschel'; return t.replace(/\s*hapas?$/i, ' Hapas'); };
 export function derive(m, row) {
   for (const d of m.derive || []) {
     const g = k => row[k] == null || row[k] === '' ? null : Number(row[k]);
@@ -113,6 +114,7 @@ export function derive(m, row) {
       case 'concat': row[d.out] = d.parts.every(k => row[k] != null && row[k] !== '') ? d.parts.map(k => row[k]).join(d.sep) : null; break;
       case 'countpos': row[d.out] = d.of.filter(k => (g(k) || 0) > 0).length; break;
       case 'hours': row[d.out] = hoursBetween(row[d.a], row[d.b]); if (row[d.out] != null && d.round != null) row[d.out] = Math.round(row[d.out] * 10 ** d.round) / 10 ** d.round; break;
+      case 'hapasize': row[d.field] = hapaSize(row[d.field]); break;
       case 'datepart': row[d.out] = row[d.of] ? String(row[d.of]).slice(0, 10) : null; break;
       case 'default': if (row[d.field] == null || row[d.field] === '') row[d.field] = d.value; break;
       case 'pond_prep': pondPrep(m, row); break;
@@ -179,6 +181,7 @@ export function parseSheet(m, spec, rows) {
     }
     if (!any) continue;
     if (spec.skipRe && rawVals.pond != null && new RegExp(spec.skipRe, 'i').test(String(rawVals.pond))) continue;   // example / target / rule rows
+    if (spec.keepRe && !new RegExp(spec.keepRe[1], 'i').test(String(rawVals[spec.keepRe[0]] ?? ''))) continue;   // e.g. only the hapa rows of the nets register
     read++;
     // trailing pre-formatted rows hold only formula zeros: require a date or key text to count as a record
     out.push({ rowNo: i + 1, raw: rawVals });
@@ -269,7 +272,7 @@ const PENDING = { day3_recounts: ['recount_date', 'recount_pcs', 'in_fish_no'], 
 // Bottom rope sheets leave a count blank when none was found (e.g. no untied ropes): that means 0, and the table columns are NOT NULL.
 const ZERO_FILL = { bottom_rope_audits: ['top_position', 'middle_position', 'bottom_position', 'not_tied', 'missing_hook', 'total_ropes', 'missing_posts', 'wrong_position_ropes'] };
 // Pre-formatted spare rows at the bottom of these sheets (no date, pond or hapa, only formula zeros) are skipped quietly, not reported as rejected.
-const SPARE_IF_EMPTY = { bottom_rope_audits: ['audit_date', 'pond_id', 'hapa_no'], salt_bath: ['pond', 'hapa_no'], transfer_to_lake: ['pond', 'date_stocked_to_lake'], hapa_exchanges: ['scheduled', 'pond', 'to_exchange'], dirty_hapas: ['exchange_at', 'hapas'] };
+const SPARE_IF_EMPTY = { bottom_rope_audits: ['audit_date', 'pond_id', 'hapa_no'], salt_bath: ['pond', 'hapa_no'], transfer_to_lake: ['pond', 'date_stocked_to_lake'], hapa_exchanges: ['scheduled', 'pond', 'to_exchange'], hapa_wash_dispatch: ['received', 'washed', 'dispatched', 'orders'], dirty_hapas: ['exchange_at', 'hapas'] };
 
 export function validate(m, spec, parsed, { today = todayIso() } = {}) {
   const issues = []; const add = (sev, msg, n, sample) => issues.push({ severity: sev, message: msg, count: n, sample: sample || [] });

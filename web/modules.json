@@ -3678,6 +3678,10 @@
    ],
    "derive": [
     {
+     "fn": "hapasize",
+     "field": "hapa_size"
+    },
+    {
      "fn": "product",
      "out": "cost",
      "a": "washed",
@@ -3733,6 +3737,23 @@
       "dispatched": "number dispatched",
       "exchanged": "number exchanged",
       "new_stocking": "new stocking"
+     }
+    },
+    {
+     "sheet": "Input>>>",
+     "header": "Date",
+     "keepRe": [
+      "hapa_size",
+      "hapa|ra[s]?chel"
+     ],
+     "map": {
+      "date": "date",
+      "hapa_size": "net name",
+      "received": "received",
+      "washed": "washed",
+      "rate_per_hapa": "rate",
+      "orders": "orders",
+      "dispatched": "dispatched"
      }
     }
    ]
