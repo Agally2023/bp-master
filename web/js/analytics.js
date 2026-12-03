@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202612030446';
+import { S } from './state.js?v=202612030921';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202612030446';
-import { MONTHS, dayShort } from './period.js?v=202612030446';
+import { mean, sum, weekRange } from './util.js?v=202612030921';
+import { MONTHS, dayShort } from './period.js?v=202612030921';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -229,6 +229,8 @@ export function flipInstalls80(data, y, w) {
   return out;
 }
 const isoOf = d => { const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return { y: t.getUTCFullYear(), w: Math.ceil(((t - y0) / DAY + 1) / 7) }; };
+// 80s = 80 m2 and 20s = 20 m2 (same for 40, 70, 5): the Nets file says '80s hapas' / '80s Raschel', the Hapa Stocked tab '80m²'.
+const canonSize = v => { const m = /^\s*(\d+)\s*(?:s\b|m²|m2|m\^2)/i.exec(String(v || '')); return m ? `${m[1]}s / ${m[1]} m²` : (String(v || '').trim().replace(/\s+hapas?$/i, '') || '?'); };
 // Washed / dispatched / amount paid: VF Nets file (amount = washed x rate for each hapa size). Exchanged: Nursery + Broodstock Exchange tabs by actual exchange date.
 // Installed: Hapa Stocked tab by actual install date (all but 80 m2) + 80 m2 from the flipping file. Dispatched should equal exchanged + installed.
 export function hapaWash(data, y, w) {
@@ -236,7 +238,7 @@ export function hapaWash(data, y, w) {
   const at_ = (L, f) => (L || []).map(r => ({ r, k: pkey(r[f] || r.actual_date) })).filter(x => x.k && x.k.y === y && x.k.w <= w);
   const exch = at_(data.hapa_exchanges, 'actual_date').filter(x => x.r.actual_date && x.r.exchanged != null && +x.r.exchanged);
   const stk = at_(data.hapa_stocked, 'actual_date'), inst80 = flipInstalls80(data, y, w);
-  const is80 = r => /^\s*80/.test(String(r.hapa_size || '')), ins = stk.filter(x => !is80(x.r));
+  const is80 = r => /^80s/.test(canonSize(r.hapa_size)), ins = stk.filter(x => !is80(x.r));
   const weeks = spanWeeks([...rows, ...exch.map(x => ({ iso_week: x.k.w })), ...stk.map(x => ({ iso_week: x.k.w })), ...[...inst80.keys()].map(x => ({ iso_week: x }))], w);
   const wk = (L, f) => { const m = new Map(); for (const r of L) { const v = +r[f]; if (r[f] != null && !isNaN(v)) m.set(r.iso_week, (m.get(r.iso_week) || 0) + v); } return m; };
   const wk2 = (L, f) => { const m = new Map(); for (const x of L) { const v = +x.r[f]; if (x.r[f] != null && !isNaN(v)) m.set(x.k.w, (m.get(x.k.w) || 0) + v); } return m; };
@@ -247,11 +249,11 @@ export function hapaWash(data, y, w) {
   // reconciliation is only meaningful once exchanged AND installed records exist
   const firstEx = Math.min(...[...exAll].filter(([, v]) => v).map(([x]) => x), 1e9), firstIn = Math.min(...[...inAll].filter(([, v]) => v).map(([x]) => x), 1e9), from = Math.max(firstEx, firstIn);
   const tab = weeks.map(x => { const e = g(exAll, x), i = g(inAll, x), d = g(disp, x), acc = e + i; return { w: x, label: wl(x), washed: g(wash, x), dispatched: d, exN: g(exN, x), exB: g(exB, x), i20: g(i20, x), i80: g(inst80, x), exchanged: e, installed: i, gap: x >= from ? d - acc : null, pct: x >= from && d ? (d - acc) / d : null, amount: g(amt, x), unpriced: g(unp, x) }; });
-  const sizeAmt = new Map(); for (const r of rows.filter(r => r.iso_week === w)) { const k = r.hapa_size || '?', o = sizeAmt.get(k) || sizeAmt.set(k, { size: k, washed: 0, priced: 0, amount: 0 }).get(k); o.washed += +r.washed || 0; if (r.rate_per_hapa != null) o.priced += +r.washed || 0; o.amount += +r.cost || 0; }
+  const sizeAmt = new Map(); for (const r of rows.filter(r => r.iso_week === w)) { const k = canonSize(r.hapa_size), o = sizeAmt.get(k) || sizeAmt.set(k, { size: k, washed: 0, priced: 0, amount: 0 }).get(k); o.washed += +r.washed || 0; if (r.rate_per_hapa != null) o.priced += +r.washed || 0; o.amount += +r.cost || 0; }
   const sz = new Map(), at = n => sz.get(n) || sz.set(n, { size: n, washed: 0, dispatched: 0, installed: 0, amount: 0 }).get(n);
-  for (const r of rows) { const o = at(r.hapa_size || '?'); o.washed += +r.washed || 0; o.dispatched += +r.dispatched || 0; o.amount += +r.cost || 0; }
-  for (const x of ins) at(x.r.hapa_size || '?').installed += +x.r.number_installed || 0;
-  const t80 = [...inst80.values()].reduce((a, b) => a + b, 0); if (t80) at('80 m2 (flipping file)').installed += t80;
+  for (const r of rows) { const o = at(canonSize(r.hapa_size)); o.washed += +r.washed || 0; o.dispatched += +r.dispatched || 0; o.amount += +r.cost || 0; }
+  for (const x of ins) at(canonSize(x.r.hapa_size)).installed += +x.r.number_installed || 0;
+  const t80 = [...inst80.values()].reduce((a, b) => a + b, 0); if (t80) at('80s / 80 m²').installed += t80;
   const sizes = [...sz.values()].filter(r => r.washed || r.dispatched || r.installed).sort((a, b) => (b.washed + b.installed) - (a.washed + a.installed));
   const T = m => [...m.values()].reduce((a, b) => a + b, 0);
   return { labels: weeks.map(wl), weeks, w, washed: ser(wash), dispatched: ser(disp), installed: weeks.map(x => inAll.get(x) || null), exchanged: weeks.map(x => exAll.get(x) || null), tab, from, sizes, sizeAmt: [...sizeAmt.values()].sort((a, b) => b.amount - a.amount),

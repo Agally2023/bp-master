@@ -138,6 +138,9 @@ def _iso(d):
     elif hasattr(d, 'date') and not isinstance(d, dt.date): d = d.date()
     elif isinstance(d, dt.datetime): d = d.date()
     c = d.isocalendar(); return c[0], c[1]
+def canon_size(v):
+    m = re.match(r'\s*(\d+)\s*(?:s\b|m²|m2|m\^2)', str(v or ''), re.I)
+    return f'{m.group(1)}s / {m.group(1)} m²' if m else (re.sub(r'\s+hapas?$', '', str(v or '').strip(), flags=re.I) or '?')
 def flip_installs_80(flips, stage_defs, density, year, week):
     """80 m2 (broodstock) hapas installed per ISO week: the day the 2nd fill begins is the day the hapas are set, so each flipped broodstock pond
     contributes its hapa count in the week of scheduled + days of the stages before the 2nd fill. Returns {week: hapas}."""
@@ -184,16 +187,16 @@ def hapa_wash(rows, year, week, exchanges=None, stocked=None, flips=None, stage_
         return o
     wash, disp = by_week(rows, 'washed'), by_week(rows, 'dispatched')
     exch = by_week([r for r in exchanges if _f(r.get('exchanged'))], 'exchanged')
-    is80 = lambda r: re.match(r'\s*80', str(r.get('hapa_size') or ''))
+    is80 = lambda r: canon_size(r.get('hapa_size')).startswith('80s')
     ins = by_week([r for r in stocked if not is80(r)], 'number_installed')
     for w, v in inst80.items(): ins[w] += v
     ser = lambda o, has: [o.get(w, 0) if (o.get(w) or has) else None for w in weeks]
     size = defaultdict(lambda: defaultdict(float))
     for r in rows:
-        for k in ('washed', 'dispatched'): size[r.get('hapa_size') or '?'][k] += _f(r.get(k)) or 0
+        for k in ('washed', 'dispatched'): size[canon_size(r.get('hapa_size'))][k] += _f(r.get(k)) or 0
     for r in stocked:
-        if not is80(r): size[r.get('hapa_size') or '?']['installed'] += _f(r.get('number_installed')) or 0
-    size['80 m2 (flipping file)']['installed'] += sum(inst80.values())
+        if not is80(r): size[canon_size(r.get('hapa_size'))]['installed'] += _f(r.get('number_installed')) or 0
+    size['80s / 80 m²']['installed'] += sum(inst80.values())
     tab = [[s_, int(v['washed']), int(v['dispatched']), int(v['installed'])] for s_, v in sorted(size.items(), key=lambda x: -(x[1]['washed'] + x[1]['installed'])) if v['washed'] or v['dispatched'] or v['installed']]
     T = lambda o: int(sum(o.values()))
     amt = by_week(rows, 'cost'); unp = by_week([r for r in rows if (_f(r.get('washed')) or 0) > 0 and r.get('rate_per_hapa') is None], 'washed')
@@ -219,7 +222,7 @@ def hapa_wash(rows, year, week, exchanges=None, stocked=None, flips=None, stage_
         if c['washed'] or c['amt']:
             bys = defaultdict(lambda: [0.0, 0.0, 0.0])
             for r_ in [x for x in rows if x['iso_week'] == week]:
-                o = bys[r_.get('hapa_size') or '?']; o[2] += _f(r_.get('cost')) or 0
+                o = bys[canon_size(r_.get('hapa_size'))]; o[2] += _f(r_.get('cost')) or 0
                 if r_.get('rate_per_hapa') is not None: o[1] += _f(r_.get('washed')) or 0
             top = '; '.join(f'{k} {f(v[1])} × {f(v[2] / v[1])} = {f(v[2])}' for k, v in sorted(bys.items(), key=lambda x: -x[1][2])[:3] if v[2] and v[1])
             priced = c['washed'] - c['unp']
