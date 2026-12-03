@@ -167,6 +167,11 @@ def flip_installs_80(flips, stage_defs, density, year, week):
 def hapa_wash(rows, year, week, exchanges=None, stocked=None, flips=None, stage_defs=None, density=None):
     """Hapas washed / dispatched (VF Nets file), exchanged (Nursery + Broodstock Exchange tabs), installed (Hapa Stocked tab for the non-80 m2 sizes + 80 m2 from the flipping file)."""
     inyr = lambda L: [r for r in (L or []) if r.get('iso_year') == year and r.get('iso_week') and r['iso_week'] <= week]
+    def _rekey(r):                                    # exchanges count in the week of the actual exchange date (the stored week follows the planned date)
+        try: y_, w_ = _iso(r['actual_date'])
+        except Exception: return None
+        return dict(r, iso_year=y_, iso_week=w_)
+    exchanges = [x for x in (_rekey(r) for r in (exchanges or []) if r.get('actual_date')) if x]
     rows, exchanges, stocked = inyr(rows), inyr(exchanges), inyr(stocked)
     inst80 = flip_installs_80(flips, stage_defs, density, year, week)
     if not (rows or exchanges or stocked or inst80): return None
@@ -191,11 +196,43 @@ def hapa_wash(rows, year, week, exchanges=None, stocked=None, flips=None, stage_
     size['80 m2 (flipping file)']['installed'] += sum(inst80.values())
     tab = [[s_, int(v['washed']), int(v['dispatched']), int(v['installed'])] for s_, v in sorted(size.items(), key=lambda x: -(x[1]['washed'] + x[1]['installed'])) if v['washed'] or v['dispatched'] or v['installed']]
     T = lambda o: int(sum(o.values()))
+    amt = by_week(rows, 'cost'); unp = by_week([r for r in rows if (_f(r.get('washed')) or 0) > 0 and r.get('rate_per_hapa') is None], 'washed')
+    exN = by_week([r for r in exchanges if r.get('kind') == 'nursery' and _f(r.get('exchanged'))], 'exchanged'); exB = by_week([r for r in exchanges if r.get('kind') == 'broodstock' and _f(r.get('exchanged'))], 'exchanged')
+    i20 = by_week([r for r in stocked if not is80(r)], 'number_installed')
+    g = lambda m, w_: m.get(w_, 0)
+    firsts = [min(w_ for w_ in weeks if g(exN, w_) + g(exB, w_)) if any(g(exN, w_) + g(exB, w_) for w_ in weeks) else 999, min(w_ for w_ in weeks if g(i20, w_) + g(inst80, w_)) if any(g(i20, w_) + g(inst80, w_) for w_ in weeks) else 999]
+    start = max(firsts)
+    rec = {w_: dict(d=g(disp, w_), ex=g(exN, w_) + g(exB, w_), exN=g(exN, w_), exB=g(exB, w_), i20=g(i20, w_), i80=g(inst80, w_), washed=g(wash, w_), amt=g(amt, w_), unp=g(unp, w_)) for w_ in weeks}
+    f = lambda n: f'{round(n):,}'
+    lines = []; c = rec.get(week); pv = rec.get(week - 1)
+    if c and (c['d'] or c['ex'] or c['i20'] or c['i80'] or c['washed']):
+        ins_ = c['i20'] + c['i80']; acc = c['ex'] + ins_
+        if week < start or not c['d']: lines.append(f"Week {week}: {f(c['d'])} hapas dispatched. The dispatched = exchanged + installed check starts once exchange and installation records exist.")
+        else:
+            gap = c['d'] - acc; r = abs(gap) / c['d']
+            verdict = 'within the 10% tolerance' if r <= .10 else 'outside the 10% tolerance, check the records' if r <= .20 else 'more than 20% apart, investigate the records'
+            lines.append(f"Week {week}: {f(c['d'])} hapas dispatched; {f(c['ex'])} exchanged ({f(c['exN'])} nursery, {f(c['exB'])} broodstock) and {f(ins_)} installed ({f(c['i20'])} of 20 m², {f(c['i80'])} of 80 m²) = {f(acc)} accounted for. Dispatched is {f(abs(gap))} {'above' if gap >= 0 else 'below'} exchanged + installed ({r*100:.1f}%), {verdict}.")
+            last = [w_ for w_ in weeks if start <= w_ <= week][-4:]
+            D_ = sum(rec[w_]['d'] for w_ in last); A_ = sum(rec[w_]['ex'] + rec[w_]['i20'] + rec[w_]['i80'] for w_ in last)
+            if len(last) > 1 and D_: lines.append(f'Over the last {len(last)} weeks {f(A_)} of {f(D_)} dispatched hapas are accounted for ({A_ / D_ * 100:.1f}%).')
+        if pv and pv['d']: lines.append(f"Dispatched unchanged on the previous week ({f(pv['d'])})." if c['d'] == pv['d'] else f"Dispatched {'up' if c['d'] > pv['d'] else 'down'} {f(abs(c['d'] - pv['d']))} on the previous week ({f(pv['d'])}).")
+        if c['washed'] or c['amt']:
+            bys = defaultdict(lambda: [0.0, 0.0, 0.0])
+            for r_ in [x for x in rows if x['iso_week'] == week]:
+                o = bys[r_.get('hapa_size') or '?']; o[2] += _f(r_.get('cost')) or 0
+                if r_.get('rate_per_hapa') is not None: o[1] += _f(r_.get('washed')) or 0
+            top = '; '.join(f'{k} {f(v[1])} × {f(v[2] / v[1])} = {f(v[2])}' for k, v in sorted(bys.items(), key=lambda x: -x[1][2])[:3] if v[2] and v[1])
+            priced = c['washed'] - c['unp']
+            lines.append(f"Payment, week {week}: {f(c['washed'])} hapas washed, amount paid {f(c['amt'])} (washed × rate for each size)" + (f", average {c['amt'] / priced:.1f} per hapa" if priced > 0 else '') + '.' + (f' By size: {top}.' if top else ''))
+            if pv and pv['amt']: lines.append(f"Amount paid unchanged on the previous week ({f(pv['amt'])})." if c['amt'] == pv['amt'] else f"Amount paid {'up' if c['amt'] > pv['amt'] else 'down'} {f(abs(c['amt'] - pv['amt']))} ({abs(c['amt'] - pv['amt']) / pv['amt'] * 100:.0f}%) on the previous week ({f(pv['amt'])}).")
+            if c['unp']: lines.append(f"{f(c['unp'])} hapas washed this week have no rate and are not in the amount paid.")
+    else: lines.append('No hapa wash, dispatch, installation or exchange records for this week.')
+    tab2 = [[str(w_), f(rec[w_]['d']), f(rec[w_]['ex']), f(rec[w_]['i20'] + rec[w_]['i80']), ('' if w_ < start or not rec[w_]['d'] else f"{int(round(rec[w_]['d'] - rec[w_]['ex'] - rec[w_]['i20'] - rec[w_]['i80'])):+,}"), f(rec[w_]['washed']), f(rec[w_]['amt'])] for w_ in weeks[-12:]]
     return dict(title='Hapas Washed, Dispatched, Installed and Exchanged', anchor='bottom rope',
-                charts=[dict(kind='bar', cats=[str(w) for w in weeks], series=[('Washed', [wash.get(w) for w in weeks], GREEN), ('Dispatched', [disp.get(w) for w in weeks], GOLD),
-                        ('Installed', [ins.get(w) for w in weeks], PURPLE), ('Exchanged', [exch.get(w) for w in weeks], CYAN)], fmt='0', y='Hapas (no.)', x='ISO week', h=0.34)],
-                tables=[dict(head=['Hapa size', 'Washed', 'Dispatched', 'Installed'], rows=tab, widths=[30, 14, 14, 14])],
-                lines=[f'Year to date: {T(wash):,} hapas washed, {T(disp):,} dispatched, {T(ins):,} installed ({T(inst80):,} of them 80 m2 from pond flipping), {T(exch):,} exchanged.'])
+                charts=[dict(kind='bar', cats=[str(w_) for w_ in weeks], series=[('Washed', [wash.get(w_) for w_ in weeks], GREEN), ('Dispatched', [disp.get(w_) for w_ in weeks], GOLD),
+                        ('Installed', [ins.get(w_) for w_ in weeks], PURPLE), ('Exchanged', [exch.get(w_) for w_ in weeks], CYAN)], fmt='0', y='Hapas (no.)', x='ISO week', h=0.34)],
+                tables=[dict(head=['Week', 'Dispatched', 'Exchanged', 'Installed', 'Gap', 'Washed', 'Amount paid'], rows=tab2, widths=[10, 14, 14, 14, 10, 12, 16])],
+                lines=lines)
 
 def days_late(piv, exp, label, since, until):
     """Days Late Summary for every pond whose flip started in the latest 3 weeks: days taken per stage (bars) against expected days (line), plus the stage x pond days-late table. 8 ponds per slide, most delayed first. Returns a list of specs."""
