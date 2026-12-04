@@ -1,5 +1,5 @@
-import { h, clear, toast } from '../util.js?v=202612030921';
-import { db } from '../db.js?v=202612030921';
+import { h, clear, toast } from '../util.js?v=202612040902';
+import { db } from '../db.js?v=202612040902';
 
 const P = () => window.bpmPrefs;
 const CFG = window.BPM_CONFIG || {};
@@ -68,7 +68,15 @@ export async function render({ view }) {
     ...(srcs.length ? srcs.map(x => row(x.label, `${x.file_name || ''} - latest data ${x.latest_data_date || 'not loaded yet'}. ${x.last_message || 'Waiting for the first sync.'}`,
       h('span', { class: 'pill' }, x.last_status === 'ok' ? 'Updated ' + ago(x.last_run) : x.last_status === 'unchanged' ? 'Up to date (' + ago(x.last_run) + ')' : x.last_status === 'error' ? 'Error' : 'Not started')))
       : [row('Not set up', 'The sync service has no sources in this mode.', h('span', { class: 'pill' }, '-'))]));
+  // Post-quantum protection (administrators): which keys are live and a one-click check of the signed audit ledger
+  let pqcCard = null;
+  if (u.role === 'admin' && db.mode !== 'demo') {
+    const info = h('div', { class: 'muted', role: 'status' }, 'Checking the key vault...'), out = h('div', { class: 'muted', role: 'status' });
+    try { const o = new URL(CFG.REPORT_API_URL).origin; fetch(o + '/pqc/keys').then(r => r.json()).then(k => { info.textContent = k.configured ? `Signing: ${k.signature.alg} (key ${k.signature.key_id}). Sealing: ${k.kem.alg} + AES-256-GCM (key ${k.kem.key_id}).` : 'Not active yet: ' + (k.error || 'keys missing'); }).catch(() => { info.textContent = 'The report service did not answer (it may be waking up). Try again in a minute.'; }); } catch { info.textContent = 'Report service address is not set.'; }
+    const btn = h('button', { class: 'btn sec', type: 'button', onclick: async () => { btn.disabled = true; out.textContent = 'Verifying every signature...'; try { const v = await db.pqcVerify(); out.textContent = v.ok ? `Ledger intact: ${v.checked} signed entries verified with key ${v.key_id}.` : `PROBLEM at entry ${v.first_bad}: ${v.reason}. ${v.checked} earlier entries verified.`; } catch (e) { out.textContent = 'Could not verify: ' + e.message; } btn.disabled = false; } }, 'Verify audit ledger');
+    pqcCard = card('Post-quantum protection', info, row('Signed audit ledger', 'Every exported deck, import and report approval is recorded and signed; any edit or deletion is detected.', btn), out);
+  }
   const wrap = h('div', { class: 'set-grid' }); view.append(wrap);
   const render2 = () => { clear(view); render({ view }); };
-  wrap.append(appearance, session, account, links, sync, about);
+  wrap.append(appearance, session, account, ...(pqcCard ? [pqcCard] : []), links, sync, about);
 }

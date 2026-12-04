@@ -165,7 +165,7 @@ class SupabaseDB {
     return merge ? { inserted: n, updated: 0, skipped: rows.length - n, note: 'merged' } : { inserted: n, updated: 0, skipped: rows.length - n };
   }
   async batches() { return this.load('import_batches', '&order=created_at.desc&limit=50').then(r => r.slice(0, 50)); }
-  async recordBatch(b) { try { await this._f(`/rest/v1/${P}import_batches`, { method: 'POST', body: JSON.stringify(b) }); return true; } catch (e) { if (/duplicate|unique|409/i.test(e.message)) return false; throw e; } }
+  async recordBatch(b) { try { await this._f(`/rest/v1/${P}import_batches`, { method: 'POST', body: JSON.stringify(b) }); this.pqcLedger('import', `${b.module}`, { module: b.module, file_sha256: b.file_sha256, rows_read: b.rows_read, rows_loaded: b.rows_loaded, filename: b.filename }); return true; } catch (e) { if (/duplicate|unique|409/i.test(e.message)) return false; throw e; } }
   async pushFile(key, file) {   // sends a Quality Control workbook from this computer to qc-sync (push mode); the function checks the signed-in role
     if (this.tok && Date.now() > this.exp - 60000 && this.refresh_token) await this._refresh();
     const r = await fetch(this.base + '/functions/v1/qc-sync?push=1&source=' + encodeURIComponent(key), { method: 'POST', headers: this._h({ 'Content-Type': 'application/octet-stream', 'x-modified': new Date(file.lastModified || Date.now()).toISOString() }), body: file });
@@ -186,16 +186,27 @@ class SupabaseDB {
     let r = (await (await this._f(`/rest/v1/${P}reports?iso_year=eq.${y}&iso_week=eq.${w}&select=*`)).json())[0];
     if (!r && create) r = (await (await this._f(`/rest/v1/${P}reports`, { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ iso_year: y, iso_week: w }) })).json())[0];
     if (!r) return null;
-    const [sections, images] = await Promise.all([this.load('report_sections', `&report_id=eq.${r.id}`), this.load('report_images', `&report_id=eq.${r.id}`)]);
+    let [sections, images] = await Promise.all([this.load('report_sections', `&report_id=eq.${r.id}`), this.load('report_images', `&report_id=eq.${r.id}`)]);
+    const sealed = sections.filter(x => typeof x.comment === 'string' && x.comment.startsWith('pqc1.'));
+    if (sealed.length) { try { const o = await this.pqcOpen('report-comment', sealed.map(x => x.comment)); sealed.forEach((x, i) => { x.comment = o[i]; }); } catch (e) { sealed.forEach(x => { x.comment = '[sealed: could not be opened - ' + e.message + ']'; x.locked_sealed = true; }); } }
     return { report: r, sections, images };
   }
+  // ---- post-quantum layer: the report service (ML-KEM-768 sealing, ML-DSA-65 signed ledger). Failure never blocks the user's work.
+  _pqc(path, body) { const u = new URL((window.BPM_CONFIG || {}).REPORT_API_URL || 'https://x.invalid'); return fetch(u.origin + '/pqc/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + this.tok }, body: JSON.stringify(body) }).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; }); }
+  async pqcSeal(ctx, items) { return (await this._pqc('seal', { ctx, items })).items; }
+  async pqcOpen(ctx, items) { return (await this._pqc('open', { ctx, items })).items; }
+  pqcLedger(kind, ref, subject) { if (this.user?.role !== 'admin') return; this._pqc('ledger', { kind, ref, subject }).catch(e => console.warn('ledger not written', e.message)); }
+  async pqcVerify() { return this._pqc('verify', {}); }
   async saveSection(rid, key, patch) {
+    if (typeof patch.comment === 'string' && patch.comment && this.user?.role === 'admin') { try { patch = { ...patch, comment: (await this.pqcSeal('report-comment', [patch.comment]))[0] }; } catch (e) { console.warn('comment left unsealed', e.message); } }
     const r = await this._f(`/rest/v1/${P}report_sections?on_conflict=report_id,section_key`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify({ report_id: rid, section_key: key, ...patch, updated_at: new Date().toISOString() }) });
     return (await r.json())[0];
   }
   async setStatus(rid, status) {
     const body = { status }; if (status === 'approved') { body.approved_at = new Date().toISOString(); body.approved_by = this.user.id; }
-    const r = await this._f(`/rest/v1/${P}reports?id=eq.${rid}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(body) }); return (await r.json())[0];
+    const r = await this._f(`/rest/v1/${P}reports?id=eq.${rid}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(body) }); const row = (await r.json())[0];
+    if (status === 'approved' && row) this.pqcLedger('approval', `${row.iso_year}-W${row.iso_week}`, { report_id: rid, status, approved_at: body.approved_at, by: this.user.id });
+    return row;
   }
   async putImage(rid, key, slot, kind, file) {
     const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, ''), path = `${rid}/${key}-${slot}-${uuid()}.${ext}`;

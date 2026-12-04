@@ -6,7 +6,7 @@ Local test mode (no auth, no Supabase):  python server.py --local ../web/demo-da
 import json, os, sys, shutil, tempfile, urllib.request, urllib.error, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(__file__))
-from bpm import pipeline
+from bpm import pipeline, pqc
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REG = json.load(open(os.path.join(HERE, '..', 'web', 'modules.json')))
@@ -49,16 +49,45 @@ def load_table(t, token, year):
         out += part; f += 1000
         if len(part) < 1000: return out
 
+
+LEDGER_LOCK = threading.Lock()
+def admin_token(h):
+    """Validate the caller's Supabase JWT and require an active administrator. Returns the token, or None after sending the error."""
+    tok = (h.headers.get('Authorization') or '')[7:]
+    if not tok: h._err(401, 'sign in required'); return None
+    try: me = sb('/auth/v1/user', tok)
+    except urllib.error.HTTPError: h._err(401, 'invalid or expired session'); return None
+    prof = sb(f"/rest/v1/bpm_profiles?id=eq.{me['id']}&select=role,active", tok)
+    if not prof or not prof[0]['active'] or prof[0]['role'] != 'admin': h._err(403, 'administrator only'); return None
+    h.uid = me['id']; return tok
+def ledger_rows(tok):
+    out = []
+    while True:
+        part = sb(f'/rest/v1/bpm_pqc_ledger?select=*&order=seq.asc', tok, headers={'Range-Unit': 'items', 'Range': f'{len(out)}-{len(out) + 999}'})
+        out += part
+        if len(part) < 1000: return out
+def ledger_append(tok, kind, ref, subject):
+    """Add one ML-DSA-65 signed entry chained to the previous one. Serialised so two actions cannot claim the same position."""
+    import datetime as _dt
+    with LEDGER_LOCK:
+        last = sb('/rest/v1/bpm_pqc_ledger?select=seq,entry_hash&order=seq.desc&limit=1', tok)
+        seq, prev = (last[0]['seq'] + 1, last[0]['entry_hash']) if last else (1, pqc.GENESIS)
+        e = pqc.make_entry(seq, kind, ref, subject, prev, _dt.datetime.now(_dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
+        req = urllib.request.Request(SB + '/rest/v1/bpm_pqc_ledger', method='POST', data=json.dumps(e).encode(), headers={'apikey': KEY, 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json', 'Prefer': 'return=minimal'})
+        urllib.request.urlopen(req, timeout=60).read(); return e
+
 class H(BaseHTTPRequestHandler):
     def _cors(self):
         # ALLOWED_ORIGIN may list several addresses separated by commas (e.g. the workers.dev address and a custom domain)
         o = self.headers.get('Origin', ''); allowed = [x.strip().rstrip('/') for x in ORIGIN.split(',') if x.strip()]
         if allowed: self.send_header('Access-Control-Allow-Origin', o if o.rstrip('/') in allowed else allowed[0]); self.send_header('Vary', 'Origin')
-        self.send_header('Access-Control-Allow-Headers', 'Authorization, Content-Type'); self.send_header('Access-Control-Allow-Methods', 'POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Authorization, Content-Type'); self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
     def _err(self, code, msg):
         b = json.dumps({'error': msg}).encode(); self.send_response(code); self._cors(); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_OPTIONS(self): self.send_response(204); self._cors(); self.end_headers()
     def do_GET(self):
+        if self.path.split('?')[0] == '/pqc/keys':
+            b = json.dumps(pqc.public_info()).encode(); self.send_response(200); self._cors(); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b))); self.end_headers(); return self.wfile.write(b)
         b = b'ok'; self.send_response(200); self._cors(); self.send_header('Content-Length', '2'); self.end_headers(); self.wfile.write(b)
     def do_POST(self):
         with BUILD_LOCK:          # queue builds instead of running them in parallel
@@ -104,11 +133,36 @@ class H(BaseHTTPRequestHandler):
         data = open(out, 'rb').read(); shutil.rmtree(tmp, ignore_errors=True)
         self.send_response(200); self._cors(); self.send_header('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'); self.send_header('Content-Length', str(len(data))); self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Report-Warnings', ' | '.join(pipeline.WARNINGS).encode('ascii', 'replace').decode()[:900]); self.send_header('Access-Control-Expose-Headers', 'X-Report-Warnings'); self.end_headers(); self.wfile.write(data)
+    def _json(self, o, code=200):
+        b = json.dumps(o).encode(); self.send_response(code); self._cors(); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b))); self.send_header('Cache-Control', 'no-store'); self.end_headers(); self.wfile.write(b)
+    def _pqc(self, body):
+        """/pqc/ledger (append), /pqc/verify, /pqc/seal, /pqc/open: administrator only, MFA and row level security still apply to every database call."""
+        tok = admin_token(self)
+        if not tok: return
+        try:
+            op = self.path.split('?')[0]
+            if op == '/pqc/ledger':
+                if body.get('kind') not in ('import', 'approval', 'export'): return self._err(400, 'bad kind')
+                e = ledger_append(tok, body['kind'], body.get('ref', ''), body.get('subject') or {}); return self._json({'seq': e['seq'], 'entry_hash': e['entry_hash']})
+            if op == '/pqc/verify':
+                rows = ledger_rows(tok)
+                for r in rows: r['seq'] = int(r['seq'])
+                v = pqc.verify_chain(rows); v['total'] = len(rows); v['key_id'] = pqc.public_info().get('signature', {}).get('key_id'); return self._json(v)
+            if op in ('/pqc/seal', '/pqc/open'):
+                items, ctx = body.get('items'), str(body.get('ctx', ''))
+                if not isinstance(items, list) or len(items) > 200 or not ctx: return self._err(400, 'items and ctx are required')
+                f = (lambda t: t if (not t or pqc.is_sealed(t)) else pqc.seal(t, ctx)) if op == '/pqc/seal' else (lambda t: pqc.open_sealed(t, ctx) if pqc.is_sealed(t) else t)
+                return self._json({'items': [f(t) for t in items]})
+            return self._err(404, 'unknown')
+        except pqc.NotConfigured as e: return self._err(503, str(e))
+        except urllib.error.HTTPError as e: return self._err(502, f'database refused the ledger write ({e.code})')
+        except ValueError as e: return self._err(400, str(e))
     def _post(self):
         try:
             n = int(self.headers.get('Content-Length', 0))
             if n > MAX_BODY: return self._err(413, 'too large')
             body = json.loads(self.rfile.read(n) or '{}')
+            if self.path.startswith('/pqc/'): return self._pqc(body)
             if 'month' in body: return self._monthly(body)
             try: year, week = int(body['year']), int(body['week'])
             except (KeyError, TypeError, ValueError): return self._err(400, 'year and week are required')
@@ -131,11 +185,12 @@ class H(BaseHTTPRequestHandler):
                     if str(s['section_key']).startswith('stat_'):      # analyses ticked on the Statistics tab: one extra slide each
                         if s['include'] is not False and isinstance(s.get('payload'), dict):
                             sp = dict(s['payload'])
+                            if s.get('comment') and pqc.is_sealed(s['comment']): s['comment'] = pqc.open_sealed(s['comment'], 'report-comment')
                             if s.get('comment'): sp['lines'] = [l.strip() for l in s['comment'].split('\n') if l.strip()] + [l for l in sp.get('lines', []) if str(l).startswith('Results:')]
                             stat_specs.append(sp)
                         continue
                     if s['include'] is False: exclude.append(s['section_key'])
-                    elif s['comment']: overrides[s['section_key']] = s['comment']
+                    elif s['comment']: overrides[s['section_key']] = pqc.open_sealed(s['comment'], 'report-comment') if pqc.is_sealed(s['comment']) else s['comment']
                 for im in sb(f"/rest/v1/bpm_report_images?report_id=eq.{rep[0]['id']}&select=section_key,slot,kind,storage_path,caption", tok):
                     p = os.path.join(tmp, f"img_{im['section_key']}_{im['slot']}_{im['kind']}" + os.path.splitext(im['storage_path'])[1])
                     open(p, 'wb').write(sb('/storage/v1/object/authenticated/bpm-report-images/' + urllib.parse.quote(im['storage_path']), tok, raw=True)); shrink(p); images.append({**im, 'path': p})
@@ -156,7 +211,11 @@ class H(BaseHTTPRequestHandler):
                            pond=get('/rest/v1/bpm_pond_photos?select=pond,stage,photo_date,storage_path&order=photo_date.desc,created_at.desc&limit=500'), fetch=fetch)
             pipeline.build_week(T, year, week, out, TEMPLATE, STAGE_DEFS, overrides, images, exclude, photo_src=src, stat_specs=stat_specs)
             data = open(out, 'rb').read(); shutil.rmtree(tmp, ignore_errors=True); self.send_response(200); self._cors()
-            self.send_header('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'); self.send_header('Content-Length', str(len(data))); self.send_header('Cache-Control', 'no-store'); self.send_header('X-Report-Warnings', ' | '.join(pipeline.WARNINGS).encode('ascii', 'replace').decode()[:900]); self.send_header('Access-Control-Expose-Headers', 'X-Report-Warnings'); self.end_headers(); self.wfile.write(data)
+            if LOCAL is None:      # every exported deck is fingerprinted and ML-DSA-65 signed into the ledger; if keys are not set yet the export still works
+                try: e = ledger_append(tok, 'export', f'{year}-W{week:02d}', {'file': f'VF_BP_Week_{week}.pptx', 'sha256': pqc.sha256(data), 'bytes': len(data), 'by': me['id']}); self.send_header('X-PQC-Seq', str(e['seq'])); self.send_header('X-PQC-Hash', e['entry_hash'])
+                except Exception as ex: print('ledger not written', repr(ex), file=sys.stderr)
+            self.send_header('Access-Control-Expose-Headers', 'X-Report-Warnings, X-PQC-Seq, X-PQC-Hash')
+            self.send_header('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'); self.send_header('Content-Length', str(len(data))); self.send_header('Cache-Control', 'no-store'); self.send_header('X-Report-Warnings', ' | '.join(pipeline.WARNINGS).encode('ascii', 'replace').decode()[:900]); self.end_headers(); self.wfile.write(data)
         except json.JSONDecodeError: self._err(400, 'bad request')
         except Exception as e:      # a build problem is a server error, never "bad request": log the full traceback and say what failed
             import traceback; traceback.print_exc(file=sys.stderr); self._err(500, f'report build failed: {type(e).__name__}: {e}'[:300])
