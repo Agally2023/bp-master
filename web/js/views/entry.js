@@ -1,14 +1,14 @@
-import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612040902';
-import { S, ensure, invalidate, modByKey } from '../state.js?v=202612040902';
-import { db } from '../db.js?v=202612040902';
-import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612040902';
-import { importPanel, batchesPanel } from './import.js?v=202612040902';
-import { table } from './common.js?v=202612040902';
-import { zipLib } from '../xlsx.js?v=202612040902';
-import * as FS from '../folder-sync.js?v=202612040902';
-import * as GS from '../graph-sync.js?v=202612040902';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612040902';
-import { download } from '../util.js?v=202612040902';
+import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612040919';
+import { S, ensure, invalidate, modByKey } from '../state.js?v=202612040919';
+import { db } from '../db.js?v=202612040919';
+import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612040919';
+import { importPanel, batchesPanel } from './import.js?v=202612040919';
+import { table } from './common.js?v=202612040919';
+import { zipLib } from '../xlsx.js?v=202612040919';
+import * as FS from '../folder-sync.js?v=202612040919';
+import * as GS from '../graph-sync.js?v=202612040919';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612040919';
+import { download } from '../util.js?v=202612040919';
 
 const GROUPS = ['Incubation', 'Eggs', 'Fry', 'Nursery', 'Broodstock'];
 let current = 'ALL', tab = 'form';
@@ -176,8 +176,10 @@ async function setupDialog() {
 // Every sheet is recognised from the module markers (same as the folder sync), so any audit workbook works, including "VF Hatchery Masterfile.xlsx",
 // "VF 3-Day pond Survival.xlsx" and "VF Egg Collection Monitoring Data.xlsx". Re-choosing a file is safe: existing rows are skipped.
 async function pickAndPush(onProgress = () => { }) {
-  const inp = h('input', { type: 'file', accept: '*/*', multiple: true, style: 'display:none' }); document.body.append(inp);
-  const files = await new Promise(res => { inp.onchange = () => res([...inp.files]); inp.addEventListener('cancel', () => res([])); inp.click(); }); inp.remove();
+  // Off-screen but not display:none: some Android web views ignore a click on a hidden file input.
+  const inp = h('input', { type: 'file', accept: '*/*', multiple: true, 'aria-hidden': 'true', tabindex: '-1', style: 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0' }); document.body.append(inp);
+  toast('Choose the workbook in the file list (OneDrive is under the menu at the top left)');
+  const files = await new Promise(res => { inp.onchange = () => res([...inp.files]); inp.addEventListener('cancel', () => res([])); inp.click(); setTimeout(() => { if (!inp.files.length) window.addEventListener('focus', () => setTimeout(() => res([...inp.files]), 1500), { once: true }); }, 500); }); inp.remove();
   if (!files.length) { toast('No file chosen. Pick the workbooks from your synced folder, e.g. "VF Hatchery Masterfile.xlsx".', true); return null; }
   const out = { files: 0, imported: [], problems: [], unchanged: 0 };
   for (const f of files) {
