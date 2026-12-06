@@ -1,7 +1,8 @@
 // Connection status light in the header. Checks, from this device: the network link (OSI 1-3 as the browser reports it), the website, the database and the report service.
 // DNS, TLS and HTTP (layers 3-7) are all exercised by one real request to each, so a failure is reported with the layer that most likely broke.
-import { h } from './util.js?v=202612061813';
+import { h } from './util.js?v=202612061822';
 const CFG = window.BPM_CONFIG || {};
+import { live } from './realtime.js?v=202612061822';
 const SLOW = 1500, TIMEOUT = 9000;
 
 async function timed(url, opt = {}) {
@@ -25,6 +26,10 @@ export async function runChecks(withReport) {
   if (CFG.SUPABASE_URL) {
     const db = await timed(CFG.SUPABASE_URL + '/auth/v1/health', { init: { headers: { apikey: CFG.SUPABASE_ANON_KEY || '' } } });
     out.push(res('db', 'Database', 'Layers 3 to 7', db, web.ok ? 'The internet works but the database did not answer. It may be paused or the network blocks it.' : 'No answer.'));
+  }
+  if (CFG.SUPABASE_URL && live.state !== 'idle') {
+    const ok = live.state === 'live';
+    out.push({ key: 'live', name: 'Live updates', layer: 'Layer 7', state: ok ? 'ok' : live.state === 'connecting' ? 'warn' : 'bad', ms: 0, detail: ok ? `Connected. ${live.count} change${live.count === 1 ? '' : 's'} received this session${live.last ? ', last refresh ' + new Date(live.last).toLocaleTimeString() : ''}. Pages update on their own.` : live.state === 'connecting' ? 'Connecting…' : 'Not connected. Pages update when you press Refresh. It reconnects by itself.' });
   }
   if (withReport && CFG.REPORT_API_URL) {
     const rp = await timed(origin(CFG.REPORT_API_URL) + '/', { timeout: 60000 });

@@ -1,13 +1,14 @@
 // Statistics tab = a compact dashboard of the analyses (headline number, verdict, one line; tap a tile for its graph).
 // The full report format (objective, graph, table, editable Hypothesis comment, tick to include in the PowerPoint) is statSection(), shown on the Reports tab.
-import { h, clear, toast } from '../util.js?v=202612061813';
-import { S, ensure, setWeek, currentWeek } from '../state.js?v=202612061813';
-import { db } from '../db.js?v=202612061813';
-import { card, kpi } from './common.js?v=202612061813';
-import { lineChart, barChart } from '../charts.js?v=202612061813';
-import { build } from '../statlist.js?v=202612061813';
-import * as T from '../stats.js?v=202612061813';
-import { evidence } from '../evidence.js?v=202612061813';
+import { h, clear, toast } from '../util.js?v=202612061822';
+import { S, ensure, setWeek, currentWeek } from '../state.js?v=202612061822';
+import { db } from '../db.js?v=202612061822';
+import { card, kpi } from './common.js?v=202612061822';
+import { lineChart, barChart } from '../charts.js?v=202612061822';
+import { build } from '../statlist.js?v=202612061822';
+import * as T from '../stats.js?v=202612061822';
+import { METRICS, analyse } from '../forecast.js?v=202612061822';
+import { evidence } from '../evidence.js?v=202612061822';
 
 export const STAT_KEYS = ['workstation_audits', 'parasitology_samples', 'ras_parasite_prevalence', 'ras_water_volume', 'stocking_audits', 'fry_transfers', 'fry_culling', 'egg_separation_ratings', 'egg_volumetric_jars', 'do_temp_drone', 'do_temp_mis_truck', 'egg_disinfection', 'egg_viability', 'day3_recounts', 'ibc_method_survival', 'biosecurity_audits', 'pond_flips', 'pond_prep_scoring', 'pond_feeding', 'hapa_wash_dispatch', 'bottom_rope_audits', 'hapa_exchanges', 'broodstock_density', 'hapa_cov_aerated', 'hapa_cov_unaerated', 'sr_efficiency', 'sex_reversal_feed', 'salt_bath', 'transfer_to_lake'];
 export const statKey = id => 'stat_' + id;
@@ -45,6 +46,7 @@ export async function render({ view, ctx }) {
     const { y, w } = S.week, list = await loadStats(y, w); clear(body);
     const cnt = k => list.filter(a => verdictOf(a) === k).length;
     body.append(h('div', { class: 'kpis' }, kpi('Analyses run', list.length), kpi('Significant findings', cnt('sig'), { cls: cnt('sig') ? 'red' : '' }), kpi('No significant difference', cnt('ns'), { cls: 'green' })));
+    body.append(forecastCard());
     body.append(h('p', { class: 'muted' }, `Year-to-date records up to week ${w}. "Significant" means the data reject the hypothesis (p < 0.05). Every analysis shows its graph; tap a tile for the full comment and objective. Full wording, editing and ticking analyses for the PowerPoint is on the `, h('a', { href: '#/reports' }, 'Reports tab'), ' (Statistical analyses section).'));
     if (!list.length) body.append(card('Not enough data yet', h('p', {}, 'No analysis has enough records for this period. Import or enter more data, then press Refresh.')));
     let grid = null, group = '';
@@ -83,4 +85,32 @@ export async function statSection({ R, y, w, canEdit, locked }) {
         h('label', { class: 'f' }, 'Comment (editable)', text))));
   }
   count(); return box;
+}
+
+// ---- Forecast and process control: trend, 4-week forecast with an 80% band, control limits and alarms for the weekly KPIs.
+function forecastCard() {
+  const sel = h('select', { 'aria-label': 'Measure' }, ...METRICS.map(m => h('option', { value: m.id }, m.label))), out = h('div', {});
+  const draw = async () => {
+    clear(out); out.append(h('div', { class: 'empty' }, 'Calculating…'));
+    const m = METRICS.find(x => x.id === sel.value), a = await analyse(m); clear(out);
+    if (a.short) { out.append(h('p', { class: 'muted' }, `Only ${a.n} weeks of data: at least 8 weeks are needed for a forecast.`)); return; }
+    const f = m.pct ? v => (v * 100).toFixed(1) + '%' : v => Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : v.toFixed(2), n = a.n, H = a.flabels.length;
+    const pad = (arr, left) => [...Array(left).fill(null), ...arr];
+    const act = [...a.v, ...Array(H).fill(null)], fc = [...Array(n - 1).fill(null), a.v.at(-1), ...a.hl.fc.map(x => x.f)];
+    const hi = [...Array(n - 1).fill(null), a.v.at(-1), ...a.hl.fc.map(x => x.hi)], lo = [...Array(n - 1).fill(null), a.v.at(-1), ...a.hl.fc.map(x => x.lo)];
+    const line = v => Array(n + H).fill(v);
+    const o = { labels: [...a.labels, ...a.flabels], title: m.label + ': weekly, with forecast and control limits', yTitle: m.label, xTitle: 'ISO week',
+      series: [{ name: 'Actual', values: act, color: '#0E812E' }, { name: 'Forecast', values: fc, color: '#3B6FD4' }, { name: 'Forecast upper 80%', values: hi, color: '#9DB7EA' }, { name: 'Forecast lower 80%', values: lo, color: '#9DB7EA' },
+        { name: 'Average', values: line(a.cc.cl), color: '#777777' }, { name: 'Upper control limit', values: line(a.cc.ucl), color: '#D7263D' }, { name: 'Lower control limit', values: line(a.cc.lcl), color: '#CB8306' }] };
+    if (m.pct) o.fmt = v => (v * 100).toFixed(0) + '%';
+    out.append(lineChart(o));
+    const t = a.tr, dir = t.p < 0.05 ? (t.slope > 0 ? 'rising' : 'falling') : 'flat', better = t.p < 0.05 && ((t.slope > 0) === (m.good === 'high'));
+    const sl = m.pct ? (t.slope * 100).toFixed(2) + ' points' : f(t.slope);
+    out.append(h('div', { class: 'kpis' }, kpi('Trend (last ' + n + ' weeks)', dir, { cls: t.p < 0.05 ? (better ? 'green' : 'red') : '' }), kpi('Change per week', (t.slope >= 0 ? '+' : '') + sl), kpi('Next week forecast', f(a.hl.fc[0].f)), kpi(`Week ${a.flabels[H - 1].slice(1)} forecast`, f(a.hl.fc[H - 1].f))));
+    const fl = a.cc.flags, seen = new Set();
+    out.append(h('p', { class: 'muted' }, `Trend test: slope ${sl} per week, R² ${t.r2.toFixed(2)}, p = ${t.p < 0.001 ? '<0.001' : t.p.toFixed(3)} (${t.p < 0.05 ? 'significant' : 'no significant trend'}). Forecast: Holt linear smoothing (α ${a.hl.alpha}, β ${a.hl.beta}); the shaded band is the 80% prediction range. Control limits are the average ± 3σ from the moving range.`));
+    out.append(fl.length ? h('div', { class: 'card' }, h('strong', {}, `${fl.length} alarm${fl.length > 1 ? 's' : ''} for review`), h('ul', {}, ...fl.filter(x => !seen.has(x.i + x.rule) && seen.add(x.i + x.rule)).map(x => h('li', {}, `${a.labels[x.i]} ${a.s[x.i].y}: ${f(a.v[x.i])} (${x.rule})`)))) : h('p', { class: 'muted' }, 'No alarms: the process is in statistical control over this window.'));
+  };
+  sel.onchange = draw; draw();
+  return card('Forecast and process control', h('div', { class: 'row' }, h('label', { class: 'muted' }, 'Measure '), sel), out);
 }
