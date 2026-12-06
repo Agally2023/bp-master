@@ -318,3 +318,17 @@ td.redtxt{color:#e00000;font-weight:700}
 
 .evidence{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin:10px 0}.evidbox{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff}.evidbox svg{width:100%;height:auto;display:block;font-size:11px}.evnote{font-size:.8em;margin-top:4px}.stat-tile .evidence{cursor:default}
 :root[data-theme=dark] .evidbox,:root[data-theme=amoled] .evidbox{background:transparent}
+
+/* Connection status light */
+.net-wrap{position:relative;flex:none}
+.net-chip{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-weight:600;font-size:13px;cursor:pointer}
+.net-chip:focus-visible,.net-again:focus-visible{outline:2px solid var(--vf-green);outline-offset:2px}
+.net-dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--vf-green)}
+.net-dot[data-s=warn]{background:var(--vf-gold)}.net-dot[data-s=bad]{background:var(--vf-red)}
+.net-pop{position:absolute;right:0;top:46px;z-index:20;width:min(360px,calc(100vw - 24px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:12px;display:flex;flex-direction:column;gap:10px}
+.net-pop[hidden]{display:none}
+.net-h{font-weight:700;color:var(--vf-green)}
+.net-row{display:flex;gap:10px;align-items:flex-start;font-size:13px}.net-row .net-dot{margin-top:4px}
+.net-row small{color:var(--ink-2);font-weight:500}.net-d{color:var(--ink-2);line-height:1.4;margin-top:2px}
+.net-again{align-self:flex-start;border:1px solid var(--line);background:var(--bg);color:var(--vf-green);border-radius:8px;padding:8px 12px;font-weight:600;cursor:pointer}
+@media(max-width:700px){.net-chip{height:44px}.net-pop{right:auto;left:0}}
