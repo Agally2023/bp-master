@@ -1,14 +1,14 @@
-import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612060715';
-import { S, ensure, invalidate, modByKey } from '../state.js?v=202612060715';
-import { db } from '../db.js?v=202612060715';
-import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612060715';
-import { importPanel, batchesPanel } from './import.js?v=202612060715';
-import { table } from './common.js?v=202612060715';
-import { zipLib } from '../xlsx.js?v=202612060715';
-import * as FS from '../folder-sync.js?v=202612060715';
-import * as GS from '../graph-sync.js?v=202612060715';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612060715';
-import { download } from '../util.js?v=202612060715';
+import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612060925';
+import { S, ensure, invalidate, modByKey } from '../state.js?v=202612060925';
+import { db } from '../db.js?v=202612060925';
+import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612060925';
+import { importPanel, batchesPanel } from './import.js?v=202612060925';
+import { table } from './common.js?v=202612060925';
+import { zipLib } from '../xlsx.js?v=202612060925';
+import * as FS from '../folder-sync.js?v=202612060925';
+import * as GS from '../graph-sync.js?v=202612060925';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612060925';
+import { download } from '../util.js?v=202612060925';
 
 const GROUPS = ['Incubation', 'Eggs', 'Fry', 'Nursery', 'Broodstock'];
 let current = 'ALL', tab = 'form';
@@ -42,7 +42,7 @@ async function records(m) {
   catch { await ensure([m.key]); const all = S.data[m.key] || []; total = all.length; rows = all.slice().sort((a, b) => String(b[m.dateField] || '').localeCompare(String(a[m.dateField] || ''))).slice(0, 100); }
   const cols = m.fields.filter(f => !f.virtual && f.type !== 'stages').slice(0, 9);
   return h('div', {}, h('div', { class: 'row' }, h('span', { class: 'muted' }, `${total.toLocaleString()} records stored · showing latest ${rows.length}`), exportBtn(withCompanions(m), m.label, 'Export all to Excel')),
-    table(cols.map(f => f.label), rows.map(r0 => { const r = derive(m, { ...r0 }); return cols.map(f => { const v = r[f.name]; return v == null || v === '' ? (f.derived || f.excel_formula ? '' : 'N/A') : typeof v === 'number' ? num(v, 3) : String(v); }); }), { empty: 'No records yet. Use the form or import an Excel file.' }));
+    table(cols.map(f => f.label), rows.map(r0 => { const r = derive(m, { ...r0 }); return cols.map(f => { const v = r[f.name]; return v == null || v === '' ? (f.derived || f.excel_formula ? '' : 'N/A') : typeof v === 'number' ? (f.pct ? (v * 100).toFixed(1) + '%' : num(v, 3)) : String(v); }); }), { empty: 'No records yet. Use the form or import an Excel file.' }));
 }
 
 // Times are automatic: the audit time is stamped when the record is saved (locked); other clock times start at the current time and can be corrected.
@@ -245,6 +245,11 @@ function exportBtn(mods, name, label) {
     b.disabled = true; const old = b.textContent; b.textContent = 'Preparing…';
     try {
       const JSZip = await zipLib(); const logo = await fetch('assets/vf-xlsx-logo.jpg').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
+      if (mods[0].key === 'egg_volumetric_jars' && mods[1]?._tab) {     // laid out exactly like the parent workbook (VF Egg Collection Monitoring Data)
+        const { buildEggParentXlsx } = await import('../eggparent.js?v=202612060925');
+        const blob = await buildEggParentXlsx(JSZip, mods[0], await db.load(mods[0].key), mods[1], await db.load(mods[1].key));
+        download(`Egg_Volumetric_Data_${todayIso()}.xlsx`, blob); await db.audit('export', 'excel', name); return;
+      }
       const sheets = []; for (const [i, m] of mods.entries()) { const rows = await db.load(m.key); if (mods.length === 1 || i === 0 && mods[1]?._tab || rows.length || m._tab) { const sh = moduleSheet(m, rows); if (m._tab) sh.name = m._tab; else if (mods[1]?._tab && PRIMARY_TABS[m.key]) sh.name = PRIMARY_TABS[m.key]; sheets.push(sh); } }
       if (!sheets.length) { toast('No records to export yet', true); return; }
       download(`${name.replace(/[^A-Za-z0-9]+/g, '_')}_${todayIso()}.xlsx`, await buildXlsx(JSZip, sheets, logo)); await db.audit('export', 'excel', name);

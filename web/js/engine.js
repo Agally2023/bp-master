@@ -1,5 +1,5 @@
 // Registry-driven import/derive/validate engine. Same rules as the Python report engine.
-import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612060715';
+import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612060925';
 
 export const ERR = /^#(REF!|VALUE!|DIV\/0!|N\/A|NAME\?|NUM!|NULL!)$/;
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -86,6 +86,10 @@ export function normalizeRow(m, row) {
 const r4 = (v, n) => n == null ? v : Math.round(v * 10 ** n) / 10 ** n;
 // Formula columns of the parent Excel files (rebuilt here so the stored data, records and exports carry them): week/month/year from the date, ratios, differences, coverage.
 const CALC = {
+  // Stage split rebuilt from the stored total, mixed height and % stage 1 & 2 (the Masterfile holds the split as heights; total = stage 1&2 + stage 3&4 + mixed)
+  egg_volumetric_jars: r => { const t = r.total_h == null || r.total_h === '' ? null : +r.total_h; if (!t) return {}; const m = +r.mixed_h || 0, p = Math.min(1, Math.max(0, +r.pct12 || 0)), r1 = v => Math.round(v * 10) / 10;
+    const s12 = r1(p * t), s34 = Math.max(0, r1(t - s12 - m)), lab = m > 0 && m >= Math.max(s12, s34) ? 'Mixed' : s34 > s12 ? 'Stage 3 & 4' : 'Stage 1 & 2';
+    return { stage12_h: s12, stage34_h: s34, pct34: Math.round(s34 / t * 1e4) / 1e4, eggs_received: lab }; },
   do_temp_drone: r => ({ difference_in_do_between_first_and_secon: sub(r.do_second_use, r.do_first_use), difference_in_temp_between_first_and_sec: sub(r.temperature_second_use, r.temp_first_use) }),
   do_temp_mis_truck: r => ({ difference_in_do_between_first_and_secon: sub(r.do_second_use, r.do_first_use), difference_in_temp_between_first_and_sec: sub(r.temperature_second_use, r.temp_first_use) }),
   egg_disinfection: r => ({ parasites_per_100_eggs_before: div(r.parasite_count_before, r.eggs_sampled, 100), parasites_per_100_eggs_after: div(r.parasite_count_after, r.eggs_sampled, 100) }),

@@ -1323,10 +1323,34 @@
      "req": false
     },
     {
+     "name": "eggs_received",
+     "label": "Eggs received (stage)",
+     "type": "text",
+     "req": false,
+     "derived": true,
+     "excel_formula": true
+    },
+    {
      "name": "total_h",
      "label": "Total egg height (cm)",
      "type": "num",
      "req": false
+    },
+    {
+     "name": "stage12_h",
+     "label": "Stage 1 & 2 height (cm)",
+     "type": "num",
+     "req": false,
+     "derived": true,
+     "excel_formula": true
+    },
+    {
+     "name": "stage34_h",
+     "label": "Stage 3 & 4 height (cm)",
+     "type": "num",
+     "req": false,
+     "derived": true,
+     "excel_formula": true
     },
     {
      "name": "mixed_h",
@@ -1338,13 +1362,24 @@
      "name": "pct12",
      "label": "% Stage 1 & 2",
      "type": "num",
-     "req": false
+     "req": false,
+     "pct": true
+    },
+    {
+     "name": "pct34",
+     "label": "% Stage 3 & 4",
+     "type": "num",
+     "req": false,
+     "derived": true,
+     "excel_formula": true,
+     "pct": true
     },
     {
      "name": "overall",
      "label": "% Overall score",
      "type": "num",
-     "req": false
+     "req": false,
+     "pct": true
     },
     {
      "name": "star",
