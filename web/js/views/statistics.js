@@ -1,12 +1,13 @@
 // Statistics tab = a compact dashboard of the analyses (headline number, verdict, one line; tap a tile for its graph).
 // The full report format (objective, graph, table, editable Hypothesis comment, tick to include in the PowerPoint) is statSection(), shown on the Reports tab.
-import { h, clear, toast } from '../util.js?v=202612061725';
-import { S, ensure, setWeek, currentWeek } from '../state.js?v=202612061725';
-import { db } from '../db.js?v=202612061725';
-import { card, kpi } from './common.js?v=202612061725';
-import { lineChart, barChart } from '../charts.js?v=202612061725';
-import { build } from '../statlist.js?v=202612061725';
-import * as T from '../stats.js?v=202612061725';
+import { h, clear, toast } from '../util.js?v=202612061743';
+import { S, ensure, setWeek, currentWeek } from '../state.js?v=202612061743';
+import { db } from '../db.js?v=202612061743';
+import { card, kpi } from './common.js?v=202612061743';
+import { lineChart, barChart } from '../charts.js?v=202612061743';
+import { build } from '../statlist.js?v=202612061743';
+import * as T from '../stats.js?v=202612061743';
+import { evidence } from '../evidence.js?v=202612061743';
 
 export const STAT_KEYS = ['workstation_audits', 'parasitology_samples', 'ras_parasite_prevalence', 'ras_water_volume', 'stocking_audits', 'fry_transfers', 'fry_culling', 'egg_separation_ratings', 'egg_volumetric_jars', 'do_temp_drone', 'do_temp_mis_truck', 'egg_disinfection', 'egg_viability', 'day3_recounts', 'ibc_method_survival', 'biosecurity_audits', 'pond_flips', 'pond_prep_scoring', 'pond_feeding', 'hapa_wash_dispatch', 'bottom_rope_audits', 'hapa_exchanges', 'broodstock_density', 'hapa_cov_aerated', 'hapa_cov_unaerated', 'sr_efficiency', 'sex_reversal_feed', 'salt_bath', 'transfer_to_lake'];
 export const statKey = id => 'stat_' + id;
@@ -49,7 +50,7 @@ export async function render({ view, ctx }) {
     let grid = null, group = '';
     for (const a of list) {
       if (a.group !== group) { group = a.group; body.append(h('h2', { class: 'stat-group' }, group)); grid = h('div', { class: 'stat-grid' }); body.append(grid); }
-      const v = verdictOf(a), det = h('div', { class: 'tile-more', hidden: true }, h('p', {}, a.comment.replace(/^Hypothesis: .*?\)\.\s*/, '')), h('p', { class: 'muted' }, 'Objective: ' + a.objective));
+      const v = verdictOf(a), det = h('div', { class: 'tile-more', hidden: true }, h('p', {}, a.comment.replace(/^Hypothesis: .*?\)\.\s*/, '')), h('p', { class: 'muted' }, 'Objective: ' + a.objective), evidence(a));
       const pic = a.chart ? h('div', { class: 'tile-chart' }, chartEl({ ...a.chart, title: '' })) : null;
       const tile = h('div', { class: 'stat-tile ' + v, role: 'button', tabindex: 0, onclick: e => { if (e.target.closest('.chart-dl')) return; det.hidden = !det.hidden; tile.classList.toggle('open', !det.hidden); } },
         h('div', { class: 'tt' }, a.title), h('div', { class: 'tv' }, a.stats[0] ? String(a.stats[0][1]) : '–'), h('div', { class: 'tl' }, a.stats[0] ? a.stats[0][0] : ''),
@@ -77,7 +78,7 @@ export async function statSection({ R, y, w, canEdit, locked }) {
     let t; text.oninput = () => { clearTimeout(t); if (inc.checked) t = setTimeout(() => saveInc(a, true, text).catch(() => { }), 800); };
     box.append(h('details', { class: 'sec' }, h('summary', {}, h('span', {}, `${a.title}`), h('span', { class: 'sp' }), h('label', { class: 'muted', onclick: e => e.stopPropagation() }, inc, ' on PowerPoint')),
       h('div', { class: 'inner' }, h('p', { class: 'muted' }, 'Objective: ' + a.objective), h('div', { class: 'statchips' }, h('span', { class: 'chip' }, 'n = ' + (a.n ?? '–')), ...a.stats.map(([k, v]) => h('span', { class: 'chip' }, h('b', {}, k + ': '), String(v)))),
-        a.chart ? chartEl({ ...a.chart, title: a.title }) : null,
+        a.chart ? chartEl({ ...a.chart, title: a.title }) : null, evidence(a),
         a.table ? h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, ...a.table.head.map(x => h('th', {}, x)))), h('tbody', {}, ...a.table.rows.slice(0, 15).map(r => h('tr', {}, ...r.map(v => h('td', {}, String(v ?? '–'))))))) : null,
         h('label', { class: 'f' }, 'Comment (editable)', text))));
   }

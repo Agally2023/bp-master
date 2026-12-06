@@ -1,13 +1,13 @@
-import { h, clear, pct, num, fmtDate, weekRange } from '../util.js?v=202612061725';
-import { S, ensure } from '../state.js?v=202612061725';
-import { periodize, relabel } from '../period.js?v=202612061725';
-import { wsFrequencyBlock } from './wsfreq.js?v=202612061725';
+import { h, clear, pct, num, fmtDate, weekRange } from '../util.js?v=202612061743';
+import { S, ensure } from '../state.js?v=202612061743';
+import { periodize, relabel } from '../period.js?v=202612061743';
+import { wsFrequencyBlock } from './wsfreq.js?v=202612061743';
 const sinceYear = () => S.week.y - (S.week.w <= (S.period === 'week' ? 12 : S.period === 'month' ? 3 : 30) ? 1 : 0);   // trends read the selected year; the previous year is only needed in the first weeks
-import { srEffBlock, srFeedBlock, washBlock, flipSummaryCharts, flipMatrixBlocks, saltBlocks, terminalCurveCard, dykeBlocks } from './blocks.js?v=202612061725';
-import * as A from '../analytics.js?v=202612061725';
-import { lineChart, barChart, PAL } from '../charts.js?v=202612061725';
+import { srEffBlock, srFeedBlock, washBlock, flipSummaryCharts, flipMatrixBlocks, saltBlocks, terminalCurveCard, dykeBlocks } from './blocks.js?v=202612061743';
+import * as A from '../analytics.js?v=202612061743';
+import { lineChart, barChart, PAL } from '../charts.js?v=202612061743';
 const shortD = d => { const t = new Date(d + 'T00:00:00Z'); return t.getUTCDate() + '/' + (t.getUTCMonth() + 1); };
-import { weekPicker, kpi, table, band, card, noData, bioTable } from './common.js?v=202612061725';
+import { weekPicker, kpi, table, band, card, noData, bioTable } from './common.js?v=202612061743';
 
 const sn = a => { const t = A.asOfNote(a, S.week.w); return t ? h('div', { class: 'note stale' }, t) : null; };
 const KEYS = ['salt_bath', 'transfer_to_lake', 'pond_prep_scoring', 'workstation_audits', 'biosecurity_audits', 'parasitology_samples', 'ras_water_volume', 'ras_parasite_prevalence', 'day3_recounts', 'stocking_audits', 'fry_transfers', 'egg_separation_ratings', 'egg_volumetric_jars', 'pond_flips', 'bottom_rope_audits', 'hapa_exchanges', 'sr_efficiency', 'sex_reversal_feed', 'hapa_wash_dispatch', 'hapa_stocked', 'dirty_hapas'];
@@ -99,7 +99,7 @@ export async function render({ view, ctx }) {
     const washCard = d => { const a = A.hapaWash(d, y, w), [c, t] = washBlock(a); return card('Hapas washed, dispatched, installed and exchanged', c || noData(), t, h('div', { class: 'note', style: 'white-space:pre-line' }, A.draftComment('hapa_wash', a))); };
     const washSlot = h('div', {}, washCard(data)); body.append(washSlot);
     { const slot = h('div', { style: 'grid-column:1/-1' }), tslot = h('div', {}), pslot = h('div', {}), sec = h('div', { class: 'grid g2 mt' }, ...saltBlocks(A.saltBath(data, y, w)), terminalCurveCard(A.terminalCurve(data, y, w)), pslot, tslot, slot);   // every salt bath / terminal survival tile together in one grid
-      body.append(h('h2', { class: 'stat-group' }, 'Salt bath and terminal survival'), sec); toTop(sec); import('./recount.js?v=202612061725').then(m => m.recountCard({ y })).then(c => slot.append(c)).catch(e => console.warn('recount', e)); }
+      body.append(h('h2', { class: 'stat-group' }, 'Salt bath and terminal survival'), sec); toTop(sec); import('./recount.js?v=202612061743').then(m => m.recountCard({ y })).then(c => slot.append(c)).catch(e => console.warn('recount', e)); }
     body.append(h('div', { class: 'note', style: 'text-align:right;opacity:.6' }, 'App version: ' + (new URL(import.meta.url).searchParams.get('v') || 'dev')));
     const holder = h('div', {}, g(card('Broodstock sex ratio and stocking density', h('div', { class: 'note' }, 'Loading broodstock recounts…'))));   // loaded after the page appears so the dashboard opens fast
     body.append(holder); const tok = body._tok = (body._tok || 0) + 1;
