@@ -1,12 +1,12 @@
-import { h, clear, num, download } from '../util.js?v=202612060932';
-import { openWorkbook, zipLib } from '../xlsx.js?v=202612060932';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612060932';
-import { modByKey } from '../state.js?v=202612060932';
-import { toast } from '../util.js?v=202612060932';
-import { detectModules, parseSheet, validate, withHashes } from '../engine.js?v=202612060932';
-import { S, invalidate } from '../state.js?v=202612060932';
-import { db } from '../db.js?v=202612060932';
-import { sha256 } from '../util.js?v=202612060932';
+import { h, clear, num, download } from '../util.js?v=202612061720';
+import { openWorkbook, zipLib } from '../xlsx.js?v=202612061720';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612061720';
+import { modByKey } from '../state.js?v=202612061720';
+import { toast } from '../util.js?v=202612061720';
+import { detectModules, parseSheet, validate, withHashes, canAcceptHeld, releaseHeld } from '../engine.js?v=202612061720';
+import { S, invalidate } from '../state.js?v=202612061720';
+import { db } from '../db.js?v=202612061720';
+import { sha256 } from '../util.js?v=202612061720';
 
 const SEV = { error: 'err', warning: 'warn', info: 'info' };
 // Excel import: drop any number of audit workbooks; every recognised sheet becomes a reviewable card.
@@ -54,18 +54,39 @@ async function sha256Buf(buf) { const d = await crypto.subtle.digest('SHA-256', 
 async function card(fname, sha, wb, m, spec) {
   const rows = await wb.rows(spec.sheet); const parsed = parseSheet(m, spec, rows); const v = validate(m, spec, parsed);
   const body = h('div', {}); const btn = h('button', { class: 'btn', disabled: !v.valid.length }, `Import ${v.valid.length.toLocaleString()} rows`);
+  // Rows that failed a check are not dropped: the analyst accepts them as they are, corrects them, or skips them.
+  const held = (v.held || []).map(hh => ({ hh, ok: canAcceptHeld(m, hh), mode: hh.kind === 'missing' && canAcceptHeld(m, hh) ? 'accept' : 'skip', edits: {} }));
+  const released = () => { const out = [], errs = []; for (const d of held) { if (d.mode === 'skip') continue; const r = releaseHeld(m, d.hh, d.mode === 'edit' ? d.edits : {}); if (r.error) errs.push(`Row ${d.hh.rowNo}: ${r.error}`); else out.push(r); } return { out, errs }; };
+  const refresh = () => { const { out } = released(), n = v.valid.length + out.length; btn.disabled = !n; btn.textContent = `Import ${n.toLocaleString()} rows`; };
+  const reviewBox = !held.length ? null : (() => {
+    const keyCols = m.fields.filter(f => !f.derived && !f.virtual && f.type !== 'stages').slice(0, 5);
+    const rowsEl = held.map(d => {
+      const sel = h('select', { 'aria-label': `Decision for row ${d.hh.rowNo}` }, h('option', { value: 'skip' }, 'Skip this row'), d.ok ? h('option', { value: 'accept' }, 'Accept as it is') : null, h('option', { value: 'edit' }, 'Correct the value'));
+      sel.value = d.mode; const edit = h('span', { class: 'row' }); const draw = () => { edit.replaceChildren(...(d.mode === 'edit' ? [...new Set([...d.hh.fields, ...(d.hh.kind === 'date' ? [] : [])])].map(k => { const f = m.fields.find(x => x.name === k); const inp = h('input', { type: f?.type === 'date' ? 'date' : 'text', value: d.edits[k] ?? d.hh.row[k] ?? '', 'aria-label': f?.label || k, placeholder: f?.label || k }); inp.oninput = () => { d.edits[k] = inp.value; refresh(); }; if (d.edits[k] == null) d.edits[k] = inp.value; return h('label', { class: 'muted' }, (f?.label || k) + ' ', inp); }) : [])); };
+      sel.onchange = () => { d.mode = sel.value; draw(); refresh(); }; draw();
+      return h('tr', {}, h('td', {}, String(d.hh.rowNo)), h('td', {}, d.hh.why), ...keyCols.map(f => h('td', {}, d.hh.row[f.name] ?? '')), h('td', {}, sel, edit));
+    });
+    const setAll = mode => { for (const d of held) { d.mode = mode === 'accept' && !d.ok ? 'skip' : mode; } reviewBox.querySelectorAll('select').forEach((el, i) => { el.value = held[i].mode; el.dispatchEvent(new Event('change')); }); };
+    const box = h('details', { open: true, class: 'review' }, h('summary', {}, h('b', {}, `${held.length} row${held.length > 1 ? 's' : ''} need your decision`), h('span', { class: 'muted' }, '  accept as they are, correct them, or skip them')),
+      h('div', { class: 'row mt' }, h('button', { class: 'btn sec', type: 'button', onclick: () => setAll('accept') }, 'Accept all that can be accepted'), h('button', { class: 'btn sec', type: 'button', onclick: () => setAll('skip') }, 'Skip all')),
+      h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, h('th', {}, 'Row'), h('th', {}, 'Problem'), ...keyCols.map(f => h('th', {}, f.label)), h('th', {}, 'Decision'))), h('tbody', {}, rowsEl))));
+    return box;
+  })();
+  if (held.length) queueMicrotask(refresh);
   const wrap = h('div', { class: 'imp' });
   const cols = m.fields.filter(f => !f.derived && !f.virtual && f.type !== 'stages').slice(0, 7);
   wrap.append(h('div', { class: 'row' }, h('h3', {}, m.label), h('span', { class: 'pill' }, `${fname} › ${spec.sheet}`), h('span', { class: 'sp' }),
-    h('span', { class: 'pill ok' }, `${v.valid.length.toLocaleString()} valid`), v.rejected ? h('span', { class: 'pill err' }, `${v.rejected} rejected`) : null, v.pending ? h('span', { class: 'pill info' }, `${v.pending} incomplete (skipped)`) : null),
+    h('span', { class: 'pill ok' }, `${v.valid.length.toLocaleString()} valid`), v.rejected ? h('span', { class: 'pill err' }, `${v.rejected} need a decision`) : null, v.pending ? h('span', { class: 'pill info' }, `${v.pending} incomplete (skipped)`) : null),
     h('ul', { class: 'issues' }, v.issues.map(i => h('li', {}, h('span', { class: 'pill ' + SEV[i.severity] }, i.severity), ' ', i.message))),
+    reviewBox,
     v.valid.length ? h('details', {}, h('summary', { class: 'muted' }, 'Preview first rows'), h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, cols.map(f => h('th', {}, f.label)))), h('tbody', {}, v.valid.slice(0, 8).map(r => h('tr', {}, cols.map(f => h('td', {}, r.row[f.name] ?? '')))))))) : null,
     h('div', { class: 'row mt' }, btn, h('span', { class: 'muted' }, 'Safe to re-run: rows already stored are skipped.')), body);
   btn.onclick = async () => {
     btn.disabled = true; btn.textContent = 'Importing…';
     try {
-      const recs = await withHashes(m, v.valid); const r = await db.insert(m.key, recs, { merge: !!m.natural });
-      const rejected = v.rejected;
+      const { out, errs } = released(); if (errs.length) { btn.disabled = false; refresh(); body.replaceChildren(h('div', { class: 'err-msg' }, 'Fix or skip these rows first: ' + errs.slice(0, 5).join('; ') + (errs.length > 5 ? ` and ${errs.length - 5} more` : ''))); return; }
+      const recs = await withHashes(m, [...v.valid, ...out]); const r = await db.insert(m.key, recs, { merge: !!m.natural });
+      const rejected = v.rejected - out.length;
       const fresh = await db.recordBatch({ module: m.key, filename: `${fname} › ${spec.sheet}`.slice(0, 200), file_sha256: sha + ':' + spec.sheet, rows_read: v.read, rows_loaded: r.inserted, rows_rejected: rejected, issues: v.issues.map(i => ({ s: i.severity, m: i.message })) });
       await db.audit('import', m.key, sha.slice(0, 12), { rows: r.inserted, skipped: r.skipped, file: fname });
       invalidate(m.key);

@@ -1,10 +1,10 @@
 // Folder sync: the person picks the OneDrive-synced SharePoint folder once. Sync then reads every Excel workbook in it (sub-folders included),
 // recognises each sheet by the markers in the module registry (sheet name + header row, the same detection as Data entry > Import) and loads the
 // new rows with the app's own importer. A workbook is only re-read when its content changed; re-importing is safe because stored rows are skipped.
-import { openWorkbook } from './xlsx.js?v=202612060932';
-import { detectModules, parseSheet, validate, withHashes } from './engine.js?v=202612060932';
-import { S, invalidate } from './state.js?v=202612060932';
-import { db } from './db.js?v=202612060932';
+import { openWorkbook } from './xlsx.js?v=202612061720';
+import { detectModules, parseSheet, validate, withHashes, canAcceptHeld, releaseHeld } from './engine.js?v=202612061720';
+import { S, invalidate } from './state.js?v=202612061720';
+import { db } from './db.js?v=202612061720';
 
 // Phones and the Android app have no usable folder picker (and a half-working one hides the file chooser), so they always use the file chooser instead.
 export const supported = () => typeof window.showDirectoryPicker === 'function' && !/Android|iPhone|iPad|BPMasterApp/i.test(navigator.userAgent);
@@ -37,9 +37,12 @@ export async function ingest(name, buf, hash, out, onProgress = () => { }) {
   for (const { m, spec } of det) {
     onProgress(`${name} › ${spec.sheet}…`);
     const parsed = parseSheet(m, spec, await wb.rows(spec.sheet)), v = validate(m, spec, parsed);
-    if (!v.valid.length) continue;
-    const recs = await withHashes(m, v.valid), r = await db.insert(m.key, recs, { merge: !!m.natural });
-    await db.recordBatch({ module: m.key, filename: `${name} › ${spec.sheet}`.slice(0, 200), file_sha256: hash + ':' + spec.sheet, rows_read: v.read, rows_loaded: r.inserted, rows_rejected: v.rejected, issues: v.issues.map(i => ({ s: i.severity, m: i.message })) });
+    // A sync cannot ask questions: rows that only lack a descriptive value (pond, hapa...) are kept as they are; anything else is left for the analyst to decide in the Import tab.
+    const auto = (v.held || []).filter(x => x.kind === 'missing' && canAcceptHeld(m, x)).map(x => releaseHeld(m, x)).filter(x => !x.error), review = (v.held || []).length - auto.length;
+    if (review) out.problems.push(`${name} › ${spec.sheet}: ${review} row(s) need a decision (accept, correct or skip). Import this file from the Import tab to review them.`);
+    const rows = [...v.valid, ...auto]; if (!rows.length) continue;
+    const recs = await withHashes(m, rows), r = await db.insert(m.key, recs, { merge: !!m.natural });
+    await db.recordBatch({ module: m.key, filename: `${name} › ${spec.sheet}`.slice(0, 200), file_sha256: hash + ':' + spec.sheet, rows_read: v.read, rows_loaded: r.inserted, rows_rejected: v.rejected - auto.length, issues: v.issues.map(i => ({ s: i.severity, m: i.message })) });
     invalidate(m.key); out.imported.push({ module: m.label, rows: r.inserted, updated: r.updated || 0, file: name });
   }
 }

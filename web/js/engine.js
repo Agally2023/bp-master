@@ -1,5 +1,5 @@
 // Registry-driven import/derive/validate engine. Same rules as the Python report engine.
-import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612060932';
+import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612061720';
 
 export const ERR = /^#(REF!|VALUE!|DIV\/0!|N\/A|NAME\?|NUM!|NULL!)$/;
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -286,7 +286,9 @@ export function validate(m, spec, parsed, { today = todayIso() } = {}) {
   }
   for (const [c, n] of Object.entries(parsed.errs)) add('warning', `Column '${c}' has ${n} Excel error cell(s) (#REF!/#DIV/0!/…). Values ignored and recomputed where possible.`, n);
   const fieldBy = Object.fromEntries(m.fields.map(f => [f.name, f]));
-  const valid = []; const reject = {}; const rej = (why, sample) => { (reject[why] ||= { n: 0, s: [] }).n++; if (reject[why].s.length < 6 && sample) reject[why].s.push(sample); };
+  const valid = [], held = []; const reject = {};
+  // A rejected row is also kept in `held` so the analyst can accept it as it is, correct it, or skip it (nothing is silently dropped).
+  const rej = (why, sample, pr, row, fields, kind) => { (reject[why] ||= { n: 0, s: [] }).n++; if (reject[why].s.length < 6 && sample) reject[why].s.push(sample); if (pr && row) held.push({ rowNo: pr.rowNo, why, kind, fields, row: { ...row }, fileNon: pr.fileNon }); };
   let pending = 0, spare = 0;
   const flip = m.special === 'flip';
   for (const pr of parsed.rows) {
@@ -301,15 +303,15 @@ export function validate(m, spec, parsed, { today = todayIso() } = {}) {
     for (const k of ZERO_FILL[m.key] || []) if (row[k] == null) row[k] = 0;
     if ((PENDING[m.key] || []).some(k => row[k] == null) && m.fields.filter(f => f.req && !(PENDING[m.key] || []).includes(f.name)).every(f => row[f.name] != null)) { pending++; continue; }
     const miss = m.fields.filter(f => f.req && !f.derived && (row[f.name] == null || row[f.name] === ''));
-    if (miss.length) { rej(`missing ${miss.map(f => f.label).join(', ')}`, 'row ' + pr.rowNo); continue; }
-    if (POND_MAP.size) { const bad = m.fields.find(f => f.pond && row[f.name] != null && !POND_MAP.has(pondKey(row[f.name]))); if (bad) { rej(`${bad.label} not on the pond list`, `row ${pr.rowNo}: ${row[bad.name]}`); continue; } }
+    if (miss.length) { rej(`missing ${miss.map(f => f.label).join(', ')}`, 'row ' + pr.rowNo, pr, row, miss.map(f => f.name), miss.some(f => f.name === m.dateField) ? 'date' : 'missing'); continue; }
+    if (POND_MAP.size) { const bad = m.fields.find(f => f.pond && row[f.name] != null && !POND_MAP.has(pondKey(row[f.name]))); if (bad) { rej(`${bad.label} not on the pond list`, `row ${pr.rowNo}: ${row[bad.name]}`, pr, row, [bad.name], 'value'); continue; } }
     const df = m.dateField; if (df && m.fields.find(f => f.name === df)?.derived) derive(m, row);   // the period date can itself be worked out from a date-time
     const dv = df ? row[df] : null;
-    if (df && row[df] == null) { rej('invalid date', 'row ' + pr.rowNo); continue; }
-    if (dv && dv > today) { rej(`dated after ${today} (check day/month order)`, dv); continue; }
-    if (dv && m.minDate && dv < m.minDate) { rej(`dated before ${m.minDate} (likely a year typo)`, dv); continue; }
+    if (df && row[df] == null) { rej('invalid date', 'row ' + pr.rowNo, pr, row, [df], 'date'); continue; }
+    if (dv && dv > today) { rej(`dated after ${today} (check day/month order)`, dv, pr, row, [df], 'value'); continue; }
+    if (dv && m.minDate && dv < m.minDate) { rej(`dated before ${m.minDate} (likely a year typo)`, dv, pr, row, [df], 'value'); continue; }
     const oob = m.fields.find(f => (f.min != null || f.max != null) && row[f.name] != null && (row[f.name] < (f.min ?? -Infinity) || row[f.name] > (f.max ?? Infinity)));
-    if (oob) { rej(`${oob.label} outside ${oob.min ?? ''}–${oob.max ?? ''}`, 'row ' + pr.rowNo); continue; }
+    if (oob) { rej(`${oob.label} outside ${oob.min ?? ''}–${oob.max ?? ''}`, 'row ' + pr.rowNo, pr, row, [oob.name], 'value'); continue; }
     for (const f of m.fields) if (f.type === 'int' && !f.derived && !f.virtual && row[f.name] == null && f.name !== m.dateField && !f.req) row[f.name] = null;
     derive(m, row); valid.push({ row, rowNo: pr.rowNo, fileNon: pr.fileNon });
   }
@@ -318,7 +320,7 @@ export function validate(m, spec, parsed, { today = todayIso() } = {}) {
   for (const [why, v] of Object.entries(reject)) add('error', `${v.n} row(s) rejected: ${why}.`, v.n, v.s);
   hooks[m.key]?.(m, valid, { push: a => add(a[0], a[1], a[2], a[3]) });
   const rejected = Object.values(reject).reduce((s, v) => s + v.n, 0);
-  return { valid, rejected, issues, read: parsed.read, pending };
+  return { valid, held, rejected, issues, read: parsed.read, pending };
 }
 
 // ---- assign row hashes (occurrence-aware so legitimate identical rows survive, re-imports are skipped)
@@ -348,4 +350,16 @@ export async function detectModules(wb, registry) {
     }
   }
   return found;
+}
+
+// Columns that are NOT NULL in the database: a row missing one of these can be corrected but not accepted blank.
+const DB_NOT_NULL = { bottom_rope_audits: ['unit_type', 'audit_date', 'pond_id', 'hapa_no'], day3_recounts: ['recount_date'], workstation_audits: ['audit_date', 'ras', 'total_islands', 'compliant_islands'] };
+export const canAcceptHeld = (m, h) => h.kind !== 'date' && !h.fields.some(f => (DB_NOT_NULL[m.key] || []).includes(f));
+/** Turn a held row into a valid one: `edits` = { field: typed text } (blank keeps the value empty). Returns { row, rowNo, fileNon } ready for withHashes, or { error }. */
+export function releaseHeld(m, h, edits = {}) {
+  const row = { ...h.row }, fb = Object.fromEntries(m.fields.map(f => [f.name, f]));
+  for (const [k, txt] of Object.entries(edits)) { const t = String(txt ?? '').trim(); row[k] = t === '' ? null : coerce(fb[k], t); }
+  const df = m.dateField; if (df && (row[df] == null || row[df] === '')) return { error: 'A valid date is needed' };
+  const nn = (DB_NOT_NULL[m.key] || []).find(k => row[k] == null || row[k] === ''); if (nn) return { error: `${fb[nn]?.label || nn} is needed` };
+  derive(m, row); return { row, rowNo: h.rowNo, fileNon: h.fileNon };
 }

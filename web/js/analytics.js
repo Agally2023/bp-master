@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202612060932';
+import { S } from './state.js?v=202612061720';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202612060932';
-import { MONTHS, dayShort } from './period.js?v=202612060932';
+import { mean, sum, weekRange } from './util.js?v=202612061720';
+import { MONTHS, dayShort } from './period.js?v=202612061720';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -401,9 +401,9 @@ export function saltBath(data, y, w) {
   const before = all('before'), after = all('after');
   const hapas = paired.map(r => ({ id: `${r.pond}-${r.hapa_no}`, c: fin(r.bath_salinity), b: avg(SB_SITES.map(([k]) => fin(r[`before_${k}_prev`]))), a: avg(SB_SITES.map(([k]) => fin(r[`after_${k}_prev`]))) })).sort((p, q) => (p.c ?? 0) - (q.c ?? 0));
   // terminal survival: the Masterfile (Fingerling Transfer Worksheet tab) is the source; the survival column of the salt-bath file fills in hapas not found there
-  const sv = lake.map(r => ({ pond: String(r.pond || '').toUpperCase(), s: fr(r.survival), wk: r.iso_week, key: `${String(r.pond).toUpperCase()}|${r.hapa_no}|${r.date_stocked_to_lake}` })).filter(r => r.s != null && r.s > 0 && r.s <= 1.2 && r.pond);
+  const sv = lake.map(r => ({ pond: String(r.pond || '').toUpperCase(), s: fr(r.survival), wk: r.iso_week, key: `${String(r.pond).toUpperCase()}|${r.hapa_no}|${r.date_stocked_to_lake}` })).filter(r => r.s != null && r.s >= 0);
   const known = new Map(sv.map(r => [r.key, r.s]));
-  const bands = SB_BANDS.map(b => { const v = bath.map(r => known.get(`${String(r.pond).toUpperCase()}|${r.hapa_no}|${r.transfer_date}`) ?? fr(r.terminal_survival)).map((s, i) => bandOf(fin(bath[i].bath_salinity)) === b ? s : null).filter(s => s != null && s > 0 && s <= 1.2);
+  const bands = SB_BANDS.map(b => { const v = bath.map(r => known.get(`${String(r.pond).toUpperCase()}|${r.hapa_no}|${r.transfer_date}`) ?? fr(r.terminal_survival)).map((s, i) => bandOf(fin(bath[i].bath_salinity)) === b ? s : null).filter(s => s != null && s >= 0);
     return { band: b, n: v.length, mean: avg(v) }; }).filter(x => x.n);
   const ponds = [...group(sv, r => r.pond)].map(([pond, g]) => ({ pond, n: g.length, mean: avg(g.map(r => r.s)) })).sort((p, q) => q.mean - p.mean);
   const wk = [...group(sv, r => r.wk)].sort((p, q) => p[0] - q[0]).map(([x, g]) => ({ w: x, mean: avg(g.map(r => r.s)) }));
@@ -425,8 +425,8 @@ export function terminalCurve(data, y, w) {
     if (mode === 'day') return { y: +m[1], w: Math.round((t - Date.UTC(+m[1], 0, 1)) / DAY) + 1 };
     const th = t + (3 - ((new Date(t).getUTCDay() + 6) % 7)) * DAY, y0 = new Date(th).getUTCFullYear(); return { y: y0, w: 1 + Math.floor((th - Date.UTC(y0, 0, 4) + ((new Date(Date.UTC(y0, 0, 4)).getUTCDay() + 6) % 7) * DAY) / (7 * DAY)) }; };
   const items = [], known = new Set();
-  for (const r of yearRows(data.transfer_to_lake, y, w)) { const v = fr(r.survival); known.add(`${String(r.pond).toUpperCase()}|${r.hapa_no}`); if (v != null && v > 0 && v <= 1 && r.pond) items.push({ id: `${String(r.pond).toUpperCase()}-${r.hapa_no ?? ''}`, per: r.iso_week, v, d: r.date_stocked_to_lake }); }
-  for (const r of data.salt_bath || []) { const v = fr(r.terminal_survival), p = perOf(r.transfer_date); if (v == null || v <= 0 || v > 1 || !r.pond || !p || p.y !== y || p.w > w) continue; if (known.has(`${String(r.pond).toUpperCase()}|${r.hapa_no}`) && items.some(i => i.id === `${String(r.pond).toUpperCase()}-${r.hapa_no ?? ''}` && i.d === r.transfer_date)) continue; items.push({ id: `${String(r.pond).toUpperCase()}-${r.hapa_no ?? ''}`, per: p.w, v, d: r.transfer_date }); }
+  for (const r of yearRows(data.transfer_to_lake, y, w)) { const v = fr(r.survival); known.add(`${String(r.pond).toUpperCase()}|${r.hapa_no}`); if (v != null && v >= 0) items.push({ id: `${String(r.pond || '(no pond)').toUpperCase()}-${r.hapa_no ?? ''}`, per: r.iso_week, v, d: r.date_stocked_to_lake }); }
+  for (const r of data.salt_bath || []) { const v = fr(r.terminal_survival), p = perOf(r.transfer_date); if (v == null || v < 0 || !p || p.y !== y || p.w > w) continue; if (known.has(`${String(r.pond).toUpperCase()}|${r.hapa_no}`) && items.some(i => i.id === `${String(r.pond).toUpperCase()}-${r.hapa_no ?? ''}` && i.d === r.transfer_date)) continue; items.push({ id: `${String(r.pond).toUpperCase()}-${r.hapa_no ?? ''}`, per: p.w, v, d: r.transfer_date }); }
   const cur = items.filter(i => i.per === w).sort((a, b) => String(a.d).localeCompare(String(b.d)) || a.id.localeCompare(b.id, undefined, { numeric: true }));
   const by = group(items, i => i.per), pers = weeksTo(w, 12);
   return { units: cur.map(i => i.id), values: cur.map(i => i.v), total: cur.length, avg: avg(cur.map(i => i.v)), trend: pers.map(x => by.has(x) ? avg(by.get(x).map(i => i.v)) : null), trendLabels: pers.map(wl), counts: pers.map(x => (by.get(x) || []).length) };

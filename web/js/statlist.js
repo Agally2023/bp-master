@@ -1,8 +1,8 @@
 // The statistics catalogue: each analysis reads the year-to-date records up to the selected week and returns
 // { n, stats:[[label,value]], comment:"Hypothesis: ...", chart?, table? }  (or null when there is nothing to analyse).
 // chart = { kind:'line'|'bar', cats, series:[[name, values, hex]], x, y, pct?, min?, max? }; table = { head, rows }.
-import * as T from './stats.js?v=202612060932';
-import { S } from './state.js?v=202612060932';
+import * as T from './stats.js?v=202612061720';
+import { S } from './state.js?v=202612061720';
 const { fp, fn, fpc, describe, clean } = T;
 const G = '0E812E', O = 'CB8306', R = 'C0392B', C = '00BDF0', B = '3B6FD4', P = '9B59D0';
 const num = v => { if (v == null || v === '') return null; const x = Number(String(v).replace(/[^0-9.\-eE]/g, '')); return Number.isFinite(x) ? x : null; };
@@ -245,7 +245,7 @@ export function build(D, y, w) {
       comment: hyp('terminal survival is the same for every salt concentration band', kr.p, `H ${fn(kr.H)}, df ${kr.df}`, `Survival differs by concentration; ${best} performed best (median ${fpc(med(m.get(best)))}). Concentration is linked to survival (rho ${fn(sp.rho)}).`, `No concentration band is clearly better for survival (rho ${fn(sp.rho)}); choose the lowest effective concentration and keep to it.`) };
   });
   add('pond_terminal', 'Nursery', 'Pond performance: 22-day terminal survival (Transfer to Lake)', 'Rank ponds by terminal survival at transfer to lake, find ponds that under-perform, and check the trend over the weeks.', () => {
-    const rows = R_('transfer_to_lake').map(r => ({ ...r, s: frac(r.survival) })).filter(r => r.s != null && r.s > 0 && r.s <= 1.2 && r.pond); if (rows.length < 8) return null;
+    const rows = R_('transfer_to_lake').map(r => ({ ...r, s: frac(r.survival) })).filter(r => r.s != null && r.s >= 0); if (rows.length < 8) return null;
     const m = grp(rows, r => String(r.pond).toUpperCase(), r => r.s), ks = [...m.keys()].filter(k => m.get(k).length >= 3); if (ks.length < 2) return null;
     const kr = T.kruskal(ks.map(k => m.get(k))), rank = [...ks].sort((a, b) => med(m.get(b)) - med(m.get(a))), wk = weekly(rows, r => r.s), mk = T.mannKendall(wk.vals.map(med)), all = rows.map(r => r.s), low = rank[rank.length - 1], top = rank[0];
     return { n: rows.length, stats: [['Median terminal survival', mi(all, fpc)], ['Best pond', `${top} ${fpc(med(m.get(top)))}`], ['Weakest pond', `${low} ${fpc(med(m.get(low)))}`], ['Trend tau', fn(mk.tau)]],
