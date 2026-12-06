@@ -1,6 +1,6 @@
 // Forecasting and process control on weekly KPIs: Holt linear-trend forecast with an 80% band, OLS trend (slope, R², t-test),
 // individuals control chart (centre ± 3σ from the average moving range) and the two standard alarm rules (point beyond 3σ, run of 8 on one side).
-import { S, ensure } from './state.js?v=202612061822';
+import { S, ensure } from './state.js?v=202612061848';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
 const sd = a => a.length < 2 ? 0 : Math.sqrt(a.reduce((s, x) => s + (x - mean(a)) ** 2, 0) / (a.length - 1));
@@ -17,8 +17,18 @@ export const METRICS = [
   { id: 'washed', label: 'Hapas washed per week', table: 'hapa_wash_dispatch', good: 'high', get: rows => weekly(rows, r => num(r.washed), 'sum') },
   { id: 'dispatched', label: 'Hapas dispatched per week', table: 'hapa_wash_dispatch', good: 'high', get: rows => weekly(rows, r => num(r.dispatched), 'sum') },
   { id: 'cost', label: 'Wash cost per week (KES)', table: 'hapa_wash_dispatch', good: 'low', get: rows => weekly(rows, r => num(r.cost), 'sum') },
-  { id: 'lake', label: 'Transfer-to-lake survival', table: 'transfer_to_lake', pct: true, good: 'high', get: rows => weekly(rows, r => { const v = num(r.survival); return v != null && v > 0 && v <= 1.5 ? v : null; }) },
+  { id: 'lake', label: 'Terminal survival: transfer to lake', table: 'transfer_to_lake', pct: true, good: 'high', get: rows => weekly(rows, r => { const v = num(r.survival); return v != null && v > 0 && v <= 1.5 ? v : null; }) },
+  { id: 'term', label: 'Terminal survival: salt-bath hapas', table: 'salt_bath', pct: true, good: 'high', get: rows => weekly(rows, r => { const v = num(r.terminal_survival); return v != null && v > 0 && v <= 1.5 ? v : null; }) },
   { id: 'gpd', label: 'Growth per day in nursery (g/day)', table: 'transfer_to_lake', good: 'high', get: rows => weekly(rows, r => num(r.gpd)) },
+  { id: 'pm', label: 'Sex reversal: % males', table: 'sr_efficiency', pct: true, good: 'high', get: rows => weekly(rows, r => num(r.pct_males)) },
+  { id: 'dens', label: 'Broodstock density (kg/m², target 1.5)', table: 'broodstock_density', good: null, get: rows => weekly(rows, r => { const t = (num(r.female_biomass) || 0) + (num(r.male_biomass) || 0); return t > 0 ? t / 80 : null; }) },
+  { id: 'fm', label: 'Broodstock sex ratio (females per male, target 3)', table: 'broodstock_density', good: null, get: rows => { const m = new Map(); for (const r of rows || []) { if (!r.iso_year || !r.iso_week) continue; const k = isoKey(r.iso_year, r.iso_week), o = m.get(k) || m.set(k, { f: 0, m: 0 }).get(k); o.f += num(r.female_count) || 0; o.m += num(r.male_count) || 0; } return [...m.entries()].filter(([, o]) => o.m > 0).sort((a, b) => a[0] - b[0]).map(([k, o]) => ({ k, y: Math.floor(k / 100), w: k % 100, v: o.f / o.m, n: 1 })); } },
+  { id: 'egg', label: 'Egg jar overall score (0 to 10)', table: 'egg_volumetric_jars', good: 'high', get: rows => weekly(rows, r => num(r.overall)) },
+  { id: 'tvar', label: 'Fry transfer: bucket minus pond temperature (°C)', table: 'fry_transfers', good: null, get: rows => weekly(rows, r => num(r.temp_var)) },
+  { id: 'stkv', label: 'Stocking audit: estimate vs target variance', table: 'stocking_audits', pct: true, good: null, get: rows => weekly(rows, r => num(r.variance)) },
+  { id: 'delay', label: 'Hapa exchange: average days delayed', table: 'hapa_exchanges', good: 'low', get: rows => weekly(rows, r => { const v = num(r.days_delayed); return v != null && Math.abs(v) <= 60 ? v : null; }) },
+  { id: 'exch', label: 'Hapas exchanged per week', table: 'hapa_exchanges', good: null, get: rows => weekly(rows, r => num(r.exchanged), 'sum') },
+  { id: 'inst', label: 'Hapas installed per week', table: 'hapa_stocked', good: null, get: rows => weekly(rows, r => num(r.number_installed), 'sum') },
 ];
 // Student t two-sided p (series approximation through the regularised incomplete beta is overkill here: use the normal tail for df>=30, a conservative lookup otherwise)
 function pTwo(t, df) {
