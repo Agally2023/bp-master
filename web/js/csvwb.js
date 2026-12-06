@@ -16,8 +16,8 @@ export function parseCsv(text) {
   }
   row.push(cur); if (row.some(x => x !== '')) out.push(row); return out;
 }
-// Five stars only at 100%; above 90% = 4, exactly 90% = 3, above 80% = 2, above 74.9% = 1, else 0 (rounded so 0.8999999 counts as 90%)
-export const star = o => { const r = Math.round(o * 1e10) / 1e10; return r >= 1 ? 5 : r > .9 ? 4 : r === .9 ? 3 : r > .8 ? 2 : r > .749 ? 1 : 0; };
+// The Masterfile's IFS (Star Rating Key): above 94.9% = 5, above 90% = 4, exactly 90% = 3, above 80% = 2, above 74.9% = 1, else 0 (rounded so 0.8999999 counts as 90%)
+export const star = o => { const r = Math.round(o * 1e10) / 1e10; return r > .949 ? 5 : r > .9 ? 4 : r === .9 ? 3 : r > .8 ? 2 : r > .749 ? 1 : 0; };
 export function volumetricSheets(text) {
   const t = parseCsv(text.replace(/^﻿/, '')); if (!t.length) return null;
   const hd = t[0].map(x => String(x).trim().toLowerCase());

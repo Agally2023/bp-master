@@ -3,13 +3,13 @@
 //                            Mixed Stages Height (cm), % Stage 1 & 2, % Stage 3 & 4, % Overall Score, Star Rating  (month, week, %, overall and star are live formulas)
 //   "Egg Separation Ratings" Egg Collection Date, Month, Week #, Incubation Rating (1-5), Aqua Best Practice Rating (1-5), Variance (%), Comments
 // Oldest first, newest at the bottom, blue = entered values, black = formulas, title block and key as in the parent.
-import { derive } from './engine.js?v=202612060929';
+import { derive } from './engine.js?v=202612060932';
 const X = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const col = i => String.fromCharCode(65 + i);
 const ser = iso => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5 + 25569;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 function isoWeek(iso) { const d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10))); const n = d.getUTCDay() || 7; d.setUTCDate(d.getUTCDate() + 4 - n); return Math.ceil(((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7); }
-const starOf = o => { const r = Math.round(o * 1e10) / 1e10; return r >= 1 ? 5 : r > .9 ? 4 : r === .9 ? 3 : r > .8 ? 2 : r > .749 ? 1 : 0; };
+const starOf = o => { const r = Math.round(o * 1e10) / 1e10; return r > .949 ? 5 : r > .9 ? 4 : r === .9 ? 3 : r > .8 ? 2 : r > .749 ? 1 : 0; };
 
 // ---- styles: [font, fill, numFmt, align, wrap] indexes into the lists below
 const FONTS = ['<font><sz val="11"/><color theme="1"/><name val="Calibri"/></font>',
@@ -51,7 +51,7 @@ export function volumetricSheet(m, rows, logo) {
   const key = xf(4, 2, 0, 'left'), keyC = xf(4, 2, 0, 'center'), keyT = xf(6, 0, 0, 'center'), hdr = xf(4, 2, 0, 'right', true);
   let x = titleBlock('Egg Volumetric Data', 'Egg volumetric data – egg heights in cm, stage splits in %', 13);
   x += `<row r="7" ht="16.9" customHeight="1">${c('A7', key, 'Star Rating Key', { str: 1 })}${['1 star', '2 stars', '3 stars', '4 stars', '5 stars'].map((t, i) => c(col(i + 1) + '7', keyC, t, { str: 1 })).join('')}</row>`
-    + `<row r="8" ht="16.9" customHeight="1">${c('A8', key)}${['75-80%', '80.1-89.9%', '=90%', '90.1-99.9%', '100%'].map((t, i) => c(col(i + 1) + '8', keyT, t, { str: 1 })).join('')}</row>`;
+    + `<row r="8" ht="16.9" customHeight="1">${c('A8', key)}${['75-80%', '80.1-89.9%', '=90%', '90.1-94.9%', '≥95%'].map((t, i) => c(col(i + 1) + '8', keyT, t, { str: 1 })).join('')}</row>`;
   const H = ['Date', 'Month', 'Week', 'Pond ID', 'Incubator No.', 'Eggs Received', 'Total Egg Height (cm)', 'Stage 1 & 2 Height (cm)', 'Stage 3 & 4  Height (cm)', 'Mixed Stages Height (cm)', '% Stage 1 & 2', '% Stage 3 & 4', '% Overall Score', 'Star Rating'];
   x += `<row r="10" ht="33.75" customHeight="1">${H.map((h, i) => c(col(i) + '10', hdr, h, { str: 1 })).join('')}</row>`;
   const dEnt = xf(5, 0, 14, 'right'), tEnt = xf(6, 0, 0, 'left'), nEnt = xf(5, 0, 165, 'right'), iEnt = xf(5, 0, 0, 'right'), fT = xf(6, 0, 0, 'left'), fN = xf(6, 0, 0, 'right'), fP = xf(6, 0, 166, 'right'), fO = xf(6, 0, 167, 'right'), fS = xf(6, 0, 0, 'right');
@@ -62,7 +62,7 @@ export function volumetricSheet(m, rows, logo) {
       + c('D' + n, tEnt, r.pond, { str: 1 }) + (typeof inc === 'number' ? c('E' + n, iEnt, inc) : c('E' + n, tEnt, inc, { str: 1 })) + c('F' + n, tEnt, r.eggs_received, { str: 1 })
       + c('G' + n, nEnt, r.total_h == null ? null : +r.total_h) + c('H' + n, nEnt, s12) + c('I' + n, nEnt, s34) + c('J' + n, nEnt, r.mixed_h == null ? 0 : +r.mixed_h)
       + c('K' + n, fP, p12, { f: `IFERROR(H${n}/G${n},0)` }) + c('L' + n, fP, p34, { f: `IFERROR(I${n}/G${n},0)` }) + c('M' + n, fO, ov, { f: `MAX(K${n}:L${n})` })
-      + c('N' + n, fS, starOf(ov), { f: `_xlfn.IFS(ROUND(M${n},6)>=1,5,M${n}>0.9,4,M${n}=0.9,3,M${n}>0.8,2,M${n}>0.749,1,M${n}<0.75,0)` }) + '</row>';
+      + c('N' + n, fS, starOf(ov), { f: `_xlfn.IFS(M${n}>0.949,5,M${n}>0.9,4,M${n}=0.9,3,M${n}>0.8,2,M${n}>0.749,1,M${n}<0.75,0)` }) + '</row>';
   });
   return { name: 'Egg Volumetric Data', xml: sheetXml(x, [18, 14.1, 9.9, 14, 10.1, 18, 16.1, 18, 18, 18, 14, 14, 16, 12], 10 + data.length, 13, 11, ['A7:A8'], true, logo), n: data.length, lastCol: 13 };
 }
