@@ -1,10 +1,10 @@
 // Folder sync: the person picks the OneDrive-synced SharePoint folder once. Sync then reads every Excel workbook in it (sub-folders included),
 // recognises each sheet by the markers in the module registry (sheet name + header row, the same detection as Data entry > Import) and loads the
 // new rows with the app's own importer. A workbook is only re-read when its content changed; re-importing is safe because stored rows are skipped.
-import { openWorkbook } from './xlsx.js?v=202612040938';
-import { detectModules, parseSheet, validate, withHashes } from './engine.js?v=202612040938';
-import { S, invalidate } from './state.js?v=202612040938';
-import { db } from './db.js?v=202612040938';
+import { openWorkbook } from './xlsx.js?v=202612060711';
+import { detectModules, parseSheet, validate, withHashes } from './engine.js?v=202612060711';
+import { S, invalidate } from './state.js?v=202612060711';
+import { db } from './db.js?v=202612060711';
 
 // Phones and the Android app have no usable folder picker (and a half-working one hides the file chooser), so they always use the file chooser instead.
 export const supported = () => typeof window.showDirectoryPicker === 'function' && !/Android|iPhone|iPad|BPMasterApp/i.test(navigator.userAgent);
@@ -27,7 +27,7 @@ async function* walk(dir, depth = 0) {
   for await (const [name, h] of dir.entries()) {
     if (name.startsWith('~$') || name.startsWith('.')) continue;
     if (h.kind === 'directory') { if (depth < 3) yield* walk(h, depth + 1); }
-    else if (/\.xls[xmb]?$/i.test(name)) yield { name, h };
+    else if (/\.(xls[xmb]?|csv)$/i.test(name)) yield { name, h };
   }
 }
 

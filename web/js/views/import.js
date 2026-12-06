@@ -1,12 +1,12 @@
-import { h, clear, num, download } from '../util.js?v=202612040938';
-import { openWorkbook, zipLib } from '../xlsx.js?v=202612040938';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612040938';
-import { modByKey } from '../state.js?v=202612040938';
-import { toast } from '../util.js?v=202612040938';
-import { detectModules, parseSheet, validate, withHashes } from '../engine.js?v=202612040938';
-import { S, invalidate } from '../state.js?v=202612040938';
-import { db } from '../db.js?v=202612040938';
-import { sha256 } from '../util.js?v=202612040938';
+import { h, clear, num, download } from '../util.js?v=202612060711';
+import { openWorkbook, zipLib } from '../xlsx.js?v=202612060711';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612060711';
+import { modByKey } from '../state.js?v=202612060711';
+import { toast } from '../util.js?v=202612060711';
+import { detectModules, parseSheet, validate, withHashes } from '../engine.js?v=202612060711';
+import { S, invalidate } from '../state.js?v=202612060711';
+import { db } from '../db.js?v=202612060711';
+import { sha256 } from '../util.js?v=202612060711';
 
 const SEV = { error: 'err', warning: 'warn', info: 'info' };
 // Excel import: drop any number of audit workbooks; every recognised sheet becomes a reviewable card.
@@ -21,7 +21,7 @@ export function importPanel(onlyKey) {
   drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); handle([...e.dataTransfer.files]); });
   input.onchange = () => handle([...input.files]);
   async function handle(files) {
-    files = files.filter(f => /\.(xlsx|xlsm|xlsb|xls)$/i.test(f.name)); if (!files.length) return toast('Choose an Excel workbook (.xlsx, .xlsm, .xlsb or .xls).');
+    files = files.filter(f => /\.(xlsx|xlsm|xlsb|xls|csv)$/i.test(f.name)); if (!files.length) return toast('Choose an Excel workbook (.xlsx, .xlsm, .xlsb, .xls) or the volumetric separation .csv.');
     for (const f of files) {
       status.textContent = `Reading ${f.name}…`;
       try {
