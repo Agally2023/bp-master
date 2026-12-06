@@ -1,14 +1,14 @@
-import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612060711';
-import { S, ensure, invalidate, modByKey } from '../state.js?v=202612060711';
-import { db } from '../db.js?v=202612060711';
-import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612060711';
-import { importPanel, batchesPanel } from './import.js?v=202612060711';
-import { table } from './common.js?v=202612060711';
-import { zipLib } from '../xlsx.js?v=202612060711';
-import * as FS from '../folder-sync.js?v=202612060711';
-import * as GS from '../graph-sync.js?v=202612060711';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612060711';
-import { download } from '../util.js?v=202612060711';
+import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612060715';
+import { S, ensure, invalidate, modByKey } from '../state.js?v=202612060715';
+import { db } from '../db.js?v=202612060715';
+import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612060715';
+import { importPanel, batchesPanel } from './import.js?v=202612060715';
+import { table } from './common.js?v=202612060715';
+import { zipLib } from '../xlsx.js?v=202612060715';
+import * as FS from '../folder-sync.js?v=202612060715';
+import * as GS from '../graph-sync.js?v=202612060715';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612060715';
+import { download } from '../util.js?v=202612060715';
 
 const GROUPS = ['Incubation', 'Eggs', 'Fry', 'Nursery', 'Broodstock'];
 let current = 'ALL', tab = 'form';
@@ -30,7 +30,7 @@ export async function render({ view }) {
     if (current === 'ALL') { main.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { style: 'margin:0;flex:1' }, 'Import from Excel: all audit files'), (db.user.role === 'admin' ? syncBtn() : null), exportBtn(S.reg.modules, 'BP_Master_all_data', 'Export all data to Excel')), importPanel(null)), h('div', { class: 'card mt' }, h('h2', {}, 'Recent imports'), await batchesPanel())); return; }
     const m = modByKey(current);
     const tabs = h('div', { class: 'tabs', role: 'tablist' }, [['form', 'Form'], ['records', 'Records'], ['import', 'Import from Excel']].map(([k, l]) => h('button', { role: 'tab', 'aria-selected': tab === k, onclick: () => { tab = k; drawMain(); } }, l)));
-    const pane = h('div', {}); main.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { style: 'margin:0;flex:1' }, m.label), (db.user.role === 'admin' ? syncBtn() : null), exportBtn([m], m.label, 'Export to Excel')), tabs, pane));
+    const pane = h('div', {}); main.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { style: 'margin:0;flex:1' }, m.label), (db.user.role === 'admin' ? syncBtn() : null), exportBtn(withCompanions(m), m.label, 'Export to Excel')), tabs, pane));
     if (tab === 'form') { pane.append(formFor(m, () => { })); if (m.special === 'flip') pane.append(pondPhotos()); if (m.key === 'biosecurity_audits') pane.append(hygienePhotos()); } else if (tab === 'import') pane.append(importPanel(m.key)); else pane.append(await records(m));
   }
   drawSide(); drawMain();
@@ -41,7 +41,7 @@ async function records(m) {
   try { ({ rows, total } = await db.recent(m.key, m.dateField, 100)); }   // only the latest 100 rows, not the whole table
   catch { await ensure([m.key]); const all = S.data[m.key] || []; total = all.length; rows = all.slice().sort((a, b) => String(b[m.dateField] || '').localeCompare(String(a[m.dateField] || ''))).slice(0, 100); }
   const cols = m.fields.filter(f => !f.virtual && f.type !== 'stages').slice(0, 9);
-  return h('div', {}, h('div', { class: 'row' }, h('span', { class: 'muted' }, `${total.toLocaleString()} records stored · showing latest ${rows.length}`), exportBtn([m], m.label, 'Export all to Excel')),
+  return h('div', {}, h('div', { class: 'row' }, h('span', { class: 'muted' }, `${total.toLocaleString()} records stored · showing latest ${rows.length}`), exportBtn(withCompanions(m), m.label, 'Export all to Excel')),
     table(cols.map(f => f.label), rows.map(r0 => { const r = derive(m, { ...r0 }); return cols.map(f => { const v = r[f.name]; return v == null || v === '' ? (f.derived || f.excel_formula ? '' : 'N/A') : typeof v === 'number' ? num(v, 3) : String(v); }); }), { empty: 'No records yet. Use the form or import an Excel file.' }));
 }
 
@@ -236,12 +236,16 @@ function syncSetup(done) {
 function drawAfterSync() { document.dispatchEvent(new CustomEvent('bpm-data-changed')); }
 
 // Excel export of every stored record (not just the 100 shown), in the Victory Farms template style.
+// Records whose Excel export carries a second tab, like the parent file: the jar star ratings come with the daily ABP "Ratings" tab.
+const COMPANIONS = { egg_volumetric_jars: [['egg_separation_ratings', 'Ratings']] };
+const PRIMARY_TABS = { egg_volumetric_jars: 'Egg Volumetric Data' };
+const withCompanions = m => [m, ...(COMPANIONS[m.key] || []).map(([k, tab]) => { const c = S.reg.modules.find(x => x.key === k); return c ? { ...c, _tab: tab } : null; }).filter(Boolean)];
 function exportBtn(mods, name, label) {
   const b = h('button', { class: 'btn sec', type: 'button', onclick: async () => {
     b.disabled = true; const old = b.textContent; b.textContent = 'Preparing…';
     try {
       const JSZip = await zipLib(); const logo = await fetch('assets/vf-xlsx-logo.jpg').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
-      const sheets = []; for (const m of mods) { const rows = await db.load(m.key); if (mods.length === 1 || rows.length) sheets.push(moduleSheet(m, rows)); }
+      const sheets = []; for (const [i, m] of mods.entries()) { const rows = await db.load(m.key); if (mods.length === 1 || i === 0 && mods[1]?._tab || rows.length || m._tab) { const sh = moduleSheet(m, rows); if (m._tab) sh.name = m._tab; else if (mods[1]?._tab && PRIMARY_TABS[m.key]) sh.name = PRIMARY_TABS[m.key]; sheets.push(sh); } }
       if (!sheets.length) { toast('No records to export yet', true); return; }
       download(`${name.replace(/[^A-Za-z0-9]+/g, '_')}_${todayIso()}.xlsx`, await buildXlsx(JSZip, sheets, logo)); await db.audit('export', 'excel', name);
     } catch (e) { toast('Export failed: ' + e.message, true); } finally { b.disabled = false; b.textContent = old; }
