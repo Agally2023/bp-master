@@ -4416,6 +4416,19 @@
    ],
    "derive": [
     {
+     "fn": "days",
+     "out": "days_delayed",
+     "a": "actual_date",
+     "b": "stocking_date"
+    },
+    {
+     "fn": "minus",
+     "out": "difference",
+     "a": "to_install",
+     "b": "number_installed",
+     "round": 0
+    },
+    {
      "fn": "isoweek",
      "date": "actual_date"
     }

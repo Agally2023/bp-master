@@ -1,5 +1,5 @@
 // Registry-driven import/derive/validate engine. Same rules as the Python report engine.
-import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612061805';
+import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612061813';
 
 export const ERR = /^#(REF!|VALUE!|DIV\/0!|N\/A|NAME\?|NUM!|NULL!)$/;
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -118,6 +118,7 @@ export function derive(m, row) {
       case 'concat': row[d.out] = d.parts.every(k => row[k] != null && row[k] !== '') ? d.parts.map(k => row[k]).join(d.sep) : null; break;
       case 'countpos': row[d.out] = d.of.filter(k => (g(k) || 0) > 0).length; break;
       case 'hours': row[d.out] = hoursBetween(row[d.a], row[d.b]); if (row[d.out] != null && d.round != null) row[d.out] = Math.round(row[d.out] * 10 ** d.round) / 10 ** d.round; break;
+      case 'days': { const a = row[d.a] ? Date.parse(String(row[d.a]).slice(0, 10)) : NaN, b = row[d.b] ? Date.parse(String(row[d.b]).slice(0, 10)) : NaN; row[d.out] = Number.isNaN(a) || Number.isNaN(b) ? null : Math.round((a - b) / 864e5); break; }
       case 'hapasize': row[d.field] = hapaSize(row[d.field]); break;
       case 'datepart': row[d.out] = row[d.of] ? String(row[d.of]).slice(0, 10) : null; break;
       case 'default': if (row[d.field] == null || row[d.field] === '') row[d.field] = d.value; break;
