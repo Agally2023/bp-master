@@ -1,12 +1,12 @@
 // The statistics catalogue: each analysis reads the year-to-date records up to the selected week and returns
 // { n, stats:[[label,value]], comment:"Hypothesis: ...", chart?, table? }  (or null when there is nothing to analyse).
 // chart = { kind:'line'|'bar', cats, series:[[name, values, hex]], x, y, pct?, min?, max? }; table = { head, rows }.
-import * as T from './stats.js?v=202612061720';
-import { S } from './state.js?v=202612061720';
+import * as T from './stats.js?v=202612061725';
+import { S } from './state.js?v=202612061725';
 const { fp, fn, fpc, describe, clean } = T;
 const G = '0E812E', O = 'CB8306', R = 'C0392B', C = '00BDF0', B = '3B6FD4', P = '9B59D0';
 const num = v => { if (v == null || v === '') return null; const x = Number(String(v).replace(/[^0-9.\-eE]/g, '')); return Number.isFinite(x) ? x : null; };
-const frac = v => { const x = num(v); return x == null ? null : x > 1.5 ? x / 100 : x; };
+const frac = v => { const x = num(v); return x == null ? null : x; };   // survival is stored as a fraction; used exactly as stored (values above 100% are kept, never rescaled), so the app matches a manual average
 const yes = v => /^(y|yes|true|1|compliant|pass|good|ok|done)/i.test(String(v ?? '').trim());
 const no = v => /^(n|no|false|0|non|fail|poor|bad)/i.test(String(v ?? '').trim());
 const mean = a => { a = clean(a); return a.length ? T.sum(a) / a.length : null; };

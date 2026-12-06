@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202612061720';
+import { S } from './state.js?v=202612061725';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202612061720';
-import { MONTHS, dayShort } from './period.js?v=202612061720';
+import { mean, sum, weekRange } from './util.js?v=202612061725';
+import { MONTHS, dayShort } from './period.js?v=202612061725';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -388,7 +388,7 @@ export function pickPondPhotos(data, y, w, photos, wk = null) {
 // ---- Salt bath (parasites before / after, concentration) and terminal (22-day) survival at transfer to lake. Plain descriptive figures for the dashboard.
 const SB_SITES = [['tricho_skin', 'Tricho skin'], ['mono_skin', 'Mono skin'], ['tricho_gill', 'Tricho gills'], ['mono_gill', 'Mono gills']];   // Trichodina / Monogenea
 const fin = v => v != null && v !== '' && Number.isFinite(+v) ? +v : null;
-const fr = v => { const x = fin(v); return x == null ? null : x > 1.5 ? x / 100 : x; };      // survival is stored as a fraction; tolerate whole percentages
+const fr = v => { const x = fin(v); return x == null ? null : x; };   // survival is stored as a fraction; used exactly as stored (values above 100% are kept, never rescaled), so the app matches a manual average
 const avg = a => { a = a.filter(x => x != null); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null; };
 export const SB_BANDS = ['No bath', '1-10', '11-15', '16-20', '21-25', '26+'];
 const bandOf = c => c == null || c <= 0 ? 'No bath' : c <= 10 ? '1-10' : c <= 15 ? '11-15' : c <= 20 ? '16-20' : c <= 25 ? '21-25' : '26+';
