@@ -157,6 +157,7 @@ def transfer_temps(tf, year, week):
     # Reporting-tab rule: variance = bucket temp (with fish) min/max minus the day's pond temp (min)
     g['temp_var_min'] = g['bucket_temp_w_min'] - g['pond_temp_min']
     g['temp_var_max'] = g['bucket_temp_w_max'] - g['pond_temp_min']
+    g = g.dropna(subset=['tray_temp_min', 'bucket_temp_wo_min', 'bucket_temp_w_min', 'pond_temp_min'], how='all')   # a day with no temperature at all carries nothing to show
     return _asof(g, y, w, year, week)
 
 def egg_weekly(eg, year, week, n_weeks=13):

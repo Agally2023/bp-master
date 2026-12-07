@@ -88,6 +88,8 @@ def transfers(t):
     if t.empty:
         return ["No fry transfers were audited this week.", "[Add comment]"]
     lo, hi = t['temp_var_min'].min(), t['temp_var_max'].max()
+    if pd.isna(lo) or pd.isna(hi):
+        return [x for x in [_stale(t), f"{int(t['n'].sum())} hapa stockings were audited; temperatures were not recorded for the variance check.", "[Add comment]"] if x]
     return [x for x in [_stale(t), f"Temperature variance between incubation water and pond water ranged from {lo:.1f} to {hi:.1f}°C across {int(t['n'].sum())} audited hapa stockings.",
             "[Add comment, e.g. acclimation practice]"] if x]
 

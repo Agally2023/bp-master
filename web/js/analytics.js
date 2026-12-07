@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202612071022';
+import { S } from './state.js?v=202612071204';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202612071022';
-import { MONTHS, dayShort } from './period.js?v=202612071022';
+import { mean, sum, weekRange } from './util.js?v=202612071204';
+import { MONTHS, dayShort } from './period.js?v=202612071204';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -101,8 +101,13 @@ export function stocking(data, y, w) {
 
 export function transfers(data, y, w) {       // Reporting-tab rule: variance = bucket temp (with fish) − pond temp
   const a = lastWk(data.fry_transfers, y, w), rows = inWeek(data.fry_transfers, a.y, a.w), g = group(rows, r => r.date);
-  const mm = (a, k) => { const v = a.map(r => r[k]).filter(x => x != null); return v.length ? [Math.min(...v), Math.max(...v)] : [null, null]; };
-  return Object.assign([...g].sort().map(([dt, x]) => { const pond = mm(x, 'pond_temp')[0], bw = mm(x, 'bucket_temp_w'); return { date: dt, time: x[0].stock_time, n: x.length, tray: mm(x, 'tray_temp'), bwo: mm(x, 'bucket_temp_wo'), bw, pond, variance: [bw[0] - pond, bw[1] - pond] }; }), { asOf: a });
+  const mm = (a, k) => { const v = a.map(r => r[k]).filter(x => x != null && Number.isFinite(Number(x))).map(Number); return v.length ? [Math.min(...v), Math.max(...v)] : [null, null]; };
+  const sub = (x, y) => x == null || y == null ? null : x - y;             // a missing temperature never turns into 0: no value, no variance
+  const out = [...g].sort().map(([dt, x]) => {
+    const pond = mm(x, 'pond_temp')[0], bw = mm(x, 'bucket_temp_w'), tray = mm(x, 'tray_temp'), bwo = mm(x, 'bucket_temp_wo');
+    return { date: dt, time: (x.find(r => r.stock_time) || {}).stock_time || null, n: x.length, tray, bwo, bw, pond, variance: [sub(bw[0], pond), sub(bw[1], pond)] };
+  }).filter(r => [r.tray[0], r.bwo[0], r.bw[0], r.pond].some(v => v != null));   // a day with no temperature recorded at all carries nothing to show
+  return Object.assign(out, { asOf: a });
 }
 
 export function eggs(data, y, w, n = 13) {
