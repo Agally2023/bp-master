@@ -1,8 +1,16 @@
-import { h, clear, pct, fmtDate } from '../util.js?v=202612071210';
-import { S, setWeek, setPeriod, currentWeek } from '../state.js?v=202612071210';
-import { MODES, periodize, periodLabel, periodRangeText, currentPeriod } from '../period.js?v=202612071210';
-import { weeksAvailable } from '../analytics.js?v=202612071210';
-import { weekRange } from '../util.js?v=202612071210';
+<<<<<<< HEAD
+import { h, clear, pct, fmtDate } from '../util.js?v=202612071905';
+import { S, setWeek, setPeriod, currentWeek } from '../state.js?v=202612071905';
+import { MODES, periodize, periodLabel, periodRangeText, currentPeriod } from '../period.js?v=202612071905';
+import { weeksAvailable } from '../analytics.js?v=202612071905';
+import { weekRange } from '../util.js?v=202612071905';
+=======
+import { h, clear, pct, fmtDate } from '../util.js?v=202612071905';
+import { S, setWeek, setPeriod, currentWeek } from '../state.js?v=202612071905';
+import { MODES, periodize, periodLabel, periodRangeText, currentPeriod } from '../period.js?v=202612071905';
+import { weeksAvailable } from '../analytics.js?v=202612071905';
+import { weekRange } from '../util.js?v=202612071905';
+>>>>>>> 5a3f432 (MATLAB tab: six interactive 3D analyses (response surfaces, pond-by-week mesh, hapa mesh) with objective, formulas, results and .m script export; bundled 3D library)
 
 // Weekly / Monthly / Daily switch and the period list. `raw` is the loaded data; the list is built from the data re-keyed for the chosen view.
 export function weekPicker(ctx, raw, onChange) {

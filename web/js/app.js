@@ -1,12 +1,24 @@
-import { setPonds } from './engine.js?v=202612071210';
-import { h, $, clear, toast } from './util.js?v=202612071210';
-import { db, isDemo } from './db.js?v=202612071210';
-import { S, currentWeek, setWeek } from './state.js?v=202612071210';
-import { weeksAvailable } from './analytics.js?v=202612071210';
-import { ensure, cacheClear } from './state.js?v=202612071210';
-import { initIcons2d } from './icons2d.js?v=202612071210';
-import { startLive } from './realtime.js?v=202612071210';
-import { initNetStatus } from './netstatus.js?v=202612071210';
+<<<<<<< HEAD
+import { setPonds } from './engine.js?v=202612071905';
+import { h, $, clear, toast } from './util.js?v=202612071905';
+import { db, isDemo } from './db.js?v=202612071905';
+import { S, currentWeek, setWeek } from './state.js?v=202612071905';
+import { weeksAvailable } from './analytics.js?v=202612071905';
+import { ensure, cacheClear } from './state.js?v=202612071905';
+import { initIcons2d } from './icons2d.js?v=202612071905';
+import { startLive } from './realtime.js?v=202612071905';
+import { initNetStatus } from './netstatus.js?v=202612071905';
+=======
+import { setPonds } from './engine.js?v=202612071905';
+import { h, $, clear, toast } from './util.js?v=202612071905';
+import { db, isDemo } from './db.js?v=202612071905';
+import { S, currentWeek, setWeek } from './state.js?v=202612071905';
+import { weeksAvailable } from './analytics.js?v=202612071905';
+import { ensure, cacheClear } from './state.js?v=202612071905';
+import { initIcons2d } from './icons2d.js?v=202612071905';
+import { startLive } from './realtime.js?v=202612071905';
+import { initNetStatus } from './netstatus.js?v=202612071905';
+>>>>>>> 5a3f432 (MATLAB tab: six interactive 3D analyses (response surfaces, pond-by-week mesh, hapa mesh) with objective, formulas, results and .m script export; bundled 3D library)
 
 const CFG = window.BPM_CONFIG || {};
 const ICON = {
@@ -52,20 +64,36 @@ const ICON3D = {
   upd: () => `<defs>${G('p1', '#8ff0e6', '#0f9a9a')}</defs>
     <circle cx="12" cy="12" r="9.500" fill="url(#p1)"/><path d="M12 2.500a9.500 9.500 0 0 1 9.300 7.600C19 7.300 15.700 5.800 12 5.800S5 7.300 2.700 10.100A9.500 9.500 0 0 1 12 2.500z" ${HI}/>
     <path d="M12 6.800v7.200" stroke="#fff" stroke-width="2.600" stroke-linecap="round"/><path d="M8 11.600l4 4.100 4-4.100" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M7.500 18.200h9" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>`,
+  matlab: () => `<defs>${G('m1', '#ffb36b', '#d9441c')}${G('m2', '#8fdcff', '#2a62c9')}</defs>
+    <path d="M2.500 15.500l7-3.800 5 2.600 7-3.800v6.200l-7 3.800-5-2.600-7 3.800z" fill="url(#m2)"/><path d="M2.500 15.500l7-3.800 5 2.600 7-3.800" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1"/>
+    <path d="M2.500 9.500c3-1 4.500-6.500 7-6.500s3.500 6 6 6 4 -3 6-3.500v4.500c-2 .5-3.500 3.500-6 3.500s-3.500-6-6-6-4 5.500-7 6.500z" fill="url(#m1)"/><path d="M2.500 9.500c3-1 4.500-6.500 7-6.500s3.500 6 6 6 4-3 6-3.500" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1"/>
+    <path d="M9.500 3v10M15.500 9v7" stroke="#fff" stroke-opacity=".35" stroke-width=".8"/>`,
   gear: () => `<defs>${G('g1', '#f3f6f9', '#8996a3')}</defs>
     <g fill="url(#g1)"><rect x="10.200" y="1.800" width="3.600" height="20.400" rx="1.200"/><rect x="10.200" y="1.800" width="3.600" height="20.400" rx="1.200" transform="rotate(45 12 12)"/><rect x="10.200" y="1.800" width="3.600" height="20.400" rx="1.200" transform="rotate(90 12 12)"/><rect x="10.200" y="1.800" width="3.600" height="20.400" rx="1.200" transform="rotate(135 12 12)"/><circle cx="12" cy="12" r="7.600"/></g>
     <path d="M12 4.400a7.600 7.600 0 0 1 6.900 4.400C17.300 7.400 14.800 6.600 12 6.600S6.700 7.400 5.100 8.800A7.600 7.600 0 0 1 12 4.400z" ${HI}/><circle cx="12" cy="12" r="3" fill="#3f4d59"/><circle cx="12" cy="12" r="3" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width=".8"/>`,
 };
 const svg3 = name => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i3d'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = ICON3D[name]?.() || ''; return s; };
 const ROUTES = [
-  { id: 'dashboard', label: 'Dashboard', title: 'Dashboard', icon: 'dash', load: () => import('./views/dashboard.js?v=202612071210') },
-  { id: 'entry', label: 'Data Entry', title: 'Data Entry & Import', icon: 'entry', load: () => import('./views/entry.js?v=202612071210') },
-  { id: 'users', label: 'Users', title: 'User management', icon: 'users', admin: true, load: () => import('./views/users.js?v=202612071210') },
-  { id: 'chat', label: 'WhatsApp', title: 'WhatsApp import', icon: 'chat', load: () => import('./views/chat.js?v=202612071210') },
-  { id: 'statistics', label: 'Statistics', title: 'Statistics', icon: 'statistics', load: () => import('./views/statistics.js?v=202612071210') },
-  { id: 'reports', label: 'Reports', title: 'Weekly Report', icon: 'rep', load: () => import('./views/reports.js?v=202612071210') },
-  { id: 'updates', label: 'App updates', title: 'App updates', icon: 'upd', load: () => import('./views/updates.js?v=202612071210') },
-  { id: 'settings', label: 'Settings', title: 'Settings', icon: 'gear', load: () => import('./views/settings.js?v=202612071210') },
+<<<<<<< HEAD
+  { id: 'dashboard', label: 'Dashboard', title: 'Dashboard', icon: 'dash', load: () => import('./views/dashboard.js?v=202612071905') },
+  { id: 'entry', label: 'Data Entry', title: 'Data Entry & Import', icon: 'entry', load: () => import('./views/entry.js?v=202612071905') },
+  { id: 'users', label: 'Users', title: 'User management', icon: 'users', admin: true, load: () => import('./views/users.js?v=202612071905') },
+  { id: 'chat', label: 'WhatsApp', title: 'WhatsApp import', icon: 'chat', load: () => import('./views/chat.js?v=202612071905') },
+  { id: 'statistics', label: 'Statistics', title: 'Statistics', icon: 'statistics', load: () => import('./views/statistics.js?v=202612071905') },
+  { id: 'reports', label: 'Reports', title: 'Weekly Report', icon: 'rep', load: () => import('./views/reports.js?v=202612071905') },
+  { id: 'updates', label: 'App updates', title: 'App updates', icon: 'upd', load: () => import('./views/updates.js?v=202612071905') },
+  { id: 'settings', label: 'Settings', title: 'Settings', icon: 'gear', load: () => import('./views/settings.js?v=202612071905') },
+=======
+  { id: 'dashboard', label: 'Dashboard', title: 'Dashboard', icon: 'dash', load: () => import('./views/dashboard.js?v=202612071905') },
+  { id: 'entry', label: 'Data Entry', title: 'Data Entry & Import', icon: 'entry', load: () => import('./views/entry.js?v=202612071905') },
+  { id: 'users', label: 'Users', title: 'User management', icon: 'users', admin: true, load: () => import('./views/users.js?v=202612071905') },
+  { id: 'matlab', label: 'MATLAB', title: 'MATLAB 3D analysis', icon: 'matlab', load: () => import('./views/matlab.js?v=202612071905') },
+  { id: 'chat', label: 'WhatsApp', title: 'WhatsApp import', icon: 'chat', load: () => import('./views/chat.js?v=202612071905') },
+  { id: 'statistics', label: 'Statistics', title: 'Statistics', icon: 'statistics', load: () => import('./views/statistics.js?v=202612071905') },
+  { id: 'reports', label: 'Reports', title: 'Weekly Report', icon: 'rep', load: () => import('./views/reports.js?v=202612071905') },
+  { id: 'updates', label: 'App updates', title: 'App updates', icon: 'upd', load: () => import('./views/updates.js?v=202612071905') },
+  { id: 'settings', label: 'Settings', title: 'Settings', icon: 'gear', load: () => import('./views/settings.js?v=202612071905') },
+>>>>>>> 5a3f432 (MATLAB tab: six interactive 3D analyses (response surfaces, pond-by-week mesh, hapa mesh) with objective, formulas, results and .m script export; bundled 3D library)
 ];
 let idleT;
 function idleReset() { clearTimeout(idleT); idleT = setTimeout(signOut, (window.bpmPrefs?.get().idle || CFG.IDLE_LOGOUT_MINUTES || 15) * 60000); }
@@ -176,7 +204,11 @@ let updTimer;
 async function watchUpdates() {
   const check = async () => {
     try {
-      const U = await import('./views/updates.js?v=202612071210'); const v = await U.latestWeb(); const box = $('#banner'); box.querySelector('.updbar')?.remove();
+<<<<<<< HEAD
+      const U = await import('./views/updates.js?v=202612071905'); const v = await U.latestWeb(); const box = $('#banner'); box.querySelector('.updbar')?.remove();
+=======
+      const U = await import('./views/updates.js?v=202612071905'); const v = await U.latestWeb(); const box = $('#banner'); box.querySelector('.updbar')?.remove();
+>>>>>>> 5a3f432 (MATLAB tab: six interactive 3D analyses (response surfaces, pond-by-week mesh, hapa mesh) with objective, formulas, results and .m script export; bundled 3D library)
       if (v && v > U.runningWeb()) box.append(h('div', { class: 'demo updbar' }, 'A new version of BP Master is available. ', h('button', { class: 'btn sm', onclick: e => U.applyWeb(e.currentTarget) }, 'Update now')));
     } catch { }
   };
@@ -185,7 +217,11 @@ async function watchUpdates() {
 export async function init() {
   // Launch-time self-update: if a newer website version is deployed, load it before the sign-in screen (once per minute at most, so it can never loop)
   try {
-    const U = await import('./views/updates.js?v=202612071210'); const last = Number(sessionStorage.getItem('bpm_autoupd') || 0);
+<<<<<<< HEAD
+    const U = await import('./views/updates.js?v=202612071905'); const last = Number(sessionStorage.getItem('bpm_autoupd') || 0);
+=======
+    const U = await import('./views/updates.js?v=202612071905'); const last = Number(sessionStorage.getItem('bpm_autoupd') || 0);
+>>>>>>> 5a3f432 (MATLAB tab: six interactive 3D analyses (response surfaces, pond-by-week mesh, hapa mesh) with objective, formulas, results and .m script export; bundled 3D library)
     if (Date.now() - last > 60000) { const v = await Promise.race([U.latestWeb(), new Promise((_, no) => setTimeout(no, 4000))]); if (v && v > U.runningWeb()) { sessionStorage.setItem('bpm_autoupd', String(Date.now())); await U.applyWeb(); return; } }
   } catch { }
   S.reg = await (await fetch('modules.json')).json();

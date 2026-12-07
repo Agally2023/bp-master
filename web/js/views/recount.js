@@ -1,10 +1,20 @@
-import { h, clear, toast } from '../util.js?v=202612071210';
-import { db } from '../db.js?v=202612071210';
-import { S, ensure } from '../state.js?v=202612071210';
-import { recountMonths, recountTerminal, monthLabel, terminalByMonth, pondsByMonth } from '../recount.js?v=202612071210';
-import { lineChart, barChart } from '../charts.js?v=202612071210';
-import { table } from './common.js?v=202612071210';
-import { chartEl, specOf, statKey } from './statistics.js?v=202612071210';
+<<<<<<< HEAD
+import { h, clear, toast } from '../util.js?v=202612071905';
+import { db } from '../db.js?v=202612071905';
+import { S, ensure } from '../state.js?v=202612071905';
+import { recountMonths, recountTerminal, monthLabel, terminalByMonth, pondsByMonth } from '../recount.js?v=202612071905';
+import { lineChart, barChart } from '../charts.js?v=202612071905';
+import { table } from './common.js?v=202612071905';
+import { chartEl, specOf, statKey } from './statistics.js?v=202612071905';
+=======
+import { h, clear, toast } from '../util.js?v=202612071905';
+import { db } from '../db.js?v=202612071905';
+import { S, ensure } from '../state.js?v=202612071905';
+import { recountMonths, recountTerminal, monthLabel, terminalByMonth, pondsByMonth } from '../recount.js?v=202612071905';
+import { lineChart, barChart } from '../charts.js?v=202612071905';
+import { table } from './common.js?v=202612071905';
+import { chartEl, specOf, statKey } from './statistics.js?v=202612071905';
+>>>>>>> 5a3f432 (MATLAB tab: six interactive 3D analyses (response surfaces, pond-by-week mesh, hapa mesh) with objective, formulas, results and .m script export; bundled 3D library)
 const KEYS = ['day3_recounts', 'transfer_to_lake', 'salt_bath'];
 const ID = 'recount_terminal';
 const scrollChart = (charts, title) => h('div', { style: 'overflow-x:auto' }, ...charts.flatMap(c => { const e = chartEl({ ...c, title: c.cap || title }); if (c.w && c.w > 520) e.style.minWidth = c.w + 'px'; return [c.cap ? h('h3', { style: 'margin:12px 0 2px' }, c.cap) : null, e, c.note ? h('p', { class: 'note', style: 'margin:2px 0 8px' }, c.note) : null]; }));   // wide graphs scroll sideways so every unit stays readable

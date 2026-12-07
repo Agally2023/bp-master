@@ -1,7 +1,14 @@
-import { h, pct } from '../util.js?v=202612071210';
-import { lineChart, barChart } from '../charts.js?v=202612071210';
-import { table, kpi, card, noData } from './common.js?v=202612071210';
-import * as A from '../analytics.js?v=202612071210';
+<<<<<<< HEAD
+import { h, pct } from '../util.js?v=202612071905';
+import { lineChart, barChart } from '../charts.js?v=202612071905';
+import { table, kpi, card, noData } from './common.js?v=202612071905';
+import * as A from '../analytics.js?v=202612071905';
+=======
+import { h, pct } from '../util.js?v=202612071905';
+import { lineChart, barChart } from '../charts.js?v=202612071905';
+import { table, kpi, card, noData } from './common.js?v=202612071905';
+import * as A from '../analytics.js?v=202612071905';
+>>>>>>> 5a3f432 (MATLAB tab: six interactive 3D analyses (response surfaces, pond-by-week mesh, hapa mesh) with objective, formulas, results and .m script export; bundled 3D library)
 // Blocks shared by the dashboard and the report preview.
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const has = a => (a || []).some(v => v != null);

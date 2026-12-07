@@ -1,9 +1,17 @@
 // WhatsApp tab: paste a chat, clean it, route every message to its form, review and correct, then import through the normal review card.
-import { h, clear, toast, sha256 } from '../util.js?v=202612071210';
-import { S } from '../state.js?v=202612071210';
-import { db, isDemo } from '../db.js?v=202612071210';
-import { parseChat, anonymise, classify, extract } from '../chatparse.js?v=202612071210';
-import { cardFrom } from './import.js?v=202612071210';
+<<<<<<< HEAD
+import { h, clear, toast, sha256 } from '../util.js?v=202612071905';
+import { S } from '../state.js?v=202612071905';
+import { db, isDemo } from '../db.js?v=202612071905';
+import { parseChat, anonymise, classify, extract } from '../chatparse.js?v=202612071905';
+import { cardFrom } from './import.js?v=202612071905';
+=======
+import { h, clear, toast, sha256 } from '../util.js?v=202612071905';
+import { S } from '../state.js?v=202612071905';
+import { db, isDemo } from '../db.js?v=202612071905';
+import { parseChat, anonymise, classify, extract } from '../chatparse.js?v=202612071905';
+import { cardFrom } from './import.js?v=202612071905';
+>>>>>>> 5a3f432 (MATLAB tab: six interactive 3D analyses (response surfaces, pond-by-week mesh, hapa mesh) with objective, formulas, results and .m script export; bundled 3D library)
 
 const entryFields = m => m.fields.filter(f => !f.derived && !f.virtual && f.type !== 'stages');
 const shown = m => { const a = entryFields(m); return [...a.filter(f => f.req), ...a.filter(f => !f.req)].slice(0, 8); };

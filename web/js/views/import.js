@@ -1,12 +1,24 @@
-import { h, clear, num, download } from '../util.js?v=202612071210';
-import { openWorkbook, zipLib } from '../xlsx.js?v=202612071210';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612071210';
-import { modByKey } from '../state.js?v=202612071210';
-import { toast } from '../util.js?v=202612071210';
-import { detectModules, parseSheet, validate, withHashes, canAcceptHeld, releaseHeld } from '../engine.js?v=202612071210';
-import { S, invalidate } from '../state.js?v=202612071210';
-import { db } from '../db.js?v=202612071210';
-import { sha256 } from '../util.js?v=202612071210';
+<<<<<<< HEAD
+import { h, clear, num, download } from '../util.js?v=202612071905';
+import { openWorkbook, zipLib } from '../xlsx.js?v=202612071905';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612071905';
+import { modByKey } from '../state.js?v=202612071905';
+import { toast } from '../util.js?v=202612071905';
+import { detectModules, parseSheet, validate, withHashes, canAcceptHeld, releaseHeld } from '../engine.js?v=202612071905';
+import { S, invalidate } from '../state.js?v=202612071905';
+import { db } from '../db.js?v=202612071905';
+import { sha256 } from '../util.js?v=202612071905';
+=======
+import { h, clear, num, download } from '../util.js?v=202612071905';
+import { openWorkbook, zipLib } from '../xlsx.js?v=202612071905';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612071905';
+import { modByKey } from '../state.js?v=202612071905';
+import { toast } from '../util.js?v=202612071905';
+import { detectModules, parseSheet, validate, withHashes, canAcceptHeld, releaseHeld } from '../engine.js?v=202612071905';
+import { S, invalidate } from '../state.js?v=202612071905';
+import { db } from '../db.js?v=202612071905';
+import { sha256 } from '../util.js?v=202612071905';
+>>>>>>> 5a3f432 (MATLAB tab: six interactive 3D analyses (response surfaces, pond-by-week mesh, hapa mesh) with objective, formulas, results and .m script export; bundled 3D library)
 
 const SEV = { error: 'err', warning: 'warn', info: 'info' };
 // Excel import: drop any number of audit workbooks; every recognised sheet becomes a reviewable card.

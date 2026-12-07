@@ -1,7 +1,12 @@
 // Live dashboards: listens to Supabase Realtime (Phoenix websocket) and refreshes only the tables that changed.
 // Changes are batched (a 20,000-row import arrives as one refresh), and the page that is open redraws when it registered a data listener.
-import { S, ensure, invalidate } from './state.js?v=202612071210';
-import { db, isDemo } from './db.js?v=202612071210';
+<<<<<<< HEAD
+import { S, ensure, invalidate } from './state.js?v=202612071905';
+import { db, isDemo } from './db.js?v=202612071905';
+=======
+import { S, ensure, invalidate } from './state.js?v=202612071905';
+import { db, isDemo } from './db.js?v=202612071905';
+>>>>>>> 5a3f432 (MATLAB tab: six interactive 3D analyses (response surfaces, pond-by-week mesh, hapa mesh) with objective, formulas, results and .m script export; bundled 3D library)
 const CFG = window.BPM_CONFIG || {};
 export const live = { state: 'idle', last: 0, count: 0 };
 const emit = () => window.dispatchEvent(new CustomEvent('bpm-live', { detail: live }));

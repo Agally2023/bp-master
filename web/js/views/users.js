@@ -1,5 +1,10 @@
-import { h, clear, toast, fmtDate } from '../util.js?v=202612071210';
-import { db } from '../db.js?v=202612071210';
+<<<<<<< HEAD
+import { h, clear, toast, fmtDate } from '../util.js?v=202612071905';
+import { db } from '../db.js?v=202612071905';
+=======
+import { h, clear, toast, fmtDate } from '../util.js?v=202612071905';
+import { db } from '../db.js?v=202612071905';
+>>>>>>> 5a3f432 (MATLAB tab: six interactive 3D analyses (response surfaces, pond-by-week mesh, hapa mesh) with objective, formulas, results and .m script export; bundled 3D library)
 
 const ROLES = [['auditor', 'Auditor (enter/import data)'], ['reviewer', 'Reviewer (read only)'], ['admin', 'Administrator']];
 export async function render({ view }) {

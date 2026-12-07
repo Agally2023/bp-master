@@ -16,10 +16,17 @@ function fmtKind(code) {
 }
 
 export async function openWorkbook(buf) {
-  { const h = new Uint8Array(buf, 0, 2); if (!(h[0] === 0x50 && h[1] === 0x4B) && !(h[0] === 0xD0 && h[1] === 0xCF)) { const w = (await import('./csvwb.js?v=202612071210')).openVolumetricCsv(buf); if (w) return w; throw new Error('This text file is not a recognised export (expected the volumetric separation CSV)'); } }   // volumetric separation CSV
-  { const h = new Uint8Array(buf, 0, 4); if (h[0] === 0xD0 && h[1] === 0xCF && h[2] === 0x11 && h[3] === 0xE0) return (await import('./xls.js?v=202612071210')).openXls(buf); }   // .xls (Excel 97-2003)
+<<<<<<< HEAD
+  { const h = new Uint8Array(buf, 0, 2); if (!(h[0] === 0x50 && h[1] === 0x4B) && !(h[0] === 0xD0 && h[1] === 0xCF)) { const w = (await import('./csvwb.js?v=202612071905')).openVolumetricCsv(buf); if (w) return w; throw new Error('This text file is not a recognised export (expected the volumetric separation CSV)'); } }   // volumetric separation CSV
+  { const h = new Uint8Array(buf, 0, 4); if (h[0] === 0xD0 && h[1] === 0xCF && h[2] === 0x11 && h[3] === 0xE0) return (await import('./xls.js?v=202612071905')).openXls(buf); }   // .xls (Excel 97-2003)
   const zip = await (await zipLib()).loadAsync(buf);
-  if (zip.file('xl/workbook.bin')) return (await import('./xlsb.js?v=202612071210')).openXlsb(zip);   // .xlsb (Excel binary)
+  if (zip.file('xl/workbook.bin')) return (await import('./xlsb.js?v=202612071905')).openXlsb(zip);   // .xlsb (Excel binary)
+=======
+  { const h = new Uint8Array(buf, 0, 2); if (!(h[0] === 0x50 && h[1] === 0x4B) && !(h[0] === 0xD0 && h[1] === 0xCF)) { const w = (await import('./csvwb.js?v=202612071905')).openVolumetricCsv(buf); if (w) return w; throw new Error('This text file is not a recognised export (expected the volumetric separation CSV)'); } }   // volumetric separation CSV
+  { const h = new Uint8Array(buf, 0, 4); if (h[0] === 0xD0 && h[1] === 0xCF && h[2] === 0x11 && h[3] === 0xE0) return (await import('./xls.js?v=202612071905')).openXls(buf); }   // .xls (Excel 97-2003)
+  const zip = await (await zipLib()).loadAsync(buf);
+  if (zip.file('xl/workbook.bin')) return (await import('./xlsb.js?v=202612071905')).openXlsb(zip);   // .xlsb (Excel binary)
+>>>>>>> 5a3f432 (MATLAB tab: six interactive 3D analyses (response surfaces, pond-by-week mesh, hapa mesh) with objective, formulas, results and .m script export; bundled 3D library)
   const get = async p => { const f = zip.file(p); return f ? f.async('string') : null; };
   const wb = await get('xl/workbook.xml'); if (!wb) throw new Error('Not a valid .xlsx file');
   const rels = await get('xl/_rels/workbook.xml.rels') || '';
