@@ -87,7 +87,7 @@ export function lineChart(o0) {
       if (pts.length > 1) svg.append(el('path', { d: smooth(pts) + `L${pts.at(-1)[0].toFixed(1)},${y(c.lo).toFixed(1)}L${pts[0][0].toFixed(1)},${y(c.lo).toFixed(1)}Z`, fill: col, 'fill-opacity': 0.16, stroke: 'none' }));
     }
     svg.append(el('path', { d, fill: 'none', stroke: col, 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-    const dots = true, rr = n > 30 ? 1.4 : n > 16 ? 1.8 : 2.2;   // small markers always shown; smaller when there are many points
+    const dots = true, rr = n > 30 ? 1.9 : n > 16 ? 2.3 : 2.8;   // small markers always shown; smaller when there are many points
     s.values.forEach((v, i) => { if (v == null || Number.isNaN(v)) return; const p = el('circle', { cx: x(i), cy: y(v), r: rr, fill: col, stroke: '#fff', 'stroke-width': 0.6 }); p.append(el('title', {}, `${s.name} · ${o.labels[i]}: ${f(v)}`)); svg.append(p); });
     if (o.valueLabels) s.values.forEach((v, i) => { if (v != null && !Number.isNaN(v)) svg.append(el('text', { x: x(i), y: y(v) - 7, 'text-anchor': 'middle', fill: col, 'font-weight': 700 }, f(v))); });
   });
