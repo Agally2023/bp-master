@@ -2,7 +2,7 @@
 //  * p-value  -> bell curve of the test statistic under "no difference"; the rejection zone (alpha 0.05) and the area beyond the observed result are shaded
 //  * rho / tau -> strength-of-relationship scale (-1 to +1) with shaded bands and an illustrative trend line tilted by the value
 //  * IQR / median / lowest / highest -> box-and-whisker plot with the interquartile box shaded
-import * as T from './stats.js?v=202612070358';
+import * as T from './stats.js?v=202612070403';
 const NS = 'http://www.w3.org/2000/svg';
 const el = (t, a = {}, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
 const G = '#0E812E', RD = '#D7263D', GO = '#CB8306', GREY = '#8a948c', TXT = '#444';
@@ -88,7 +88,7 @@ export function boxPlot(list) {
 function evidenceFallback(a) {
   const parts = [], ps = pValues(a), rs = rhos(a), bx = boxes(a);
   for (const p of ps) parts.push(pCurve(p)); if (rs.length) parts.push(rhoScale(rs)); if (bx.length) parts.push(boxPlot(bx));
-  if (!parts.length) return null; const d = document.createElement('div'); d.className = 'evidence'; d.append(...parts); return d;
+  if (!parts.length) return null; const d = document.createElement('div'); d.className = 'evidence'; d.append(...parts); const w = document.createElement('div'); w.className = 'evwrap'; w.append(d, glossary()); return w;
 }
 
 // =====================================================================================================================================================
@@ -140,7 +140,7 @@ function nullCurve(s, t0) {
   for (const v of two ? [-a, a] : [a]) { const xv = Math.min(X1, Math.max(X0, v)); svg.append(el('line', { x1: x(xv), x2: x(xv), y1: y(0), y2: y(pdf(xv)) - 2, stroke: sig ? RD : '#222', 'stroke-width': 2.2 })); }
   svg.append(el('text', { x: Math.min(W - m.r - 4, x(Math.min(X1, a)) + 5), y: m.t + 8, fill: '#222', 'font-weight': 700, 'text-anchor': x(a) > W * 0.7 ? 'end' : 'start' }, `your data: ${s.stat.toFixed(2)}`));
   svg.append(el('text', { x: m.l + pw / 2, y: H - 6, 'text-anchor': 'middle', fill: '#222', 'font-weight': 700 }, `${s.kind === 'z' ? 'z score' : s.kind === 't' ? 't value' : s.kind === 'chi2' ? 'chi-square value' : 'F value'} (expected spread if there were no effect)`), el('text', { transform: `translate(12,${m.t + ph / 2}) rotate(-90)`, 'text-anchor': 'middle', fill: '#222', 'font-weight': 700 }, 'Likelihood'));
-  if (t0) box.append(formulaBlock(t0, s, pdf, crit));
+  if (t0) { const pl = plainBox(t0, s); if (pl) box.insertBefore(pl, svg); box.append(formulaBlock(t0, s, pdf, crit)); }
   return box;
 }
 
@@ -266,6 +266,32 @@ function formulaBlock(t, s, pdf, crit) {
   wrap.append(tb); d.append(wrap); return d;
 }
 
+// ---- plain-language reading of each test, with the real numbers, for readers without a statistics background
+const strength = r => { const x = Math.abs(r); return x >= 0.7 ? 'strong' : x >= 0.4 ? 'moderate' : x >= 0.2 ? 'weak' : 'almost no'; };
+const chance = p => p < 0.001 ? 'less than 1 in 1,000' : `about ${(p * 100).toFixed(p < 0.1 ? 1 : 0)} in 100`;
+function plainText(t, s) {
+  const r = t.res || {}, p = s.p, sig = p != null && p < 0.05, A = t.args || [];
+  const verdict = p == null ? '' : sig ? ` The chance of seeing a difference this big by luck alone is ${chance(p)} (${p < 0.001 ? 'p < 0.001' : 'p = ' + p.toFixed(3)}). That is below the usual 5-in-100 limit, so it is very likely REAL, not luck.` : ` The chance of seeing a difference this big by luck alone is ${chance(p)} (p = ${p.toFixed(3)}). That is above the usual 5-in-100 limit, so we cannot say it is real: it may just be normal ups and downs.`;
+  switch (t.fn) {
+    case 'spearman': case 'pearson': { const v = t.fn === 'spearman' ? r.rho : r.r; return `Question: when one value goes up, does the other tend to move too? Answer from ${r.n} pairs: there is ${Math.abs(v) < 0.2 ? 'almost no link (a very faint ' + (v >= 0 ? 'upward' : 'downward') + ' tilt)' : 'a ' + strength(v) + ' ' + (v >= 0 ? 'upward (both rise together)' : 'downward (one rises as the other falls)') + ' link'} (${t.fn === 'spearman' ? 'rho' : 'r'} = ${v.toFixed(2)}; 0 = no link, +1 or −1 = perfect link).` + (p == null ? '' : sig ? ` The chance this link is luck is ${chance(p)}, so it is probably real.` : ` The chance this link is just luck is ${chance(p)}, so it is not proven.`); }
+    case 'linreg': return `Question: how much does y change for every 1 step in x? Answer: about ${r.slope?.toPrecision(3)} per step, and the line explains ${(r.r2 * 100).toFixed(0)}% of the ups and downs.` + verdict;
+    case 'kruskal': case 'anova': return `Question: do the ${r.k} groups really differ, or do they only look different? We rank all ${r.N} records from lowest to highest and see whether some groups sit mostly at the top or bottom.${verdict}`;
+    case 'mannWhitney': case 'welch': return `Question: do the two groups really differ? We compared ${r.n1} records against ${r.n2}.${verdict}`;
+    case 'wilcoxon': case 'wilcoxonPaired': return `Question: is the typical change really different from zero? The middle (median) change is ${T.fn(r.median)} from ${r.n} records.${verdict}`;
+    case 'pairedT': return `Question: did the value really change between before and after? The average change is ${T.fn(r.mean)} from ${r.n} pairs.${verdict}`;
+    case 'oneSampleT': return `Question: is the average really different from the target? It is off by ${T.fn(r.diff)} on average (${r.n} records).${verdict}`;
+    case 'mannKendall': return `Question: is there a steady rise or fall over time? tau = ${r.tau.toFixed(2)} (+1 = always rising, −1 = always falling, 0 = no pattern), from ${r.n} points. ${r.tau > 0 ? 'The values lean upwards.' : r.tau < 0 ? 'The values lean downwards.' : 'No lean either way.'}` + (p == null ? '' : sig ? ` The chance of seeing a trend this clear by luck is ${chance(p)}, so the trend is probably real.` : ` The chance of seeing a trend this clear by luck is ${chance(p)}, so the trend is not proven.`);
+    case 'twoProp': return `Question: is the rate really different between the two groups? Group 1 is ${(r.p1 * 100).toFixed(1)}% (${A[0]} of ${A[1]}), group 2 is ${(r.p2 * 100).toFixed(1)}% (${A[2]} of ${A[3]}).${verdict}`;
+    case 'chi2Table': return `Question: are the counts spread the way we would expect if the groups behaved alike? We compare what was counted with what would be expected by chance (${r.N} records).${verdict}`;
+  } return '';
+}
+function plainBox(t, s) { const txt = plainText(t, s); if (!txt) return null; const d = document.createElement('div'); d.className = 'plain'; const b = document.createElement('b'); b.textContent = 'In plain words: '; d.append(b, txt); return d; }
+function glossary() {
+  const d = document.createElement('details'); d.className = 'gloss'; const sm = document.createElement('summary'); sm.textContent = 'New to statistics? What do these words mean?'; d.append(sm);
+  const items = [['p-value', 'The chance that the pattern you see is just luck. Small (under 0.05, i.e. 5 in 100) = probably real. Large = could easily be luck, so nothing is proven.'], ['Curve (bell shape)', 'Shows what results luck alone would give. Most outcomes sit in the middle. If your result lands far out in the shaded tail, luck is an unlikely explanation.'], ['Red zone', 'The unlikely 5% of outcomes. Land inside it and the result counts as real ("significant").'], ['Orange area', 'The share of outcomes at least as extreme as yours. Its size is the p-value.'], ['z, t, chi-square, F, H', 'Just a score that turns your data into one number that can be placed on the curve. The further from the middle, the stronger the evidence.'], ['rho / tau', 'How strongly two things move together: 0 = no link, +1 = rise together perfectly, −1 = one rises while the other falls.'], ['Median and IQR', 'Median = the middle value. IQR = the range holding the middle half of the records (shown as the shaded box); a narrow box means consistent values.'], ['n', 'How many records were used. More records = more trustworthy.'], ['Significant / not significant', '"Significant" means very likely real. "Not significant" does not mean there is no difference, only that this data cannot prove one.']];
+  const ul = document.createElement('dl'); for (const [k, v] of items) { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; ul.append(a, b); } d.append(ul); return d;
+}
+
 const labelsFor = (a, k) => { const t = a.table, c = a.chart?.cats; if (t && t.rows.length === k) return t.rows.map(r => String(r[0])); if (c && c.length === k) return c.map(s => String(s).replace(/ \(n=\d+\)$/, '')); if (t && t.rows.length > k) { /* groups with too few records were left out of the test */ } return []; };
 
 const pre = (a, uniq, t) => { const i = uniq.indexOf(t), r = a.table?.rows?.length === uniq.length && /^[^\d]/.test(String(a.table.rows[i][0])) ? String(a.table.rows[i][0]) : ''; return r ? `${r} · ` : `Test ${i + 1} of ${uniq.length} · `; };
@@ -293,5 +319,5 @@ export function evidence(a) {
   const rs = []; for (const t of uniq) { if (t.fn === 'spearman' && t.res?.rho != null) rs.push({ label: 'Spearman rho', r: t.res.rho }); if (t.fn === 'mannKendall' && t.res?.tau != null) rs.push({ label: 'Mann-Kendall tau', r: t.res.tau }); if (t.fn === 'pearson' && t.res?.r != null) rs.push({ label: 'Pearson r', r: t.res.r }); }
   if (rs.length) parts.push(rhoScale(rs.slice(0, 4)));
   if (!parts.length) return evidenceFallback(a);
-  const d = document.createElement('div'); d.className = 'evidence'; d.append(...parts); return d;
+  const d = document.createElement('div'); d.className = 'evidence'; d.append(...parts); const w = document.createElement('div'); w.className = 'evwrap'; w.append(d, glossary()); return w;
 }

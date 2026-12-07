@@ -336,3 +336,6 @@ td.redtxt{color:#e00000;font-weight:700}
 @media(max-width:520px){.evidence{grid-template-columns:1fr}}
 
 .formula{margin-top:6px;font-size:.82em}.formula summary{cursor:pointer;color:var(--vf-green-dk);font-weight:600}.formula .tbl th{text-align:left;white-space:nowrap;vertical-align:top;padding-right:10px;font-weight:600}.formula .tbl td{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-word}
+
+.plain{background:#f2f8f3;border-left:4px solid #0E812E;border-radius:6px;padding:8px 10px;margin:4px 0 8px;font-size:.88em;line-height:1.45;color:#222}.gloss{margin:6px 0 10px;font-size:.85em}.gloss summary{cursor:pointer;color:var(--vf-green-dk);font-weight:600}.gloss dt{font-weight:700;margin-top:6px}.gloss dd{margin:0 0 0 12px;color:#444}
+:root[data-theme=dark] .plain,:root[data-theme=amoled] .plain{background:rgba(14,129,46,.15);color:inherit}
