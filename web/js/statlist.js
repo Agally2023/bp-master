@@ -1,8 +1,8 @@
 // The statistics catalogue: each analysis reads the year-to-date records up to the selected week and returns
 // { n, stats:[[label,value]], comment:"Hypothesis: ...", chart?, table? }  (or null when there is nothing to analyse).
 // chart = { kind:'line'|'bar', cats, series:[[name, values, hex]], x, y, pct?, min?, max? }; table = { head, rows }.
-import * as T from './stats.js?v=202612061848';
-import { S } from './state.js?v=202612061848';
+import * as T from './stats.js?v=202612070352';
+import { S } from './state.js?v=202612070352';
 const { fp, fn, fpc, describe, clean } = T;
 const G = '0E812E', O = 'CB8306', R = 'C0392B', C = '00BDF0', B = '3B6FD4', P = '9B59D0';
 const num = v => { if (v == null || v === '') return null; const x = Number(String(v).replace(/[^0-9.\-eE]/g, '')); return Number.isFinite(x) ? x : null; };
@@ -10,7 +10,7 @@ const frac = v => { const x = num(v); return x == null ? null : x; };   // survi
 const yes = v => /^(y|yes|true|1|compliant|pass|good|ok|done)/i.test(String(v ?? '').trim());
 const no = v => /^(n|no|false|0|non|fail|poor|bad)/i.test(String(v ?? '').trim());
 const mean = a => { a = clean(a); return a.length ? T.sum(a) / a.length : null; };
-const grp = (rows, kf, vf = r => r) => { const m = new Map(); for (const r of rows) { const k = kf(r); if (k == null || k === '') continue; if (!m.has(k)) m.set(k, []); const v = vf(r); if (v != null) m.get(k).push(v); } return m; };
+const grp = (rows, kf, vf = r => r) => { const m = new Map(); for (const r of rows) { const k = kf(r); if (k == null || k === '') continue; if (!m.has(k)) { const arr = []; m.set(k, arr); T.LABEL.set(arr, String(k)); } const v = vf(r); if (v != null) m.get(k).push(v); } return m; };
 const wkOf = r => r.iso_week;
 const weekly = (rows, f) => { const m = grp(rows, wkOf, f), ks = [...m.keys()].sort((a, b) => a - b); return { cats: ks.map(String), vals: ks.map(k => m.get(k)) }; };
 const verdict = p => p == null ? 'Too few records to test' : p < 0.05 ? 'Rejected' : 'Not rejected';
@@ -23,7 +23,7 @@ const dirw = (v, up, down) => v > 0 ? up : down;
 export function build(D, y, w) {
   const R_ = k => (D[k] || []).filter(r => r.iso_year === y ? (r.iso_week == null || r.iso_week <= w) : false);
   const out = [];
-  const add = (id, group, title, objective, fn_) => { try { const r = fn_(); if (r) out.push({ id, group, title, objective, ...r }); } catch (e) { console.warn('stat', id, e); } };
+  const add = (id, group, title, objective, fn_) => { try { T.REC.on = true; T.REC.list = []; T.REC.depth = 0; let r; try { r = fn_(); } finally { T.REC.on = false; } if (r) out.push({ id, group, title, objective, ...r, tests: T.REC.list }); } catch (e) { console.warn('stat', id, e); } };
 
   // ---------------- Incubation
   add('ws_trend', 'Incubation', 'Workstation compliance trend (control chart)', 'Show whether workstation compliance is improving, stable or slipping, and flag weeks that fall outside normal variation.', () => {

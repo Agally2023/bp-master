@@ -185,3 +185,12 @@ export function wilcoxon(xs, mu = 0) {
   return { ...base, W: Wp, z, p: Math.min(1, 2 * (1 - normCdf(Math.abs(z)))) };
 }
 export function wilcoxonPaired(before, after) { const d = []; for (let i = 0; i < Math.min(before.length, after.length); i++) if (Number.isFinite(before[i]) && Number.isFinite(after[i])) d.push(after[i] - before[i]); return wilcoxon(d, 0); }
+
+// ---- recorder: while REC.on, every top-level test call stores its real input data and result so the Statistics tab can draw the graphs of the numbers actually tested
+export const REC = { on: false, list: [], depth: 0 };
+export const LABEL = new WeakMap();   // group array -> its name (set by statlist grp()), so recorded group graphs carry real group names
+const cap = a => Array.isArray(a) ? (a.length > 3000 ? a.slice(0, 3000) : a.map(cap)) : a;
+const recd = (name, f) => (...args) => { if (!REC.on || REC.depth) return f(...args); REC.depth++; let res; try { res = f(...args); } finally { REC.depth--; } try { REC.list.push({ fn: name, labels: (name === 'kruskal' || name === 'anova') && Array.isArray(args[0]) ? args[0].map(g => LABEL.get(g) ?? null) : undefined, args: JSON.parse(JSON.stringify(args.map(cap))), res: JSON.parse(JSON.stringify(res ?? null)) }); } catch (e) { } return res; };
+spearman = recd('spearman', spearman); pearson = recd('pearson', pearson); linreg = recd('linreg', linreg); welch = recd('welch', welch); pairedT = recd('pairedT', pairedT); oneSampleT = recd('oneSampleT', oneSampleT);
+mannWhitney = recd('mannWhitney', mannWhitney); kruskal = recd('kruskal', kruskal); anova = recd('anova', anova); chi2Table = recd('chi2Table', chi2Table); twoProp = recd('twoProp', twoProp);
+mannKendall = recd('mannKendall', mannKendall); wilcoxon = recd('wilcoxon', wilcoxon); wilcoxonPaired = recd('wilcoxonPaired', wilcoxonPaired);
