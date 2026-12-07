@@ -339,3 +339,8 @@ td.redtxt{color:#e00000;font-weight:700}
 
 .plain{background:#f2f8f3;border-left:4px solid #0E812E;border-radius:6px;padding:8px 10px;margin:4px 0 8px;font-size:.88em;line-height:1.45;color:#222}.gloss{margin:6px 0 10px;font-size:.85em}.gloss summary{cursor:pointer;color:var(--vf-green-dk);font-weight:600}.gloss dt{font-weight:700;margin-top:6px}.gloss dd{margin:0 0 0 12px;color:#444}
 :root[data-theme=dark] .plain,:root[data-theme=amoled] .plain{background:rgba(14,129,46,.15);color:inherit}
+
+/* 3D menu icons */
+nav svg.i3d{filter:drop-shadow(0 1.5px 1px rgba(0,0,0,.38));transition:transform .15s}
+nav button:hover svg.i3d{transform:translateY(-1px) scale(1.06)}
+nav button[aria-current=page] svg.i3d{filter:drop-shadow(0 1.5px 1px rgba(0,0,0,.28))}

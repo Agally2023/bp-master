@@ -1,11 +1,11 @@
-import { setPonds } from './engine.js?v=202612070901';
-import { h, $, clear, toast } from './util.js?v=202612070901';
-import { db, isDemo } from './db.js?v=202612070901';
-import { S, currentWeek, setWeek } from './state.js?v=202612070901';
-import { weeksAvailable } from './analytics.js?v=202612070901';
-import { ensure, cacheClear } from './state.js?v=202612070901';
-import { startLive } from './realtime.js?v=202612070901';
-import { initNetStatus } from './netstatus.js?v=202612070901';
+import { setPonds } from './engine.js?v=202612070951';
+import { h, $, clear, toast } from './util.js?v=202612070951';
+import { db, isDemo } from './db.js?v=202612070951';
+import { S, currentWeek, setWeek } from './state.js?v=202612070951';
+import { weeksAvailable } from './analytics.js?v=202612070951';
+import { ensure, cacheClear } from './state.js?v=202612070951';
+import { startLive } from './realtime.js?v=202612070951';
+import { initNetStatus } from './netstatus.js?v=202612070951';
 
 const CFG = window.BPM_CONFIG || {};
 const ICON = {
@@ -19,15 +19,52 @@ const ICON = {
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
 };
 const svg = p => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.innerHTML = p; return s; };
+
+// Menu icons: small two-tone "3D" glyphs (gradient fill, lit top edge, darker side, soft shadow from CSS). Each shape says what the tab does.
+const G = (id, a, b) => `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+const HI = 'fill="#fff" opacity=".32"', SIDE = 'fill="#000" opacity=".2"';
+const ICON3D = {
+  dash: () => `<defs>${G('d1', '#8fdcff', '#2a8fd6')}${G('d2', '#a8f5c0', '#1fa34a')}${G('d3', '#ffe08a', '#e8941a')}</defs>
+    <rect x="2.5" y="12" width="5.6" height="9.5" rx="1.3" fill="url(#d1)"/><rect x="2.5" y="12" width="5.6" height="2.6" rx="1.2" ${HI}/><rect x="6.9" y="12.4" width="1.2" height="9" ${SIDE}/>
+    <rect x="9.2" y="7" width="5.6" height="14.5" rx="1.3" fill="url(#d2)"/><rect x="9.2" y="7" width="5.6" height="2.6" rx="1.2" ${HI}/><rect x="13.6" y="7.4" width="1.2" height="14" ${SIDE}/>
+    <rect x="15.9" y="2.5" width="5.6" height="19" rx="1.3" fill="url(#d3)"/><rect x="15.9" y="2.5" width="5.6" height="2.6" rx="1.2" ${HI}/><rect x="20.3" y="2.9" width="1.2" height="18.4" ${SIDE}/>`,
+  entry: () => `<defs>${G('e1', '#ffcf70', '#d98412')}${G('e2', '#ffffff', '#dfe8f2')}${G('e3', '#fff08a', '#f0b400')}</defs>
+    <rect x="3.5" y="3.5" width="14" height="18" rx="2.2" fill="url(#e1)"/><rect x="3.5" y="3.5" width="14" height="4" rx="2" ${HI}/>
+    <rect x="7.5" y="2" width="6" height="3.6" rx="1.2" fill="#8a5a12"/><rect x="5.5" y="7.2" width="10" height="12.4" rx="1" fill="url(#e2)"/>
+    <path d="M7.4 10.6h6M7.4 13.2h6M7.4 15.8h3.5" stroke="#9aa9bb" stroke-width="1.1" stroke-linecap="round"/>
+    <path d="M13.6 20.6l1-3.6 6.2-6.2 2.6 2.6-6.2 6.2z" fill="url(#e3)"/><path d="M13.6 20.6l1-3.6 2.6 2.6z" fill="#e0a98a"/><path d="M18.9 11.1l2.6 2.6 1-1a1.2 1.2 0 0 0 0-1.7l-.9-.9a1.2 1.2 0 0 0-1.7 0z" fill="#e5546b"/>`,
+  chat: () => `<defs>${G('c1', '#7ff0a8', '#14a64d')}</defs>
+    <path d="M12 2.5c5.3 0 9.5 3.8 9.5 8.6S17.300 19.700 12 19.700c-1.100 0-2.200-.2-3.200-.5L4 21.500l1.300-4.200C3.700 15.800 2.500 13.600 2.500 11.100 2.500 6.300 6.700 2.500 12 2.500z" fill="url(#c1)"/>
+    <path d="M12 2.5c5.3 0 9.5 3.8 9.5 8.6 0 .4 0 .8-.1 1.200C20.100 8 16.700 5.500 12.600 5.500c-3.800 0-7 2.100-8.300 5.200C4 6 7.600 2.500 12 2.500z" ${HI}/>
+    <path d="M8 9.200c.2 2.800 2.300 4.900 5.200 5.300l1.200-1.300-1.800-.9-.8.7c-1-.4-1.800-1.200-2.200-2.200l.7-.8-.9-1.800z" fill="#fff"/>`,
+  users: () => `<defs>${G('u1', '#a6c8ff', '#2f5fcf')}${G('u2', '#7fa3e8', '#223f93')}</defs>
+    <circle cx="16.800" cy="8" r="2.900" fill="url(#u2)"/><path d="M15.600 14c3.400.1 5.900 2.400 5.900 6h-5.200c0-2.500-.5-4.400-.7-6z" fill="url(#u2)"/>
+    <circle cx="9" cy="7.800" r="3.700" fill="url(#u1)"/><ellipse cx="8" cy="6.300" rx="1.900" ry="1.100" ${HI}/><path d="M2 21c0-4 3-6.600 7-6.600s7 2.600 7 6.600z" fill="url(#u1)"/><path d="M2.600 18.500c.9-2.500 3.200-4 6.400-4s5.500 1.500 6.400 4c-1.700-1.300-3.800-1.800-6.400-1.800s-4.700.5-6.400 1.800z" ${HI}/>`,
+  statistics: () => `<defs>${G('s1', '#d9a8ff', '#7a35c9')}</defs>
+    <path d="M2.500 20.500c2.300 0 3.300-.3 4.500-3 1.400-3.200 2.600-13 5-13s3.600 9.800 5 13c1.200 2.700 2.200 3 4.500 3z" fill="url(#s1)"/>
+    <path d="M7 17.500c1.400-3.200 2.600-13 5-13 1.300 0 2.200 2.400 3 5.200C13.700 7.600 12.900 6.500 12 6.500c-2 0-3.300 8.300-5 11z" ${HI}/>
+    <path d="M2 21.500h20" stroke="#e8dcff" stroke-width="1.600" stroke-linecap="round"/><path d="M12 4.500v17" stroke="#fff" stroke-width="1" stroke-dasharray="1.600 1.800" opacity=".75"/>`,
+  rep: () => `<defs>${G('r1', '#ffffff', '#cfdcee')}${G('r2', '#ff9a6b', '#d9441c')}</defs>
+    <rect x="3" y="3.500" width="18" height="14" rx="1.800" fill="url(#r1)"/><rect x="3" y="3.500" width="18" height="3.800" rx="1.800" fill="url(#r2)"/><rect x="3" y="3.500" width="18" height="1.600" rx="0.800" ${HI}/>
+    <rect x="6" y="11" width="2.600" height="4.500" rx=".6" fill="#2a8fd6"/><rect x="10.700" y="9" width="2.600" height="6.500" rx=".6" fill="#1fa34a"/><rect x="15.400" y="12.400" width="2.600" height="3.100" rx=".6" fill="#e8941a"/>
+    <path d="M12 17.500v3M7.500 21.200L12 19.500l4.500 1.700" stroke="#b9c7da" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+  upd: () => `<defs>${G('p1', '#8ff0e6', '#0f9a9a')}</defs>
+    <circle cx="12" cy="12" r="9.500" fill="url(#p1)"/><path d="M12 2.500a9.500 9.500 0 0 1 9.300 7.600C19 7.300 15.700 5.800 12 5.800S5 7.300 2.700 10.100A9.500 9.500 0 0 1 12 2.500z" ${HI}/>
+    <path d="M12 6.800v7.200" stroke="#fff" stroke-width="2.600" stroke-linecap="round"/><path d="M8 11.600l4 4.100 4-4.100" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M7.500 18.200h9" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>`,
+  gear: () => `<defs>${G('g1', '#f3f6f9', '#8996a3')}</defs>
+    <g fill="url(#g1)"><rect x="10.200" y="1.800" width="3.600" height="20.400" rx="1.200"/><rect x="10.200" y="1.800" width="3.600" height="20.400" rx="1.200" transform="rotate(45 12 12)"/><rect x="10.200" y="1.800" width="3.600" height="20.400" rx="1.200" transform="rotate(90 12 12)"/><rect x="10.200" y="1.800" width="3.600" height="20.400" rx="1.200" transform="rotate(135 12 12)"/><circle cx="12" cy="12" r="7.600"/></g>
+    <path d="M12 4.400a7.600 7.600 0 0 1 6.900 4.400C17.300 7.400 14.800 6.600 12 6.600S6.700 7.400 5.100 8.800A7.600 7.600 0 0 1 12 4.400z" ${HI}/><circle cx="12" cy="12" r="3" fill="#3f4d59"/><circle cx="12" cy="12" r="3" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width=".8"/>`,
+};
+const svg3 = name => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i3d'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = ICON3D[name]?.() || ''; return s; };
 const ROUTES = [
-  { id: 'dashboard', label: 'Dashboard', title: 'Dashboard', icon: 'dash', load: () => import('./views/dashboard.js?v=202612070901') },
-  { id: 'entry', label: 'Data Entry', title: 'Data Entry & Import', icon: 'entry', load: () => import('./views/entry.js?v=202612070901') },
-  { id: 'users', label: 'Users', title: 'User management', icon: 'users', admin: true, load: () => import('./views/users.js?v=202612070901') },
-  { id: 'chat', label: 'WhatsApp', title: 'WhatsApp import', icon: 'entry', load: () => import('./views/chat.js?v=202612070901') },
-  { id: 'statistics', label: 'Statistics', title: 'Statistics', icon: 'dash', load: () => import('./views/statistics.js?v=202612070901') },
-  { id: 'reports', label: 'Reports', title: 'Weekly Report', icon: 'rep', load: () => import('./views/reports.js?v=202612070901') },
-  { id: 'updates', label: 'App updates', title: 'App updates', icon: 'upd', load: () => import('./views/updates.js?v=202612070901') },
-  { id: 'settings', label: 'Settings', title: 'Settings', icon: 'gear', load: () => import('./views/settings.js?v=202612070901') },
+  { id: 'dashboard', label: 'Dashboard', title: 'Dashboard', icon: 'dash', load: () => import('./views/dashboard.js?v=202612070951') },
+  { id: 'entry', label: 'Data Entry', title: 'Data Entry & Import', icon: 'entry', load: () => import('./views/entry.js?v=202612070951') },
+  { id: 'users', label: 'Users', title: 'User management', icon: 'users', admin: true, load: () => import('./views/users.js?v=202612070951') },
+  { id: 'chat', label: 'WhatsApp', title: 'WhatsApp import', icon: 'chat', load: () => import('./views/chat.js?v=202612070951') },
+  { id: 'statistics', label: 'Statistics', title: 'Statistics', icon: 'statistics', load: () => import('./views/statistics.js?v=202612070951') },
+  { id: 'reports', label: 'Reports', title: 'Weekly Report', icon: 'rep', load: () => import('./views/reports.js?v=202612070951') },
+  { id: 'updates', label: 'App updates', title: 'App updates', icon: 'upd', load: () => import('./views/updates.js?v=202612070951') },
+  { id: 'settings', label: 'Settings', title: 'Settings', icon: 'gear', load: () => import('./views/settings.js?v=202612070951') },
 ];
 let idleT;
 function idleReset() { clearTimeout(idleT); idleT = setTimeout(signOut, (window.bpmPrefs?.get().idle || CFG.IDLE_LOGOUT_MINUTES || 15) * 60000); }
@@ -109,7 +146,7 @@ function mfaStep(mfa) {
 
 function buildNav() {
   const nav = clear($('#nav'));
-  for (const r of ROUTES.filter(r => !r.admin || db.user.role === 'admin')) nav.append(h('button', { 'data-r': r.id, title: r.label, onclick: () => { location.hash = '#/' + r.id; } }, svg(ICON[r.icon]), h('span', { class: 'lbl' }, r.label)));
+  for (const r of ROUTES.filter(r => !r.admin || db.user.role === 'admin')) nav.append(h('button', { 'data-r': r.id, title: r.label, onclick: () => { location.hash = '#/' + r.id; } }, svg3(r.icon), h('span', { class: 'lbl' }, r.label)));
   const mb = $('#menu'), app = $('#app'); mb.replaceChildren(svg(ICON.menu || ICON.col));
   const setNav = o => { app.classList.toggle('nav-open', o); mb.setAttribute('aria-expanded', String(o)); mb.setAttribute('aria-label', o ? 'Close menu' : 'Open menu'); };
   mb.onclick = () => setNav(!app.classList.contains('nav-open')); $('#backdrop').onclick = () => setNav(false);
@@ -138,7 +175,7 @@ let updTimer;
 async function watchUpdates() {
   const check = async () => {
     try {
-      const U = await import('./views/updates.js?v=202612070901'); const v = await U.latestWeb(); const box = $('#banner'); box.querySelector('.updbar')?.remove();
+      const U = await import('./views/updates.js?v=202612070951'); const v = await U.latestWeb(); const box = $('#banner'); box.querySelector('.updbar')?.remove();
       if (v && v > U.runningWeb()) box.append(h('div', { class: 'demo updbar' }, 'A new version of BP Master is available. ', h('button', { class: 'btn sm', onclick: e => U.applyWeb(e.currentTarget) }, 'Update now')));
     } catch { }
   };
@@ -147,7 +184,7 @@ async function watchUpdates() {
 export async function init() {
   // Launch-time self-update: if a newer website version is deployed, load it before the sign-in screen (once per minute at most, so it can never loop)
   try {
-    const U = await import('./views/updates.js?v=202612070901'); const last = Number(sessionStorage.getItem('bpm_autoupd') || 0);
+    const U = await import('./views/updates.js?v=202612070951'); const last = Number(sessionStorage.getItem('bpm_autoupd') || 0);
     if (Date.now() - last > 60000) { const v = await Promise.race([U.latestWeb(), new Promise((_, no) => setTimeout(no, 4000))]); if (v && v > U.runningWeb()) { sessionStorage.setItem('bpm_autoupd', String(Date.now())); await U.applyWeb(); return; } }
   } catch { }
   S.reg = await (await fetch('modules.json')).json();
