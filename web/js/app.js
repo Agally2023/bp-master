@@ -1,12 +1,12 @@
-import { setPonds } from './engine.js?v=202612071914';
-import { h, $, clear, toast } from './util.js?v=202612071914';
-import { db, isDemo } from './db.js?v=202612071914';
-import { S, currentWeek, setWeek } from './state.js?v=202612071914';
-import { weeksAvailable } from './analytics.js?v=202612071914';
-import { ensure, cacheClear } from './state.js?v=202612071914';
-import { initIcons2d } from './icons2d.js?v=202612071914';
-import { startLive } from './realtime.js?v=202612071914';
-import { initNetStatus } from './netstatus.js?v=202612071914';
+import { setPonds } from './engine.js?v=202612071933';
+import { h, $, clear, toast } from './util.js?v=202612071933';
+import { db, isDemo } from './db.js?v=202612071933';
+import { S, currentWeek, setWeek } from './state.js?v=202612071933';
+import { weeksAvailable } from './analytics.js?v=202612071933';
+import { ensure, cacheClear } from './state.js?v=202612071933';
+import { initIcons2d } from './icons2d.js?v=202612071933';
+import { startLive } from './realtime.js?v=202612071933';
+import { initNetStatus } from './netstatus.js?v=202612071933';
 
 const CFG = window.BPM_CONFIG || {};
 const ICON = {
@@ -52,6 +52,10 @@ const ICON3D = {
   upd: () => `<defs>${G('p1', '#8ff0e6', '#0f9a9a')}</defs>
     <circle cx="12" cy="12" r="9.500" fill="url(#p1)"/><path d="M12 2.500a9.500 9.500 0 0 1 9.300 7.600C19 7.300 15.700 5.800 12 5.800S5 7.300 2.700 10.100A9.500 9.500 0 0 1 12 2.500z" ${HI}/>
     <path d="M12 6.800v7.200" stroke="#fff" stroke-width="2.600" stroke-linecap="round"/><path d="M8 11.600l4 4.100 4-4.100" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M7.500 18.200h9" stroke="#fff" stroke-width="2.200" stroke-linecap="round"/>`,
+  kpi: () => `<defs>${G('k1', '#ffe58a', '#e8a317')}${G('k2', '#9be7b0', '#1b9a4a')}</defs>
+    <rect x="2.500" y="13" width="4.600" height="8.500" rx="1.200" fill="url(#k2)"/><rect x="9.700" y="9.500" width="4.600" height="12" rx="1.200" fill="url(#k2)"/><rect x="16.900" y="6" width="4.600" height="15.500" rx="1.200" fill="url(#k2)"/>
+    <rect x="2.500" y="13" width="4.600" height="2.200" rx="1" ${HI}/><rect x="9.700" y="9.500" width="4.600" height="2.200" rx="1" ${HI}/><rect x="16.900" y="6" width="4.600" height="2.200" rx="1" ${HI}/>
+    <path d="M12 1.200l1.900 3.900 4.200.6-3 3 .7 4.200L12 10.900l-3.800 2 .7-4.200-3-3 4.200-.6z" fill="url(#k1)" transform="translate(0 -.4) scale(.9) translate(1.2 .4)"/>`,
   matlab: () => `<defs>${G('m1', '#ffb36b', '#d9441c')}${G('m2', '#8fdcff', '#2a62c9')}</defs>
     <path d="M2.500 15.500l7-3.800 5 2.600 7-3.800v6.200l-7 3.800-5-2.600-7 3.800z" fill="url(#m2)"/><path d="M2.500 15.500l7-3.800 5 2.600 7-3.800" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1"/>
     <path d="M2.500 9.500c3-1 4.500-6.500 7-6.500s3.500 6 6 6 4 -3 6-3.500v4.500c-2 .5-3.500 3.500-6 3.500s-3.500-6-6-6-4 5.500-7 6.500z" fill="url(#m1)"/><path d="M2.500 9.500c3-1 4.500-6.500 7-6.500s3.500 6 6 6 4-3 6-3.500" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1"/>
@@ -62,15 +66,16 @@ const ICON3D = {
 };
 const svg3 = name => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i3d'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = ICON3D[name]?.() || ''; return s; };
 const ROUTES = [
-  { id: 'dashboard', label: 'Dashboard', title: 'Dashboard', icon: 'dash', load: () => import('./views/dashboard.js?v=202612071914') },
-  { id: 'entry', label: 'Data Entry', title: 'Data Entry & Import', icon: 'entry', load: () => import('./views/entry.js?v=202612071914') },
-  { id: 'users', label: 'Users', title: 'User management', icon: 'users', admin: true, load: () => import('./views/users.js?v=202612071914') },
-  { id: 'matlab', label: 'MATLAB', title: 'MATLAB 3D analysis', icon: 'matlab', load: () => import('./views/matlab.js?v=202612071914') },
-  { id: 'chat', label: 'WhatsApp', title: 'WhatsApp import', icon: 'chat', load: () => import('./views/chat.js?v=202612071914') },
-  { id: 'statistics', label: 'Statistics', title: 'Statistics', icon: 'statistics', load: () => import('./views/statistics.js?v=202612071914') },
-  { id: 'reports', label: 'Reports', title: 'Weekly Report', icon: 'rep', load: () => import('./views/reports.js?v=202612071914') },
-  { id: 'updates', label: 'App updates', title: 'App updates', icon: 'upd', load: () => import('./views/updates.js?v=202612071914') },
-  { id: 'settings', label: 'Settings', title: 'Settings', icon: 'gear', load: () => import('./views/settings.js?v=202612071914') },
+  { id: 'dashboard', label: 'Dashboard', title: 'Dashboard', icon: 'dash', load: () => import('./views/dashboard.js?v=202612071933') },
+  { id: 'entry', label: 'Data Entry', title: 'Data Entry & Import', icon: 'entry', load: () => import('./views/entry.js?v=202612071933') },
+  { id: 'users', label: 'Users', title: 'User management', icon: 'users', admin: true, load: () => import('./views/users.js?v=202612071933') },
+  { id: 'kpis', label: 'KPIs', title: 'Best Practice KPIs', icon: 'kpi', load: () => import('./views/kpis.js?v=202612071933') },
+  { id: 'matlab', label: 'MATLAB', title: 'MATLAB 3D analysis', icon: 'matlab', load: () => import('./views/matlab.js?v=202612071933') },
+  { id: 'chat', label: 'WhatsApp', title: 'WhatsApp import', icon: 'chat', load: () => import('./views/chat.js?v=202612071933') },
+  { id: 'statistics', label: 'Statistics', title: 'Statistics', icon: 'statistics', load: () => import('./views/statistics.js?v=202612071933') },
+  { id: 'reports', label: 'Reports', title: 'Weekly Report', icon: 'rep', load: () => import('./views/reports.js?v=202612071933') },
+  { id: 'updates', label: 'App updates', title: 'App updates', icon: 'upd', load: () => import('./views/updates.js?v=202612071933') },
+  { id: 'settings', label: 'Settings', title: 'Settings', icon: 'gear', load: () => import('./views/settings.js?v=202612071933') },
 ];
 let idleT;
 function idleReset() { clearTimeout(idleT); idleT = setTimeout(signOut, (window.bpmPrefs?.get().idle || CFG.IDLE_LOGOUT_MINUTES || 15) * 60000); }
@@ -181,7 +186,7 @@ let updTimer;
 async function watchUpdates() {
   const check = async () => {
     try {
-      const U = await import('./views/updates.js?v=202612071914'); const v = await U.latestWeb(); const box = $('#banner'); box.querySelector('.updbar')?.remove();
+      const U = await import('./views/updates.js?v=202612071933'); const v = await U.latestWeb(); const box = $('#banner'); box.querySelector('.updbar')?.remove();
       if (v && v > U.runningWeb()) box.append(h('div', { class: 'demo updbar' }, 'A new version of BP Master is available. ', h('button', { class: 'btn sm', onclick: e => U.applyWeb(e.currentTarget) }, 'Update now')));
     } catch { }
   };
@@ -190,7 +195,7 @@ async function watchUpdates() {
 export async function init() {
   // Launch-time self-update: if a newer website version is deployed, load it before the sign-in screen (once per minute at most, so it can never loop)
   try {
-    const U = await import('./views/updates.js?v=202612071914'); const last = Number(sessionStorage.getItem('bpm_autoupd') || 0);
+    const U = await import('./views/updates.js?v=202612071933'); const last = Number(sessionStorage.getItem('bpm_autoupd') || 0);
     if (Date.now() - last > 60000) { const v = await Promise.race([U.latestWeb(), new Promise((_, no) => setTimeout(no, 4000))]); if (v && v > U.runningWeb()) { sessionStorage.setItem('bpm_autoupd', String(Date.now())); await U.applyWeb(); return; } }
   } catch { }
   S.reg = await (await fetch('modules.json')).json();

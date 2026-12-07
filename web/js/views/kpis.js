@@ -1,0 +1,48 @@
+// KPIs tab: Best Practice monthly scorecard (audit compliance 40%, pond survival 20%, hatch rate 20%, pond/egg efficiency 20%), stars 1 to 5.
+import { h, clear } from '../util.js?v=202612071933';
+import { lineChart } from '../charts.js?v=202612071933';
+import { WEIGHTS, BANDS, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail } from '../kpi.js?v=202612071933';
+const NAMES = { audit: 'Audit compliance', survival: 'Pond survival', hatch: 'Hatch rate', eff: 'Pond / egg efficiency' };
+const WHY = { audit: 'Audits conducted ÷ audits expected (active audits only)', survival: 'Fish recounted ÷ fish stocked', hatch: 'Hatch rate from the hatch-rate file', eff: 'Pond / egg efficiency from the efficiency file' };
+const mlabel = m => new Date(m + '-01T00:00:00Z').toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const fv = (k, v) => v == null ? '–' : k === 'eff' ? v.toFixed(2) : v.toFixed(1) + '%';
+const cls = n => n == null ? '' : n >= 4 ? 'good' : n >= 3 ? '' : 'bad';
+export async function render({ view }) {
+  const cfg = loadCfg(); let month = null, c = null;
+  const top = h('div', {}), body = h('div', {});
+  const draw = async () => {
+    clear(body); body.append(h('div', { class: 'empty' }, 'Calculating…'));
+    try { await load(cfg); } catch (e) { clear(body); body.append(h('p', { class: 'muted' }, 'Could not load the data: ' + e.message)); return; }
+    c = compute(cfg); const months = c.months.slice(-12); if (!month || !months.includes(month)) month = months.at(-1);
+    clear(body);
+    if (!months.length) { body.append(h('div', { class: 'card' }, h('p', { class: 'muted' }, 'No monthly data yet. Import the audit and survival files on the Data Entry tab, or tick audits as active below.'))); }
+    else {
+      const s = scoreMonth(cfg, c, month), sel = h('select', { 'aria-label': 'Month' }, ...months.slice().reverse().map(m => h('option', { value: m }, mlabel(m))));
+      sel.value = month; sel.onchange = () => { month = sel.value; draw(); };
+      const rows = Object.keys(WEIGHTS).map(k => { const pending = s.v[k] == null; return h('tr', {}, h('td', {}, h('b', {}, NAMES[k]), h('div', { class: 'muted small' }, WHY[k])), h('td', {}, WEIGHTS[k] + '%'), h('td', {}, pending ? h('span', { class: 'muted' }, k === 'hatch' || k === 'eff' ? 'Waiting for file' : 'No data') : fv(k, s.v[k])), h('td', { class: cls(s.st[k]), style: 'letter-spacing:2px;white-space:nowrap' }, starText(s.st[k])), h('td', {}, pending ? '–' : (s.st[k] * WEIGHTS[k] / s.wsum).toFixed(2) + ' of ' + (5 * WEIGHTS[k] / s.wsum).toFixed(2))); });
+      body.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', {}, 'Scorecard'), h('span', { class: 'sp' }), sel),
+        h('div', { class: 'kpis' }, h('div', { class: 'kpi' }, h('div', { class: 'v' }, s.total == null ? '–' : s.total.toFixed(1) + ' / 5'), h('div', { class: 'l' }, 'Overall rating, ' + mlabel(month))), h('div', { class: 'kpi' }, h('div', { class: 'v', style: 'letter-spacing:2px' }, starText(s.total)), h('div', { class: 'l' }, 'Stars')), h('div', { class: 'kpi' }, h('div', { class: 'v' }, s.total == null ? '–' : (s.total / 5 * 100).toFixed(0) + '%'), h('div', { class: 'l' }, 'Of the maximum score'))),
+        h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ...['KPI', 'Weight', 'Result', 'Rating', 'Points'].map(x => h('th', {}, x)))), h('tbody', {}, ...rows,
+          h('tr', {}, h('td', {}, h('b', {}, 'Total')), h('td', {}, '100%'), h('td', {}), h('td', { style: 'letter-spacing:2px' }, starText(s.total)), h('td', {}, s.total == null ? '–' : s.total.toFixed(2) + ' of 5.00'))))),
+        s.wsum < 100 ? h('p', { class: 'muted' }, `Scored on the ${s.wsum}% of the weight that has data. KPIs waiting for their file are left out and the rest are scaled up; they count automatically once the data is imported.`) : null));
+      const lbl = months.map(mlabel), tot = months.map(m => scoreMonth(cfg, c, m).total);
+      body.append(h('div', { class: 'card' }, h('h3', {}, 'Monthly trend'), lineChart({ title: 'Overall rating by month (stars out of 5)', labels: lbl, series: [{ name: 'Overall', values: tot.map(v => v == null ? null : +v.toFixed(2)) }], yTitle: 'Stars', min: 0, max: 5 }),
+        h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, h('th', {}, 'Month'), ...Object.keys(WEIGHTS).map(k => h('th', {}, NAMES[k])), h('th', {}, 'Overall'))),
+          h('tbody', {}, ...months.slice().reverse().map(m => { const x = scoreMonth(cfg, c, m); return h('tr', { style: 'cursor:pointer', onclick: () => { month = m; draw(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, h('td', {}, mlabel(m)), ...Object.keys(WEIGHTS).map(k => h('td', {}, x.v[k] == null ? '–' : fv(k, x.v[k]) + '  ' + x.st[k] + '★')), h('td', {}, x.total == null ? '–' : x.total.toFixed(1) + ' ' + '★')); }))))));
+      const d = auditDetail(cfg, c, month);
+      body.append(h('div', { class: 'card' }, h('h3', {}, 'Audit compliance detail, ' + mlabel(month)), h('p', { class: 'muted' }, 'Tick the audits that are active and set how many are expected each month. An audit counts as conducted for each day it was recorded. Compliance = conducted ÷ expected, and above 100% earns the higher stars.'),
+        h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ...['Active', 'Audit', 'Expected per month', 'Conducted', 'Compliance'].map(x => h('th', {}, x)))),
+          h('tbody', {}, ...d.rows.map(r => { const chk = h('input', { type: 'checkbox', checked: r.active, 'aria-label': 'Active ' + r.label, onchange: () => { cfg.active[r.key] = chk.checked; saveCfg(cfg); draw(); } }), ex = h('input', { type: 'number', min: 0, step: 1, value: r.expected, style: 'width:5em', 'aria-label': 'Expected ' + r.label, onchange: () => { cfg.expected[r.key] = Math.max(0, Number(ex.value) || 0); saveCfg(cfg); draw(); } });
+            return h('tr', { style: r.active ? '' : 'opacity:.55' }, h('td', {}, chk), h('td', {}, r.label), h('td', {}, ex), h('td', {}, r.done), h('td', {}, r.active && r.expected ? (r.done / r.expected * 100).toFixed(0) + '%' : '–')); }),
+            h('tr', {}, h('td', {}), h('td', {}, h('b', {}, 'All active audits')), h('td', {}, d.exp), h('td', {}, d.done), h('td', {}, h('b', {}, d.pct == null ? '–' : d.pct.toFixed(0) + '%')))))),
+        h('p', { class: 'muted' }, 'Expected counts start at 4 a month (weekly) as a placeholder: set the real number for each audit.')));
+    }
+    const basis = h('select', { 'aria-label': 'Pond survival basis', onchange: () => { cfg.basis = basis.value; saveCfg(cfg); draw(); } }, h('option', { value: 'd3' }, 'Day-3 recounts'), h('option', { value: 'lake' }, 'Transfer to lake (terminal)')); basis.value = cfg.basis;
+    const bandBox = k => h('div', { class: 'evidbox' }, h('b', {}, NAMES[k] + ' (' + WEIGHTS[k] + '%)'), h('table', { class: 't' }, h('tbody', {}, ...BANDS[k].rows.map(r => h('tr', {}, h('td', {}, r[2]), h('td', { style: 'letter-spacing:2px' }, '★'.repeat(r[1])))))));
+    body.append(h('div', { class: 'card' }, h('h3', {}, 'Rating rules'), h('div', { class: 'row', style: 'margin-bottom:8px' }, h('span', { class: 'muted' }, 'Pond survival is measured from '), basis),
+      h('div', { class: 'evidence' }, ...Object.keys(BANDS).map(bandBox)),
+      h('p', { class: 'muted' }, 'Survival below 65% (the 60% to 64% gap in the brief) is rated 1 star. Results are calculated per calendar month from the recorded dates.')));
+  };
+  view.append(h('div', { class: 'card' }, h('h2', {}, 'Best Practice KPIs'), h('p', { class: 'muted' }, 'Monthly departmental scorecard: audit compliance 40%, pond survival 20%, hatch rate 20% and pond/egg efficiency 20%, each rated 1 to 5 stars.')), body);
+  draw();
+}
