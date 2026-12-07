@@ -1,10 +1,6 @@
 // WhatsApp chat cleaning: split an exported/pasted chat into messages, remove personal details, route each message to a module and
 // pull out its fields with rules. (The AI extraction in views/chat.js is used on top of this, and these rules are the fallback.)
-<<<<<<< HEAD
 import { pondCanon } from './engine.js?v=202612071905';
-=======
-import { pondCanon } from './engine.js?v=202612071905';
->>>>>>> 5a3f432 (MATLAB tab: six interactive 3D analyses (response surfaces, pond-by-week mesh, hapa mesh) with objective, formulas, results and .m script export; bundled 3D library)
 const pad = n => String(n).padStart(2, '0');
 // "[12/06/2026, 14:32:10] Name: text", "12/06/2026, 14:32 - Name: text", "6/12/26, 2:32 PM - Name: text"
 const HEAD = /^[‎‏]?\[?(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp]\.?[Mm]\.?)?\]?\s*(?:-\s*)?(.*)$/;

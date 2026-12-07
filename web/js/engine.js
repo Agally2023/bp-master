@@ -1,9 +1,5 @@
 // Registry-driven import/derive/validate engine. Same rules as the Python report engine.
-<<<<<<< HEAD
 import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612071905';
-=======
-import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612071905';
->>>>>>> 5a3f432 (MATLAB tab: six interactive 3D analyses (response surfaces, pond-by-week mesh, hapa mesh) with objective, formulas, results and .m script export; bundled 3D library)
 
 export const ERR = /^#(REF!|VALUE!|DIV\/0!|N\/A|NAME\?|NUM!|NULL!)$/;
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();

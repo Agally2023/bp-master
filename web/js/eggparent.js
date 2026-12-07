@@ -3,11 +3,7 @@
 //                            Mixed Stages Height (cm), % Stage 1 & 2, % Stage 3 & 4, % Overall Score, Star Rating  (month, week, %, overall and star are live formulas)
 //   "Egg Separation Ratings" Egg Collection Date, Month, Week #, Incubation Rating (1-5), Aqua Best Practice Rating (1-5), Variance (%), Comments
 // Oldest first, newest at the bottom, blue = entered values, black = formulas, title block and key as in the parent.
-<<<<<<< HEAD
 import { derive } from './engine.js?v=202612071905';
-=======
-import { derive } from './engine.js?v=202612071905';
->>>>>>> 5a3f432 (MATLAB tab: six interactive 3D analyses (response surfaces, pond-by-week mesh, hapa mesh) with objective, formulas, results and .m script export; bundled 3D library)
 const X = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const col = i => String.fromCharCode(65 + i);
 const ser = iso => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5 + 25569;

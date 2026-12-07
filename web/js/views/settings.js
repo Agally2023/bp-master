@@ -1,10 +1,5 @@
-<<<<<<< HEAD
 import { h, clear, toast } from '../util.js?v=202612071905';
 import { db } from '../db.js?v=202612071905';
-=======
-import { h, clear, toast } from '../util.js?v=202612071905';
-import { db } from '../db.js?v=202612071905';
->>>>>>> 5a3f432 (MATLAB tab: six interactive 3D analyses (response surfaces, pond-by-week mesh, hapa mesh) with objective, formulas, results and .m script export; bundled 3D library)
 
 const P = () => window.bpmPrefs;
 const CFG = window.BPM_CONFIG || {};
