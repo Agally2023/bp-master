@@ -1,6 +1,6 @@
 // MATLAB tab: interactive 3D surfaces and meshes (rotate, zoom, hover), each with objective, method with formulas, and results. A .m script reproduces each one in desktop MATLAB.
-import { h, clear } from '../util.js?v=202612071905';
-import { ANALYSES, byId, run, equation, matlabScript, fmt } from '../matlab3d.js?v=202612071905';
+import { h, clear } from '../util.js?v=202612071914';
+import { ANALYSES, byId, run, equation, matlabScript, business } from '../matlab3d.js?v=202612071914';
 
 let loading = null;
 const loadPlotly = () => window.Plotly ? Promise.resolve() : (loading ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/plotly-gl3d.min.js'; s.onload = ok; s.onerror = () => { loading = null; no(new Error('3D library could not be loaded')); }; document.head.append(s); }));
@@ -41,26 +41,33 @@ async function plot(box, r, mode) {
     scene: { xaxis: ax(a.xl, xtick || {}), yaxis: ax(a.yl, ytick || {}), zaxis: ax(a.zl), aspectmode: 'manual', aspectratio: { x: 1.3, y: 1.3, z: 0.95 }, camera: { eye: { x: 1.2, y: -1.3, z: 0.8 } } } },
     { displaylogo: false, responsive: true, toImageButtonOptions: { format: 'png', filename: 'bp-master-' + a.id, scale: 2 } });
 }
+const AS_KEY = 'bpm_matlab_assumptions';
+const loadAs = () => { try { return JSON.parse(localStorage.getItem(AS_KEY) || '{}'); } catch { return {}; } };
+const saveAs = a => { try { localStorage.setItem(AS_KEY, JSON.stringify(a)); } catch { } };
 export async function render({ view }) {
-  let cur = ANALYSES[0].id, mode = 'surface', res = null;
-  const list = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }), body = h('div', {});
+  let cur = ANALYSES[0].id, mode = 'surface', res = null; const as = loadAs();
+  const list = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }), body = h('div', {}), score = h('div', {});
   const pick = id => { cur = id; mode = 'surface'; draw(); };
+  const money = (key, label, hint) => { const i = h('input', { type: 'number', min: 0, step: 'any', value: as[key] ?? '', placeholder: 'KES', 'aria-label': label, style: 'width:7em', oninput: () => { as[key] = i.value === '' ? '' : Number(i.value); saveAs(as); drawScore(); } }); return h('label', { class: 'row', title: hint }, h('span', { class: 'muted' }, label + ' '), i); };
+  const drawScore = () => { if (!res || res.short) return; clear(score); score.append(h('table', { class: 't' }, h('tbody', {}, ...business(res, as).map(r => h('tr', {}, h('th', { style: 'text-align:left;white-space:nowrap;vertical-align:top;width:9em' }, r.lens), h('td', {}, r.text)))))); };
   const draw = async () => {
     clear(list); ANALYSES.forEach(a => list.append(h('button', { class: 'btn ' + (a.id === cur ? '' : 'sec'), type: 'button', onclick: () => pick(a.id) }, a.short)));
     const a = byId(cur); clear(body); body.append(h('div', { class: 'empty' }, 'Calculating…'));
     try { res = await run(a); } catch (e) { clear(body); body.append(h('p', { class: 'muted' }, 'This analysis could not run: ' + e.message)); return; }
     clear(body);
-    body.append(h('div', { class: 'card' }, h('h2', {}, a.title), h('h3', {}, 'Objective'), h('p', {}, a.objective)));
+    body.append(h('div', { class: 'card' }, h('h2', {}, a.title), h('p', {}, h('b', {}, 'Objective: '), a.objective)));
     if (res.short) { body.append(h('div', { class: 'card' }, h('p', { class: 'muted' }, `Only ${res.n} usable records: this analysis needs more data (at least 12 records, or 30 for the pond and week mesh). Import the source file on the Data Entry tab and open this again.`))); return; }
     const box = h('div', { style: 'width:100%;height:600px' }), modes = h('div', { class: 'row', style: 'gap:6px' });
     const setModes = () => { clear(modes); [['surface', 'Surface'], ['mesh', 'Mesh'], ...(res.pts ? [['plain', 'Surface only']] : [])].forEach(([k, l]) => modes.append(h('button', { class: 'btn ' + (mode === k ? '' : 'sec'), type: 'button', onclick: () => { mode = k; setModes(); plot(box, res, mode).catch(() => { }); } }, l))); modes.append(h('span', { class: 'sp' }), h('button', { class: 'btn sec', type: 'button', onclick: () => download(`bp-master-${a.id}.m`, matlabScript(res)) }, 'Download MATLAB script (.m)')); };
-    setModes();
-    body.append(h('div', { class: 'card' }, h('h3', {}, 'Method and formulas'), formulas(res)));
-    body.append(h('div', { class: 'card' }, h('h3', {}, 'Interactive 3D plot'), h('p', { class: 'muted' }, 'Drag to rotate, scroll to zoom, hover for values. "Mesh" draws the wire mesh like MATLAB mesh(); "Surface" is surf(). Dots are the real records.'), modes, box));
-    body.append(h('div', { class: 'card' }, h('h3', {}, 'Results'), h('ul', {}, ...res.results.map(t => h('li', {}, t))), h('h3', {}, 'How to use this'), h('p', {}, a.use)));
-    try { await loadPlotly(); await plot(box, res, mode); } catch (e) { clear(box); box.append(h('p', { class: 'muted' }, e.message + '. 3D needs WebGL and the bundled library; the numbers above are still valid.')); }
+    setModes(); drawScore();
+    body.append(h('div', { class: 'card' }, h('h3', {}, 'What it means for the business'), score));
+    body.append(h('div', { class: 'card' }, h('h3', {}, '3D plot'), h('p', { class: 'muted' }, 'Drag to rotate, scroll to zoom, hover for values. Dots are real records.'), modes, box));
+    body.append(h('div', { class: 'card' }, h('h3', {}, 'Statistics'), h('ul', {}, ...res.results.map(t => h('li', {}, t)))));
+    body.append(h('details', { class: 'card' }, h('summary', {}, 'Method and formulas'), formulas(res)));
+    try { await loadPlotly(); await plot(box, res, mode); } catch (e) { clear(box); box.append(h('p', { class: 'muted' }, e.message + '. 3D needs WebGL; the scorecard and statistics are still valid.')); }
   };
-  view.append(h('div', { class: 'card' }, h('h2', {}, '3D statistical analysis (MATLAB style)'),
-    h('p', { class: 'muted' }, 'Six analyses drawn as interactive 3D surfaces and meshes from your own records. Each has an objective, the formulas used, the results and what to do with them. Every analysis can be downloaded as a MATLAB script (.m) that rebuilds the same figure in desktop MATLAB.'), list), body);
+  view.append(h('div', { class: 'card' }, h('h2', {}, '3D analysis for decisions'),
+    h('p', { class: 'muted' }, 'Each analysis shows input, output, profitability, production, the decision, management and the projection, then the 3D surface and the statistics behind it. Prices are yours: enter them once and every KES figure updates.'),
+    h('div', { class: 'row', style: 'gap:16px;flex-wrap:wrap' }, money('v', 'Value of one surviving fry (KES)', 'Selling or transfer value of one fry that survives'), money('c', 'Cost of one stocked fry (KES)', 'Cost of one fry put into a hapa or pond')), h('div', { class: 'mt' }, list)), body);
   draw();
 }
