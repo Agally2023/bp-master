@@ -1,5 +1,10 @@
-import { h, clear, toast, fmtDate } from '../util.js?v=202612070403';
-import { db } from '../db.js?v=202612070403';
+<<<<<<< HEAD
+import { h, clear, toast, fmtDate } from '../util.js?v=202612070438';
+import { db } from '../db.js?v=202612070438';
+=======
+import { h, clear, toast, fmtDate } from '../util.js?v=202612070438';
+import { db } from '../db.js?v=202612070438';
+>>>>>>> b12691c (Forecast: chance the trend is upward and chance each forecast week ends above the latest value)
 
 const ROLES = [['auditor', 'Auditor (enter/import data)'], ['reviewer', 'Reviewer (read only)'], ['admin', 'Administrator']];
 export async function render({ view }) {

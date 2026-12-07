@@ -1,10 +1,17 @@
 // Folder sync: the person picks the OneDrive-synced SharePoint folder once. Sync then reads every Excel workbook in it (sub-folders included),
 // recognises each sheet by the markers in the module registry (sheet name + header row, the same detection as Data entry > Import) and loads the
 // new rows with the app's own importer. A workbook is only re-read when its content changed; re-importing is safe because stored rows are skipped.
-import { openWorkbook } from './xlsx.js?v=202612070403';
-import { detectModules, parseSheet, validate, withHashes, canAcceptHeld, releaseHeld } from './engine.js?v=202612070403';
-import { S, invalidate } from './state.js?v=202612070403';
-import { db } from './db.js?v=202612070403';
+<<<<<<< HEAD
+import { openWorkbook } from './xlsx.js?v=202612070438';
+import { detectModules, parseSheet, validate, withHashes, canAcceptHeld, releaseHeld } from './engine.js?v=202612070438';
+import { S, invalidate } from './state.js?v=202612070438';
+import { db } from './db.js?v=202612070438';
+=======
+import { openWorkbook } from './xlsx.js?v=202612070438';
+import { detectModules, parseSheet, validate, withHashes, canAcceptHeld, releaseHeld } from './engine.js?v=202612070438';
+import { S, invalidate } from './state.js?v=202612070438';
+import { db } from './db.js?v=202612070438';
+>>>>>>> b12691c (Forecast: chance the trend is upward and chance each forecast week ends above the latest value)
 
 // Phones and the Android app have no usable folder picker (and a half-working one hides the file chooser), so they always use the file chooser instead.
 export const supported = () => typeof window.showDirectoryPicker === 'function' && !/Android|iPhone|iPad|BPMasterApp/i.test(navigator.userAgent);

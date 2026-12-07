@@ -1,8 +1,16 @@
-import { h, clear, pct, fmtDate } from '../util.js?v=202612070403';
-import { S, setWeek, setPeriod, currentWeek } from '../state.js?v=202612070403';
-import { MODES, periodize, periodLabel, periodRangeText, currentPeriod } from '../period.js?v=202612070403';
-import { weeksAvailable } from '../analytics.js?v=202612070403';
-import { weekRange } from '../util.js?v=202612070403';
+<<<<<<< HEAD
+import { h, clear, pct, fmtDate } from '../util.js?v=202612070438';
+import { S, setWeek, setPeriod, currentWeek } from '../state.js?v=202612070438';
+import { MODES, periodize, periodLabel, periodRangeText, currentPeriod } from '../period.js?v=202612070438';
+import { weeksAvailable } from '../analytics.js?v=202612070438';
+import { weekRange } from '../util.js?v=202612070438';
+=======
+import { h, clear, pct, fmtDate } from '../util.js?v=202612070438';
+import { S, setWeek, setPeriod, currentWeek } from '../state.js?v=202612070438';
+import { MODES, periodize, periodLabel, periodRangeText, currentPeriod } from '../period.js?v=202612070438';
+import { weeksAvailable } from '../analytics.js?v=202612070438';
+import { weekRange } from '../util.js?v=202612070438';
+>>>>>>> b12691c (Forecast: chance the trend is upward and chance each forecast week ends above the latest value)
 
 // Weekly / Monthly / Daily switch and the period list. `raw` is the loaded data; the list is built from the data re-keyed for the chosen view.
 export function weekPicker(ctx, raw, onChange) {

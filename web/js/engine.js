@@ -1,5 +1,9 @@
 // Registry-driven import/derive/validate engine. Same rules as the Python report engine.
-import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612070403';
+<<<<<<< HEAD
+import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612070438';
+=======
+import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612070438';
+>>>>>>> b12691c (Forecast: chance the trend is upward and chance each forecast week ends above the latest value)
 
 export const ERR = /^#(REF!|VALUE!|DIV\/0!|N\/A|NAME\?|NUM!|NULL!)$/;
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();

@@ -1,7 +1,12 @@
 // Live dashboards: listens to Supabase Realtime (Phoenix websocket) and refreshes only the tables that changed.
 // Changes are batched (a 20,000-row import arrives as one refresh), and the page that is open redraws when it registered a data listener.
-import { S, ensure, invalidate } from './state.js?v=202612070403';
-import { db, isDemo } from './db.js?v=202612070403';
+<<<<<<< HEAD
+import { S, ensure, invalidate } from './state.js?v=202612070438';
+import { db, isDemo } from './db.js?v=202612070438';
+=======
+import { S, ensure, invalidate } from './state.js?v=202612070438';
+import { db, isDemo } from './db.js?v=202612070438';
+>>>>>>> b12691c (Forecast: chance the trend is upward and chance each forecast week ends above the latest value)
 const CFG = window.BPM_CONFIG || {};
 export const live = { state: 'idle', last: 0, count: 0 };
 const emit = () => window.dispatchEvent(new CustomEvent('bpm-live', { detail: live }));

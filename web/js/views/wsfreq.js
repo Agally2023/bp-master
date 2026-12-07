@@ -1,6 +1,12 @@
-import { h, pct } from '../util.js?v=202612070403';
-import { lineChart } from '../charts.js?v=202612070403';
-import { table } from './common.js?v=202612070403';
+<<<<<<< HEAD
+import { h, pct } from '../util.js?v=202612070438';
+import { lineChart } from '../charts.js?v=202612070438';
+import { table } from './common.js?v=202612070438';
+=======
+import { h, pct } from '../util.js?v=202612070438';
+import { lineChart } from '../charts.js?v=202612070438';
+import { table } from './common.js?v=202612070438';
+>>>>>>> b12691c (Forecast: chance the trend is upward and chance each forecast week ends above the latest value)
 
 const COLORS = ['#C0392B', '#CB8306', '#0E812E', '#00BDF0', '#7030A0'];
 // Frequency of non-conformances by incubation (RAS), every week of the year to date: table + one curve per incubation.

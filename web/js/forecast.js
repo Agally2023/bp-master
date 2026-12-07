@@ -1,6 +1,10 @@
 // Forecasting and process control on weekly KPIs: Holt linear-trend forecast with an 80% band, OLS trend (slope, R², t-test),
 // individuals control chart (centre ± 3σ from the average moving range) and the two standard alarm rules (point beyond 3σ, run of 8 on one side).
-import { S, ensure } from './state.js?v=202612070403';
+<<<<<<< HEAD
+import { S, ensure } from './state.js?v=202612070438';
+=======
+import { S, ensure } from './state.js?v=202612070438';
+>>>>>>> b12691c (Forecast: chance the trend is upward and chance each forecast week ends above the latest value)
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
 const sd = a => a.length < 2 ? 0 : Math.sqrt(a.reduce((s, x) => s + (x - mean(a)) ** 2, 0) / (a.length - 1));
@@ -36,12 +40,14 @@ function pTwo(t, df) {
   const q = 0.5 * erfc(z / Math.SQRT2); return Math.min(1, 2 * q);
 }
 function erfc(x) { const z = Math.abs(x), t = 1 / (1 + 0.5 * z), r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277))))))))); return x >= 0 ? r : 2 - r; }
+export const phi = z => 1 - 0.5 * erfc(z / Math.SQRT2);
 export function ols(v) {
   const n = v.length, xs = v.map((_, i) => i), mx = mean(xs), my = mean(v);
   const sxx = xs.reduce((s, x) => s + (x - mx) ** 2, 0), sxy = xs.reduce((s, x, i) => s + (x - mx) * (v[i] - my), 0), b = sxx ? sxy / sxx : 0, a = my - b * mx;
   const res = v.map((y, i) => y - (a + b * i)), sse = res.reduce((s, e) => s + e * e, 0), sst = v.reduce((s, y) => s + (y - my) ** 2, 0);
   const se = n > 2 && sxx ? Math.sqrt(sse / (n - 2) / sxx) : 0, t = se ? b / se : 0;
-  return { slope: b, r2: sst ? 1 - sse / sst : 0, p: n > 2 && se ? pTwo(t, n - 2) : 1 };
+  const p = n > 2 && se ? pTwo(t, n - 2) : 1;
+  return { slope: b, r2: sst ? 1 - sse / sst : 0, p, up: b > 0 ? 1 - p / 2 : p / 2 };   // up = chance the underlying trend is upward
 }
 // Holt's linear exponential smoothing; α, β picked by a small grid search on one-step squared error
 export function holt(v, h = 4) {
@@ -69,5 +75,6 @@ export async function analyse(metric, last = 40, horizon = 4) {
   const v = s.map(x => x.v), tr = ols(v), hl = holt(v, horizon), cc = control(v);
   let y = s.at(-1).y, w = s.at(-1).w; const fl = [];
   for (let k = 0; k < horizon; k++) { w++; if (w > 52) { w = 1; y++; } fl.push(`W${w}`); }
-  return { metric, n: s.length, s, v, labels: s.map(x => `W${x.w}`), flabels: fl, tr, hl, cc };
+  const lastV = v.at(-1), chance = hl.fc.map((x, i) => hl.sigma ? phi((x.f - lastV) / (hl.sigma * Math.sqrt(i + 1))) : (x.f > lastV ? 1 : 0));   // chance each forecast week ends above the latest value
+  return { metric, n: s.length, s, v, chance, labels: s.map(x => `W${x.w}`), flabels: fl, tr, hl, cc };
 }

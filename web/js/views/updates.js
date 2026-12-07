@@ -1,6 +1,12 @@
-import { h, clear, toast } from '../util.js?v=202612070403';
-import { cacheClear } from '../state.js?v=202612070403';
-import { db } from '../db.js?v=202612070403';
+<<<<<<< HEAD
+import { h, clear, toast } from '../util.js?v=202612070438';
+import { cacheClear } from '../state.js?v=202612070438';
+import { db } from '../db.js?v=202612070438';
+=======
+import { h, clear, toast } from '../util.js?v=202612070438';
+import { cacheClear } from '../state.js?v=202612070438';
+import { db } from '../db.js?v=202612070438';
+>>>>>>> b12691c (Forecast: chance the trend is upward and chance each forecast week ends above the latest value)
 const REPO = 'Agally2023/bp-master';
 const WEB = (/[?&]v=(\d+)/.exec(import.meta.url) || [])[1] || 'unknown';
 const UA = navigator.userAgent;
