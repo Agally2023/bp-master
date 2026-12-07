@@ -30,6 +30,8 @@ class DemoDB {
     for (const r of rows) { if (idx.has(r.row_hash)) { if (o.merge && this.user?.role === 'admin') { cur[idx.get(r.row_hash)] = { ...cur[idx.get(r.row_hash)], ...r }; u++; } continue; } idx.set(r.row_hash, cur.length); cur.push({ id: uuid(), ...r }); n++; }
     return { inserted: n, updated: u, skipped: rows.length - n - u };
   }
+  async rangeRows(table, df, from, to) { return (this.t[table] || []).filter(r => !df || (r[df] != null && (from == null || String(r[df]) >= from) && (to == null || String(r[df]) <= to))); }
+  async deleteRows(table, df, from, to) { if (this.user?.role !== 'admin') throw new Error('Only an administrator can overwrite stored data'); const keep = [], gone = []; for (const r of (this.t[table] || [])) (!df || (r[df] != null && (from == null || String(r[df]) >= from) && (to == null || String(r[df]) <= to)) ? gone : keep).push(r); this.t[table] = keep; return gone.length; }
   async batches() { return this.batchesL.slice().reverse(); }
   async recordBatch(b) { if (this.batchesL.some(x => x.module === b.module && x.file_sha256 === b.file_sha256)) return false; this.batchesL.push({ id: uuid(), created_at: new Date().toISOString(), ...b }); return true; }
   async syncFiles() { return { demo: true }; }
@@ -163,6 +165,12 @@ class SupabaseDB {
       const j = await r.json(); n += j.length;
     }
     return merge ? { inserted: n, updated: 0, skipped: rows.length - n, note: 'merged' } : { inserted: n, updated: 0, skipped: rows.length - n };
+  }
+  _rng(df, from, to) { return !df ? '&row_hash=not.is.null' : `&${df}=not.is.null${from != null ? `&${df}=gte.${encodeURIComponent(from)}` : ''}${to != null ? `&${df}=lte.${encodeURIComponent(to)}` : ''}`; }
+  async rangeRows(table, df, from, to) { return this.load(table, this._rng(df, from, to)); }                                  // the rows an overwrite would remove (kept so a failed import can put them back)
+  async deleteRows(table, df, from, to) {
+    if (this.user?.role !== 'admin') throw new Error('Only an administrator can overwrite stored data');
+    const r = await this._f(`/rest/v1/${P}${table}?select=row_hash${this._rng(df, from, to)}`, { method: 'DELETE', headers: { Prefer: 'return=representation' } }); return (await r.json()).length;
   }
   async batches() { return this.load('import_batches', '&order=created_at.desc&limit=50').then(r => r.slice(0, 50)); }
   async recordBatch(b) { try { await this._f(`/rest/v1/${P}import_batches`, { method: 'POST', body: JSON.stringify(b) }); this.pqcLedger('import', `${b.module}`, { module: b.module, file_sha256: b.file_sha256, rows_read: b.rows_read, rows_loaded: b.rows_loaded, filename: b.filename }); return true; } catch (e) { if (/duplicate|unique|409/i.test(e.message)) return false; throw e; } }

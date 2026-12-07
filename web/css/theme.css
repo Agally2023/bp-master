@@ -351,3 +351,5 @@ button:has(>.ic2){display:inline-flex;align-items:center;justify-content:center}
 h2>.ic2,h3>.ic2{color:var(--vf-green-dk,#0e812e);margin-right:8px}
 summary>.ic2{margin-right:6px}
 .row>h2:has(>.ic2),.row>h3:has(>.ic2){flex:1 1 280px;min-width:240px}
+
+input.cell{width:100%;min-width:70px;border:1px solid transparent;background:transparent;padding:2px 4px;font:inherit}input.cell:focus,input.cell:hover{border-color:var(--line);background:#fff}input.cell.edited{border-color:#CB8306;background:#fff7e6}tr.gone td{opacity:.4;text-decoration:line-through}

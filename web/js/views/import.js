@@ -1,12 +1,12 @@
-import { h, clear, num, download } from '../util.js?v=202612071204';
-import { openWorkbook, zipLib } from '../xlsx.js?v=202612071204';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612071204';
-import { modByKey } from '../state.js?v=202612071204';
-import { toast } from '../util.js?v=202612071204';
-import { detectModules, parseSheet, validate, withHashes, canAcceptHeld, releaseHeld } from '../engine.js?v=202612071204';
-import { S, invalidate } from '../state.js?v=202612071204';
-import { db } from '../db.js?v=202612071204';
-import { sha256 } from '../util.js?v=202612071204';
+import { h, clear, num, download } from '../util.js?v=202612071210';
+import { openWorkbook, zipLib } from '../xlsx.js?v=202612071210';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612071210';
+import { modByKey } from '../state.js?v=202612071210';
+import { toast } from '../util.js?v=202612071210';
+import { detectModules, parseSheet, validate, withHashes, canAcceptHeld, releaseHeld } from '../engine.js?v=202612071210';
+import { S, invalidate } from '../state.js?v=202612071210';
+import { db } from '../db.js?v=202612071210';
+import { sha256 } from '../util.js?v=202612071210';
 
 const SEV = { error: 'err', warning: 'warn', info: 'info' };
 // Excel import: drop any number of audit workbooks; every recognised sheet becomes a reviewable card.
@@ -62,7 +62,14 @@ export async function cardFrom(fname, sha, m, spec, parsed) {
   // Rows that failed a check are not dropped: the analyst accepts them as they are, corrects them, or skips them.
   const held = (v.held || []).map(hh => ({ hh, ok: canAcceptHeld(m, hh), mode: hh.kind === 'missing' && canAcceptHeld(m, hh) ? 'accept' : 'skip', edits: {} }));
   const released = () => { const out = [], errs = []; for (const d of held) { if (d.mode === 'skip') continue; const r = releaseHeld(m, d.hh, d.mode === 'edit' ? d.edits : {}); if (r.error) errs.push(`Row ${d.hh.rowNo}: ${r.error}`); else out.push(r); } return { out, errs }; };
-  const refresh = () => { const { out } = released(), n = v.valid.length + out.length; btn.disabled = !n; btn.textContent = `Import ${n.toLocaleString()} rows`; };
+  // Rows that passed can be edited or removed before they are stored (edits.get(i) = typed replacement values, removed = rows left out)
+  const edits = new Map(), removed = new Set(), isAdmin = db.user?.role === 'admin';
+  const validFinal = () => { const out = [], errs = []; v.valid.forEach((x, i) => { if (removed.has(i)) return; const e = edits.get(i); if (!e || !Object.keys(e).length) { out.push(x); return; } const r = releaseHeld(m, { row: x.row, rowNo: x.rowNo, fileNon: x.fileNon }, e); if (r.error) errs.push(`Row ${x.rowNo}: ${r.error}`); else out.push(r); }); return { out, errs }; };
+  const modeSel = h('select', { 'aria-label': 'How to store these rows' },
+    h('option', { value: 'add' }, 'Add new rows only (rows already stored are skipped)'), m.natural ? h('option', { value: 'merge' }, 'Add new rows and update stored rows that match') : null,
+    isAdmin ? h('option', { value: 'dates' }, 'Overwrite: replace stored rows for the dates in this file') : null, isAdmin ? h('option', { value: 'all' }, `Overwrite: replace ALL stored ${m.label} rows with this file`) : null);
+  const refresh = () => { const { out } = released(), n = validFinal().out.length + out.length; btn.disabled = !n; btn.textContent = `${/^(dates|all)$/.test(modeSel.value) ? 'Overwrite with' : 'Import'} ${n.toLocaleString()} rows`; };
+  modeSel.onchange = refresh;
   const reviewBox = !held.length ? null : (() => {
     const keyCols = m.fields.filter(f => !f.derived && !f.virtual && f.type !== 'stages').slice(0, 5);
     const rowsEl = held.map(d => {
@@ -79,23 +86,40 @@ export async function cardFrom(fname, sha, m, spec, parsed) {
   })();
   if (held.length) queueMicrotask(refresh);
   const wrap = h('div', { class: 'imp' });
-  const cols = m.fields.filter(f => !f.derived && !f.virtual && f.type !== 'stages').slice(0, 7);
+  const cols = m.fields.filter(f => !f.derived && !f.virtual && f.type !== 'stages').slice(0, 10);
   wrap.append(h('div', { class: 'row' }, h('h3', {}, m.label), h('span', { class: 'pill' }, `${fname} › ${spec.sheet}`), h('span', { class: 'sp' }),
     h('span', { class: 'pill ok' }, `${v.valid.length.toLocaleString()} valid`), v.rejected ? h('span', { class: 'pill err' }, `${v.rejected} need a decision`) : null, v.pending ? h('span', { class: 'pill info' }, `${v.pending} incomplete (skipped)`) : null),
     h('ul', { class: 'issues' }, v.issues.map(i => h('li', {}, h('span', { class: 'pill ' + SEV[i.severity] }, i.severity), ' ', i.message))),
     reviewBox,
-    v.valid.length ? h('details', {}, h('summary', { class: 'muted' }, 'Preview first rows'), h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, cols.map(f => h('th', {}, f.label)))), h('tbody', {}, v.valid.slice(0, 8).map(r => h('tr', {}, cols.map(f => h('td', {}, r.row[f.name] ?? '')))))))) : null,
-    h('div', { class: 'row mt' }, btn, h('span', { class: 'muted' }, 'Safe to re-run: rows already stored are skipped.')), body);
+    v.valid.length ? (() => {
+      const LIM = 300, shown = v.valid.slice(0, LIM), cnt = h('span', { class: 'muted' });
+      const upd = () => { cnt.textContent = `  ${edits.size ? edits.size + ' edited' : ''}${edits.size && removed.size ? ' · ' : ''}${removed.size ? removed.size + ' removed' : ''}`; refresh(); };
+      const trs = shown.map((x, i) => { const tr = h('tr', {}, h('td', {}, h('input', { type: 'checkbox', title: 'Leave this row out', 'aria-label': `Leave out row ${x.rowNo}`, onchange: e => { e.target.checked ? removed.add(i) : removed.delete(i); tr.classList.toggle('gone', e.target.checked); upd(); } })), h('td', {}, String(x.rowNo)),
+        ...cols.map(f => { const inp = h('input', { type: f.type === 'date' ? 'date' : 'text', value: x.row[f.name] ?? '', 'aria-label': `${f.label}, row ${x.rowNo}`, class: 'cell' }); inp.oninput = () => { const e = edits.get(i) || {}; if (String(inp.value) === String(x.row[f.name] ?? '')) delete e[f.name]; else e[f.name] = inp.value; e && Object.keys(e).length ? edits.set(i, e) : edits.delete(i); inp.classList.toggle('edited', e[f.name] !== undefined); upd(); }; return h('td', {}, inp); })); return tr; });
+      return h('details', {}, h('summary', { class: 'muted' }, `Review and edit rows (${Math.min(LIM, v.valid.length)} of ${v.valid.length.toLocaleString()} shown)`, cnt), h('div', { class: 'muted' }, 'Change any value, or tick a row to leave it out. Calculated columns update by themselves.'), h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, h('th', {}, 'Leave out'), h('th', {}, 'Row'), ...cols.map(f => h('th', {}, f.label)))), h('tbody', {}, trs))));
+    })() : null,
+    h('div', { class: 'row mt' }, h('label', { class: 'muted' }, 'When storing: ', modeSel)),
+    h('div', { class: 'row mt' }, btn, h('span', { class: 'muted' }, 'Add mode is safe to re-run; overwrite asks you to confirm first.')), body);
   btn.onclick = async () => {
     btn.disabled = true; btn.textContent = 'Importing…';
     try {
       const { out, errs } = released(); if (errs.length) { btn.disabled = false; refresh(); body.replaceChildren(h('div', { class: 'err-msg' }, 'Fix or skip these rows first: ' + errs.slice(0, 5).join('; ') + (errs.length > 5 ? ` and ${errs.length - 5} more` : ''))); return; }
-      const recs = await withHashes(m, [...v.valid, ...out]); const r = await db.insert(m.key, recs, { merge: !!m.natural });
+      const vf = validFinal(); if (vf.errs.length) { btn.disabled = false; refresh(); body.replaceChildren(h('div', { class: 'err-msg' }, 'Fix these edited rows first: ' + vf.errs.slice(0, 5).join('; '))); return; }
+      const recs = await withHashes(m, [...vf.out, ...out]), mode = modeSel.value; let gone = 0, r;
+      if (mode === 'dates' || mode === 'all') {
+        const df = m.dateField, ds = recs.map(x => x[df]).filter(Boolean).sort(), from = mode === 'dates' ? ds[0] : null, to = mode === 'dates' ? ds.at(-1) : null;
+        if (mode === 'dates' && !ds.length) throw new Error('These rows have no dates, so there is no date range to overwrite');
+        const old = await db.rangeRows(m.key, mode === 'dates' ? df : null, from, to);
+        const ok = confirm(`${mode === 'all' ? `Replace ALL ${old.length.toLocaleString()} stored ${m.label} rows` : `Replace the ${old.length.toLocaleString()} stored ${m.label} rows dated ${from} to ${to}`} with the ${recs.length.toLocaleString()} rows of this file?\n\nThe replaced rows are removed. This is recorded in the audit log.`);
+        if (!ok) { btn.disabled = false; refresh(); return; }
+        gone = await db.deleteRows(m.key, mode === 'dates' ? df : null, from, to);
+        try { r = await db.insert(m.key, recs, { merge: false }); } catch (e) { await db.insert(m.key, old.map(({ id, ...x }) => x), { merge: false }).catch(() => { }); throw new Error('Nothing was changed: the old rows were put back. ' + e.message); }
+      } else r = await db.insert(m.key, recs, { merge: mode === 'merge' });
       const rejected = v.rejected - out.length;
       const fresh = await db.recordBatch({ module: m.key, filename: `${fname} › ${spec.sheet}`.slice(0, 200), file_sha256: sha + ':' + spec.sheet, rows_read: v.read, rows_loaded: r.inserted, rows_rejected: rejected, issues: v.issues.map(i => ({ s: i.severity, m: i.message })) });
-      await db.audit('import', m.key, sha.slice(0, 12), { rows: r.inserted, skipped: r.skipped, file: fname });
+      await db.audit('import', m.key, sha.slice(0, 12), { rows: r.inserted, skipped: r.skipped, file: fname, mode: modeSel.value, replaced: gone, edited: edits.size, removed: removed.size });
       invalidate(m.key);
-      btn.textContent = 'Imported ✓'; body.replaceChildren(h('div', { class: 'note' }, `${r.inserted.toLocaleString()} new rows stored${r.updated ? ` · ${r.updated.toLocaleString()} existing rows updated` : ''} · ${r.skipped.toLocaleString()} already present and skipped${fresh ? '' : ' · this exact file was imported before'}.`));
+      btn.textContent = 'Imported ✓'; body.replaceChildren(h('div', { class: 'note' }, `${gone ? `${gone.toLocaleString()} old rows replaced by ` : ''}${r.inserted.toLocaleString()} ${gone ? 'rows' : 'new rows'} stored${r.updated ? ` · ${r.updated.toLocaleString()} existing rows updated` : ''} · ${r.skipped.toLocaleString()} already present and skipped${fresh ? '' : ' · this exact file was imported before'}.`));
     } catch (e) { btn.disabled = false; btn.textContent = 'Retry import'; body.replaceChildren(h('div', { class: 'err-msg' }, 'Import failed: ' + e.message)); }
   };
   return wrap;
