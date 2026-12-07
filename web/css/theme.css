@@ -334,3 +334,5 @@ td.redtxt{color:#e00000;font-weight:700}
 @media(max-width:700px){.net-chip{height:44px}.net-pop{right:auto;left:0}}
 
 @media(max-width:520px){.evidence{grid-template-columns:1fr}}
+
+.formula{margin-top:6px;font-size:.82em}.formula summary{cursor:pointer;color:var(--vf-green-dk);font-weight:600}.formula .tbl th{text-align:left;white-space:nowrap;vertical-align:top;padding-right:10px;font-weight:600}.formula .tbl td{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-word}

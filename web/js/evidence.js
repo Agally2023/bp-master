@@ -2,7 +2,7 @@
 //  * p-value  -> bell curve of the test statistic under "no difference"; the rejection zone (alpha 0.05) and the area beyond the observed result are shaded
 //  * rho / tau -> strength-of-relationship scale (-1 to +1) with shaded bands and an illustrative trend line tilted by the value
 //  * IQR / median / lowest / highest -> box-and-whisker plot with the interquartile box shaded
-import * as T from './stats.js?v=202612070352';
+import * as T from './stats.js?v=202612070358';
 const NS = 'http://www.w3.org/2000/svg';
 const el = (t, a = {}, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
 const G = '#0E812E', RD = '#D7263D', GO = '#CB8306', GREY = '#8a948c', TXT = '#444';
@@ -120,7 +120,7 @@ function testOf(t) {                                    // -> { name, kind, stat
   } return null;
 }
 // the real sampling distribution of the test statistic, the 5% rejection zone and the shaded area beyond the value found in the data
-function nullCurve(s) {
+function nullCurve(s, t0) {
   const W = 520, H = 200, m = { l: 44, r: 16, t: 16, b: 38 }, pw = W - m.l - m.r, ph = H - m.t - m.b, two = s.two;
   const pdf = s.kind === 'z' ? DENS.z() : s.kind === 't' ? DENS.t(s.df) : s.kind === 'chi2' ? DENS.chi2(s.df) : DENS.f(s.df, s.df2);
   const upper = s.kind === 'chi2' ? x => 1 - 0 : null; void upper;
@@ -140,6 +140,7 @@ function nullCurve(s) {
   for (const v of two ? [-a, a] : [a]) { const xv = Math.min(X1, Math.max(X0, v)); svg.append(el('line', { x1: x(xv), x2: x(xv), y1: y(0), y2: y(pdf(xv)) - 2, stroke: sig ? RD : '#222', 'stroke-width': 2.2 })); }
   svg.append(el('text', { x: Math.min(W - m.r - 4, x(Math.min(X1, a)) + 5), y: m.t + 8, fill: '#222', 'font-weight': 700, 'text-anchor': x(a) > W * 0.7 ? 'end' : 'start' }, `your data: ${s.stat.toFixed(2)}`));
   svg.append(el('text', { x: m.l + pw / 2, y: H - 6, 'text-anchor': 'middle', fill: '#222', 'font-weight': 700 }, `${s.kind === 'z' ? 'z score' : s.kind === 't' ? 't value' : s.kind === 'chi2' ? 'chi-square value' : 'F value'} (expected spread if there were no effect)`), el('text', { transform: `translate(12,${m.t + ph / 2}) rotate(-90)`, 'text-anchor': 'middle', fill: '#222', 'font-weight': 700 }, 'Likelihood'));
+  if (t0) box.append(formulaBlock(t0, s, pdf, crit));
   return box;
 }
 
@@ -223,6 +224,48 @@ function tableCounts(t) {
   return box;
 }
 
+
+// ---- the formulas behind each curve, with the real numbers of the analysis put in, plus the equivalent Excel formulas so a manual check gives the same figures
+const f4 = v => v == null || !Number.isFinite(v) ? '?' : Math.abs(v) >= 1000 ? v.toFixed(0) : Math.abs(v) < 0.001 && v !== 0 ? v.toExponential(2) : +v.toFixed(4);
+const PDF_TXT = {
+  z: 'f(x) = e^(−x²/2) / √(2π)',
+  t: 'f(x) = Γ((ν+1)/2) / (√(νπ)·Γ(ν/2)) · (1 + x²/ν)^(−(ν+1)/2)',
+  chi2: 'f(x) = x^(k/2−1) · e^(−x/2) / (2^(k/2) · Γ(k/2)),  x > 0',
+  f: 'f(x) = √[ (d₁x)^d₁ · d₂^d₂ / (d₁x + d₂)^(d₁+d₂) ] / (x · B(d₁/2, d₂/2)),  x > 0'
+};
+function formulaLines(t, s) {
+  const r = t.res || {}, A = t.args || [], L = [];
+  const p2 = '2 × P(T > |t|)';
+  switch (t.fn) {
+    case 'spearman': case 'pearson': { const v = t.fn === 'spearman' ? r.rho : r.r, sym = t.fn === 'spearman' ? 'ρ' : 'r';
+      L.push(['Statistic', t.fn === 'spearman' ? 'ρ = Pearson correlation of the RANKS of x and y   (no ties: ρ = 1 − 6Σd² / (n(n²−1)))' : 'r = Σ(x−x̄)(y−ȳ) / √[Σ(x−x̄)² · Σ(y−ȳ)²]'], ['Your data', `n = ${r.n}, ${sym} = ${f4(v)}`],
+        ['Test value', `t = ${sym}·√((n−2)/(1−${sym}²)) = ${f4(v)}·√((${r.n}−2)/(1−${f4(v)}²)) = ${f4(s.stat)},  df = n−2 = ${s.df}`], ['p-value', `p = ${p2} = ${f4(s.p)}`],
+        ['Excel', `${sym} =CORREL(RANK.AVG(x),RANK.AVG(y))  ·  t =${sym}*SQRT((n-2)/(1-${sym}^2))  ·  p =T.DIST.2T(ABS(t),${s.df})`]); break; }
+    case 'linreg': L.push(['Statistic', 'b = Σ(x−x̄)(y−ȳ) / Σ(x−x̄)²,  t = b / SE(b),  df = n−2'], ['Your data', `n = ${r.n}, slope b = ${f4(r.slope)}, SE = ${f4(r.se)}, R² = ${f4(r.r2)}`], ['Test value', `t = ${f4(r.slope)} / ${f4(r.se)} = ${f4(s.stat)}, df = ${s.df}`], ['p-value', `p = ${p2} = ${f4(s.p)}`], ['Excel', `=SLOPE(y,x)  ·  =RSQ(y,x)  ·  p =T.DIST.2T(ABS(t),${s.df})`]); break;
+    case 'welch': L.push(['Statistic', 't = (x̄₁ − x̄₂) / √(s₁²/n₁ + s₂²/n₂),  df = (s₁²/n₁ + s₂²/n₂)² / [ (s₁²/n₁)²/(n₁−1) + (s₂²/n₂)²/(n₂−1) ]'], ['Your data', `x̄₁ = ${f4(r.m1)} (n₁ = ${r.n1}), x̄₂ = ${f4(r.m2)} (n₂ = ${r.n2})`], ['Test value', `t = ${f4(s.stat)}, df = ${f4(s.df)}`], ['p-value', `p = ${p2} = ${f4(s.p)}`], ['Excel', `=T.TEST(range1,range2,2,3)  (two-tailed, unequal variance)`]); break;
+    case 'pairedT': L.push(['Statistic', 't = d̄ / (s_d / √n),  d = after − before,  df = n−1'], ['Your data', `n = ${r.n}, d̄ = ${f4(r.mean)}, s_d = ${f4(r.sd)}`], ['Test value', `t = ${f4(r.mean)} / (${f4(r.sd)} / √${r.n}) = ${f4(s.stat)}, df = ${s.df}`], ['p-value', `p = ${p2} = ${f4(s.p)}`], ['Excel', `=T.TEST(before,after,2,1)`]); break;
+    case 'oneSampleT': L.push(['Statistic', 't = (x̄ − μ₀) / (s / √n),  df = n−1'], ['Your data', `n = ${r.n}, x̄ − μ₀ = ${f4(r.diff)}`], ['Test value', `t = ${f4(s.stat)}, df = ${s.df}`], ['p-value', `p = ${p2} = ${f4(s.p)}`], ['Excel', `=T.TEST(range, array of μ₀, 2, 1)  or  =T.DIST.2T(ABS(t),${s.df})`]); break;
+    case 'mannWhitney': L.push(['Statistic', 'U = R₁ − n₁(n₁+1)/2;  z = (|U − n₁n₂/2| − 0.5) / σ,  σ = √[ n₁n₂/12 · ((N+1) − Σ(t³−t)/(N(N−1))) ]'], ['Your data', `n₁ = ${r.n1}, n₂ = ${r.n2}, U = ${f4(r.U)}`], ['Test value', `z = ${f4(s.stat)}`], ['p-value', `p = 2 × (1 − Φ(|z|)) = ${f4(s.p)}`], ['Excel', `z above, then p =2*(1-NORM.S.DIST(ABS(z),TRUE))`]); break;
+    case 'wilcoxon': case 'wilcoxonPaired': L.push(['Statistic', 'W⁺ = sum of the ranks of the positive differences;  z = (W⁺ − n(n+1)/4 − 0.5·sign) / √[ n(n+1)(2n+1)/24 − Σ(t³−t)/48 ]'], ['Your data', `n (non-zero differences) = ${r.nz}, W⁺ = ${f4(r.W)}, median = ${f4(r.median)}`], ['Test value', `z = ${f4(s.stat)}`], ['p-value', `p = 2 × (1 − Φ(|z|)) = ${f4(s.p)}`], ['Excel', `p =2*(1-NORM.S.DIST(ABS(z),TRUE))`]); break;
+    case 'mannKendall': L.push(['Statistic', 'S = Σ sign(yⱼ − yᵢ) over all pairs i<j;  τ = S / (n(n−1)/2);  z = (S − sign(S)) / √Var(S),  Var(S) = [n(n−1)(2n+5) − Σt(t−1)(2t+5)] / 18'], ['Your data', `n = ${r.n}, S = ${f4(r.S)}, τ = ${f4(r.tau)}`], ['Test value', `z = ${f4(s.stat)}`], ['p-value', `p = 2 × (1 − Φ(|z|)) = ${f4(s.p)}`], ['Excel', `S =SUMPRODUCT(SIGN(...)) over pairs  ·  p =2*(1-NORM.S.DIST(ABS(z),TRUE))`]); break;
+    case 'twoProp': L.push(['Statistic', 'z = (p₁ − p₂) / √[ p̄(1−p̄)(1/n₁ + 1/n₂) ],  p̄ = (k₁+k₂)/(n₁+n₂)'], ['Your data', `p₁ = ${A[0]}/${A[1]} = ${f4(r.p1)}, p₂ = ${A[2]}/${A[3]} = ${f4(r.p2)}`], ['Test value', `z = ${f4(s.stat)}`], ['p-value', `p = 2 × (1 − Φ(|z|)) = ${f4(r.pz)}${r.p !== r.pz ? `  (Fisher exact used for small counts: ${f4(r.p)})` : ''}`], ['Excel', `p =2*(1-NORM.S.DIST(ABS(z),TRUE))`]); break;
+    case 'kruskal': L.push(['Statistic', 'H = [12 / (N(N+1))] · Σ Rᵢ²/nᵢ − 3(N+1), divided by the tie correction 1 − Σ(t³−t)/(N³−N);  Rᵢ = rank sum of group i'], ['Your data', `k = ${r.k} groups, N = ${r.N} records`], ['Test value', `H = ${f4(s.stat)},  df = k−1 = ${s.df}`], ['p-value', `p = P(χ² > H) = ${f4(s.p)}`], ['Excel', `p =CHISQ.DIST.RT(${f4(s.stat)},${s.df})  ·  critical value =CHISQ.INV.RT(0.05,${s.df})`]); break;
+    case 'anova': L.push(['Statistic', 'F = [SSB/(k−1)] / [SSW/(N−k)]'], ['Your data', `k = ${r.k} groups, N = ${r.N} records, η² = ${f4(r.eta2)}`], ['Test value', `F = ${f4(s.stat)},  d₁ = ${s.df}, d₂ = ${s.df2}`], ['p-value', `p = P(F > ${f4(s.stat)}) = ${f4(s.p)}`], ['Excel', `p =F.DIST.RT(${f4(s.stat)},${s.df},${s.df2})  ·  critical value =F.INV.RT(0.05,${s.df},${s.df2})`]); break;
+    case 'chi2Table': L.push(['Statistic', 'χ² = Σ (O − E)² / E,  E = row total × column total / N  (Yates −0.5 on 2×2 tables),  df = (rows−1)(columns−1)'], ['Your data', `N = ${r.N}, ${r.cells} cells`], ['Test value', `χ² = ${f4(s.stat)},  df = ${s.df}`], ['p-value', `p = P(χ² > ${f4(s.stat)}) = ${f4(s.p)}`], ['Excel', `p =CHISQ.DIST.RT(${f4(s.stat)},${s.df})  ·  =CHISQ.TEST(observed,expected)`]); break;
+  }
+  return L;
+}
+function formulaBlock(t, s, pdf, crit) {
+  const d = document.createElement('details'); d.className = 'formula'; const sm = document.createElement('summary'); sm.textContent = 'Formula and values behind this curve'; d.append(sm);
+  const wrap = document.createElement('div'); wrap.className = 'fbody';
+  const rows = formulaLines(t, s);
+  const pdfSub = s.kind === 'z' ? 'f(x) = e^(−x²/2) / √(2π)' : s.kind === 't' ? `ν = ${f4(s.df)}` : s.kind === 'chi2' ? `k = ${s.df}` : `d₁ = ${s.df}, d₂ = ${s.df2}`;
+  rows.push(['Curve (density)', PDF_TXT[s.kind] + (s.kind === 'z' ? '' : `   with ${pdfSub}`)], ['Excel curve', { z: '=NORM.S.DIST(x,FALSE)', t: `=T.DIST(x,${f4(s.df)},FALSE)`, chi2: `=CHISQ.DIST(x,${s.df},FALSE)`, f: `=F.DIST(x,${s.df},${s.df2},FALSE)` }[s.kind] + '   (fill a column of x values and chart f(x))'],
+    ['5% critical value', `${f4(crit)}${s.two ? ' (±)' : ''}`], ['Height of the curve at your value', `f(${f4(s.stat)}) = ${f4(pdf(s.stat))}`]);
+  const tb = document.createElement('table'); tb.className = 'tbl'; for (const [k, v] of rows) { const tr = document.createElement('tr'), a = document.createElement('th'), b = document.createElement('td'); a.textContent = k; b.textContent = v; tr.append(a, b); tb.append(tr); }
+  wrap.append(tb); d.append(wrap); return d;
+}
+
 const labelsFor = (a, k) => { const t = a.table, c = a.chart?.cats; if (t && t.rows.length === k) return t.rows.map(r => String(r[0])); if (c && c.length === k) return c.map(s => String(s).replace(/ \(n=\d+\)$/, '')); if (t && t.rows.length > k) { /* groups with too few records were left out of the test */ } return []; };
 
 const pre = (a, uniq, t) => { const i = uniq.indexOf(t), r = a.table?.rows?.length === uniq.length && /^[^\d]/.test(String(a.table.rows[i][0])) ? String(a.table.rows[i][0]) : ''; return r ? `${r} · ` : `Test ${i + 1} of ${uniq.length} · `; };
@@ -244,7 +287,7 @@ export function evidence(a) {
       else if (t.fn === 'twoProp') g = propsPlot(t);
       else if (t.fn === 'chi2Table') g = tableCounts(t);
       if (g) { if (uniq.length > 1) { const tt = g.querySelector('.chart-title'); if (tt) tt.textContent = pre(a, uniq, t) + tt.textContent; } parts.push(g); shown++; }
-      const s = testOf(t); if (s && curves < 3 && s.p != null) { const k = s.name + s.stat.toFixed(3); if (!used.has(k)) { used.add(k); { const c = nullCurve(s); if (uniq.length > 1) { const tt = c.querySelector('.chart-title'); if (tt) tt.textContent = pre(a, uniq, t) + tt.textContent; } parts.push(c); curves++; } } }
+      const s = testOf(t); if (s && curves < 3 && s.p != null) { const k = s.name + s.stat.toFixed(3); if (!used.has(k)) { used.add(k); { const c = nullCurve(s, t); if (uniq.length > 1) { const tt = c.querySelector('.chart-title'); if (tt) tt.textContent = pre(a, uniq, t) + tt.textContent; } parts.push(c); curves++; } } }
     } catch (e) { console.warn('evidence', a.id, t.fn, e); }
   }
   const rs = []; for (const t of uniq) { if (t.fn === 'spearman' && t.res?.rho != null) rs.push({ label: 'Spearman rho', r: t.res.rho }); if (t.fn === 'mannKendall' && t.res?.tau != null) rs.push({ label: 'Mann-Kendall tau', r: t.res.tau }); if (t.fn === 'pearson' && t.res?.r != null) rs.push({ label: 'Pearson r', r: t.res.r }); }
