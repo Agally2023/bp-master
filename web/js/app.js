@@ -4,6 +4,7 @@ import { db, isDemo } from './db.js?v=202612070951';
 import { S, currentWeek, setWeek } from './state.js?v=202612070951';
 import { weeksAvailable } from './analytics.js?v=202612070951';
 import { ensure, cacheClear } from './state.js?v=202612070951';
+import { initIcons2d } from './icons2d.js?v=202612070901';
 import { startLive } from './realtime.js?v=202612070951';
 import { initNetStatus } from './netstatus.js?v=202612070951';
 
@@ -168,7 +169,7 @@ export async function start() {
   $('#banner').replaceChildren(...(isDemo() ? [h('div', { class: 'demo' }, 'DEMO MODE: nothing is saved or sent anywhere. Connect Supabase in config.js to go live.')] : []));
   db.audit('login', 'session', db.user.id);   // fire and forget: do not make the screen wait for the audit write
   const w = currentWeek(); if (!S.week) S.week = w;
-  buildNav(); route(); idleReset(); watchUpdates(); startLive();
+  buildNav(); route(); idleReset(); watchUpdates(); startLive(); initIcons2d();
 }
 // Offers a one-tap website update when a newer version has been deployed (checked at start, every 15 min and when the app comes back to the foreground)
 let updTimer;

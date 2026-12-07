@@ -6,7 +6,7 @@ const MODEL = Deno.env.get("CHAT_MODEL") || "claude-haiku-5-5";
 const reply = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: CORS });
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  const key = Deno.env.get("ANTHROPIC_API_KEY");
+  const key = (Deno.env.get("ANTHROPIC_API_KEY") || "").trim().replace(/^["']|["']$/g, "");
   if (!key) return reply({ error: "no_key", message: "The ANTHROPIC_API_KEY secret is not set for this function." }, 501);
   let body: any; try { body = await req.json(); } catch { return reply({ error: "bad_json" }, 400); }
   const msgs = (body.messages || []).slice(0, 120), mods = body.modules || [];
@@ -24,7 +24,7 @@ Return ONLY a JSON array: [{"id":"...","module":"key or null","confidence":0.9,"
   const user = `Modules:\n${catalogue}\n\nMessages (id | message date | text):\n${msgs.map((m: any) => `${m.id} | ${m.date} | ${String(m.text).replace(/\s+/g, " ").slice(0, 600)}`).join("\n")}`;
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: MODEL, max_tokens: 8000, system, messages: [{ role: "user", content: user }] }) });
-  if (!r.ok) return reply({ error: "model_error", status: r.status, message: (await r.text()).slice(0, 300) }, 502);
+  if (!r.ok) return reply({ error: "model_error", status: r.status, message: (await r.text()).slice(0, 300) + ` [the function sees a key starting "${key.slice(0, 10)}" with ${key.length} characters; Anthropic API keys start "sk-ant-api"]` }, 502);
   const j = await r.json(), text = (j.content || []).map((c: any) => c.text || "").join("");
   const a = text.indexOf("["), b = text.lastIndexOf("]");
   try { return reply({ results: JSON.parse(text.slice(a, b + 1)) }); } catch { return reply({ error: "unparseable", message: "The model reply could not be read." }, 502); }
