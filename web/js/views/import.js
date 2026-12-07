@@ -1,12 +1,12 @@
-import { h, clear, num, download } from '../util.js?v=202612070438';
-import { openWorkbook, zipLib } from '../xlsx.js?v=202612070438';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612070438';
-import { modByKey } from '../state.js?v=202612070438';
-import { toast } from '../util.js?v=202612070438';
-import { detectModules, parseSheet, validate, withHashes, canAcceptHeld, releaseHeld } from '../engine.js?v=202612070438';
-import { S, invalidate } from '../state.js?v=202612070438';
-import { db } from '../db.js?v=202612070438';
-import { sha256 } from '../util.js?v=202612070438';
+import { h, clear, num, download } from '../util.js?v=202612070901';
+import { openWorkbook, zipLib } from '../xlsx.js?v=202612070901';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612070901';
+import { modByKey } from '../state.js?v=202612070901';
+import { toast } from '../util.js?v=202612070901';
+import { detectModules, parseSheet, validate, withHashes, canAcceptHeld, releaseHeld } from '../engine.js?v=202612070901';
+import { S, invalidate } from '../state.js?v=202612070901';
+import { db } from '../db.js?v=202612070901';
+import { sha256 } from '../util.js?v=202612070901';
 
 const SEV = { error: 'err', warning: 'warn', info: 'info' };
 // Excel import: drop any number of audit workbooks; every recognised sheet becomes a reviewable card.
@@ -52,7 +52,12 @@ export function importPanel(onlyKey) {
 async function sha256Buf(buf) { const d = await crypto.subtle.digest('SHA-256', buf); return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join(''); }
 
 async function card(fname, sha, wb, m, spec) {
-  const rows = await wb.rows(spec.sheet); const parsed = parseSheet(m, spec, rows); const v = validate(m, spec, parsed);
+  const rows = await wb.rows(spec.sheet); const parsed = parseSheet(m, spec, rows);
+  return cardFrom(fname, sha, m, spec, parsed);
+}
+// Same review and import card for any parsed rows (Excel sheets and the WhatsApp tab): validation, rows needing a decision, Import button.
+export async function cardFrom(fname, sha, m, spec, parsed) {
+  const v = validate(m, spec, parsed);
   const body = h('div', {}); const btn = h('button', { class: 'btn', disabled: !v.valid.length }, `Import ${v.valid.length.toLocaleString()} rows`);
   // Rows that failed a check are not dropped: the analyst accepts them as they are, corrects them, or skips them.
   const held = (v.held || []).map(hh => ({ hh, ok: canAcceptHeld(m, hh), mode: hh.kind === 'missing' && canAcceptHeld(m, hh) ? 'accept' : 'skip', edits: {} }));
