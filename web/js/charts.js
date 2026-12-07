@@ -1,6 +1,6 @@
-import { download } from './util.js?v=202612071020';
-import { S } from './state.js?v=202612071020';
-import { periodWord } from './period.js?v=202612071020';
+import { download } from './util.js?v=202612071022';
+import { S } from './state.js?v=202612071022';
+import { periodWord } from './period.js?v=202612071022';
 // Dependency-free SVG charts in the Victory Farms palette.
 // Bars never use red (red is reserved for targets / non-compliance markers): their own palette, in order
 export const BARPAL = ['#0E812E', '#CB8306', '#00BDF0', '#3B6FD4', '#9B59D0', '#14A3A3'];
@@ -62,33 +62,18 @@ function finish(c, o) {
   if (o.series.length > 1 || o.legend) { const lg = document.createElement('div'); lg.className = 'legend'; o.series.forEach((s, i) => { const sp = document.createElement('span'); const sw = document.createElement('i'); sw.style.background = s.color || PAL[i % PAL.length]; sp.append(sw, s.name); lg.append(sp); }); wrap.append(lg); }
   return wrap;
 }
-// Smooth monotone-cubic path through the points (no overshoot, so a curve never dips below or above its data)
-function smooth(pts) {
-  const n = pts.length; if (!n) return ''; if (n === 1) return `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
-  const dx = [], dy = [], m = [];
-  for (let i = 0; i < n - 1; i++) { dx.push(pts[i + 1][0] - pts[i][0]); dy.push(pts[i + 1][1] - pts[i][1]); m.push(dy[i] / (dx[i] || 1)); }
-  const t = [m[0]]; for (let i = 1; i < n - 1; i++) t.push(m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2); t.push(m[n - 2]);
-  for (let i = 0; i < n - 1; i++) { if (m[i] === 0) { t[i] = t[i + 1] = 0; continue; } const a = t[i] / m[i], b = t[i + 1] / m[i], h = Math.hypot(a, b); if (h > 3) { const k = 3 / h; t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; } }
-  for (let i = 0; i < n; i++) t[i] *= 0.08;   // 0 = straight segments, 1 = fully smooth: a low value keeps the turning points slightly sharp
-  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
-  for (let i = 0; i < n - 1; i++) d += `C${(pts[i][0] + dx[i] / 3).toFixed(1)},${(pts[i][1] + t[i] * dx[i] / 3).toFixed(1)} ${(pts[i + 1][0] - dx[i] / 3).toFixed(1)},${(pts[i + 1][1] - t[i + 1] * dx[i] / 3).toFixed(1)} ${pts[i + 1][0].toFixed(1)},${pts[i + 1][1].toFixed(1)}`;
-  return d;
-}
 export function lineChart(o0) {
   const o = norm(o0), c = frame(o), { svg, m, iw, y, f } = c, n = o.labels.length, x = i => m.l + (n === 1 ? iw / 2 : i * iw / (n - 1));
   o.labels.forEach((l, i) => { if ((n - 1 - i) % c.step === 0) svg.append(el('text', { x: x(i), y: c.H - m.b + 15, 'text-anchor': 'middle', fill: '#444' }, l)); });
   o.series.forEach((s, k) => {
-    const col = o.series.length === 1 ? PAL[0] : (s.color || PAL[k % PAL.length]);   // a single line is always Victory Farms green
-    const segs = []; let cur = null;
-    s.values.forEach((v, i) => { if (v == null || Number.isNaN(v)) { if (!o.joinGaps) cur = null; return; } if (!cur) segs.push(cur = []); cur.push([x(i), y(v)]); });
-    const d = segs.map(smooth).join('');
+    const col = o.series.length === 1 ? PAL[0] : (s.color || PAL[k % PAL.length]); let d = '', pen = false;   // a single line is always Victory Farms green
+    s.values.forEach((v, i) => { if (v == null || Number.isNaN(v)) { if (!o.joinGaps) pen = false; return; } d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
     if (o.area && d) {                       // light shaded area under the line (the PPT biosecurity look); weeks without data are joined, not broken
       const pts = s.values.map((v, i) => v == null || Number.isNaN(v) ? null : [x(i), y(v)]).filter(Boolean);
-      if (pts.length > 1) svg.append(el('path', { d: smooth(pts) + `L${pts.at(-1)[0].toFixed(1)},${y(c.lo).toFixed(1)}L${pts[0][0].toFixed(1)},${y(c.lo).toFixed(1)}Z`, fill: col, 'fill-opacity': 0.16, stroke: 'none' }));
+      if (pts.length > 1) svg.append(el('path', { d: `M${pts[0][0].toFixed(1)},${y(c.lo).toFixed(1)}` + pts.map(q => `L${q[0].toFixed(1)},${q[1].toFixed(1)}`).join('') + `L${pts.at(-1)[0].toFixed(1)},${y(c.lo).toFixed(1)}Z`, fill: col, 'fill-opacity': 0.16, stroke: 'none' }));
     }
-    svg.append(el('path', { d, fill: 'none', stroke: col, 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-    const dots = true, rr = n > 30 ? 1.9 : n > 16 ? 2.3 : 2.8;   // small markers always shown; smaller when there are many points
-    s.values.forEach((v, i) => { if (v == null || Number.isNaN(v)) return; const p = el('circle', { cx: x(i), cy: y(v), r: rr, fill: col, stroke: '#fff', 'stroke-width': 0.6 }); p.append(el('title', {}, `${s.name} · ${o.labels[i]}: ${f(v)}`)); svg.append(p); });
+    svg.append(el('path', { d, fill: 'none', stroke: col, 'stroke-width': 2.4, 'stroke-linejoin': 'round' }));
+    s.values.forEach((v, i) => { if (v == null || Number.isNaN(v)) return; const p = el('circle', { cx: x(i), cy: y(v), r: 3.4, fill: col }); p.append(el('title', {}, `${s.name} · ${o.labels[i]}: ${f(v)}`)); svg.append(p); });
     if (o.valueLabels) s.values.forEach((v, i) => { if (v != null && !Number.isNaN(v)) svg.append(el('text', { x: x(i), y: y(v) - 7, 'text-anchor': 'middle', fill: col, 'font-weight': 700 }, f(v))); });
   });
   return finish(c, o);
@@ -110,7 +95,7 @@ export function barChart(o0) {
   if (o.line) {   // reference line over the bars (e.g. expected days per stage)
     let d = ''; o.line.values.forEach((v, i) => { if (v != null) d += (d ? 'L' : 'M') + (m.l + gw * (i + 0.5)).toFixed(1) + ' ' + y(v).toFixed(1); });
     svg.append(el('path', { d, fill: 'none', stroke: o.line.color || '#FFC000', 'stroke-width': 2.5 }));
-    o.line.values.forEach((v, i) => { if (v != null) svg.append(el('circle', { cx: m.l + gw * (i + 0.5), cy: y(v), r: 2.4, fill: o.line.color || '#FFC000', stroke: '#fff', 'stroke-width': 1 })); });
+    o.line.values.forEach((v, i) => { if (v != null) svg.append(el('circle', { cx: m.l + gw * (i + 0.5), cy: y(v), r: 3, fill: o.line.color || '#FFC000' })); });
     return finish(c, { ...o, legend: true, series: [...o.series, { name: o.line.name, color: o.line.color || '#FFC000' }] });
   }
   return finish(c, o);
