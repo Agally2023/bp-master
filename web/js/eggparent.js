@@ -3,11 +3,7 @@
 //                            Mixed Stages Height (cm), % Stage 1 & 2, % Stage 3 & 4, % Overall Score, Star Rating  (month, week, %, overall and star are live formulas)
 //   "Egg Separation Ratings" Egg Collection Date, Month, Week #, Incubation Rating (1-5), Aqua Best Practice Rating (1-5), Variance (%), Comments
 // Oldest first, newest at the bottom, blue = entered values, black = formulas, title block and key as in the parent.
-<<<<<<< HEAD
-import { derive } from './engine.js?v=202612070438';
-=======
-import { derive } from './engine.js?v=202612070438';
->>>>>>> b12691c (Forecast: chance the trend is upward and chance each forecast week ends above the latest value)
+import { derive } from './engine.js?v=202612070403';
 const X = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const col = i => String.fromCharCode(65 + i);
 const ser = iso => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 864e5 + 25569;

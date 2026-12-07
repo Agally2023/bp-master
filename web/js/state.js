@@ -1,10 +1,5 @@
-<<<<<<< HEAD
-import { db } from './db.js?v=202612070438';
-import { isoWeek, weekRange } from './util.js?v=202612070438';
-=======
-import { db } from './db.js?v=202612070438';
-import { isoWeek, weekRange } from './util.js?v=202612070438';
->>>>>>> b12691c (Forecast: chance the trend is upward and chance each forecast week ends above the latest value)
+import { db } from './db.js?v=202612070403';
+import { isoWeek, weekRange } from './util.js?v=202612070403';
 export const S = { reg: null, week: null, data: {}, loaded: new Set(), listeners: [] };
 export const modByKey = k => S.reg.modules.find(m => m.key === k);
 // Dashboard / report preview download only the columns they read (no row_hash, batch or audit-user ids): about a third less data.

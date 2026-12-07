@@ -1,11 +1,7 @@
 // Automatic SharePoint sync from the browser. The person signs in with their own Microsoft account once (OAuth code + PKCE, read-only Files.Read.All);
 // afterwards the app renews its access silently, lists the Quality Control folder in SharePoint, downloads the workbooks that changed and loads their new rows
 // with the module markers of the registry. No folder to pick, no file to upload. Needs the one-time Entra app registration (see supabase/SYNC_SETUP.md, Option C).
-<<<<<<< HEAD
-import { ingest, sha256Hex } from './folder-sync.js?v=202612070438';
-=======
-import { ingest, sha256Hex } from './folder-sync.js?v=202612070438';
->>>>>>> b12691c (Forecast: chance the trend is upward and chance each forecast week ends above the latest value)
+import { ingest, sha256Hex } from './folder-sync.js?v=202612070403';
 export const DEFAULT_FOLDER = 'https://victoryfarmsltd.sharepoint.com/sites/AquaData/Shared%20Documents/Aqua%20Quality%20Control';
 const SCOPE = 'Files.Read.All offline_access';
 const k = n => 'bpm-ms-' + n, get = n => { try { return localStorage.getItem(k(n)); } catch { return null; } }, set = (n, v) => { try { v == null ? localStorage.removeItem(k(n)) : localStorage.setItem(k(n), v); } catch { } };

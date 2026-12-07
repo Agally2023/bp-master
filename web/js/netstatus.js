@@ -1,14 +1,8 @@
 // Connection status light in the header. Checks, from this device: the network link (OSI 1-3 as the browser reports it), the website, the database and the report service.
 // DNS, TLS and HTTP (layers 3-7) are all exercised by one real request to each, so a failure is reported with the layer that most likely broke.
-<<<<<<< HEAD
-import { h } from './util.js?v=202612070438';
+import { h } from './util.js?v=202612070403';
 const CFG = window.BPM_CONFIG || {};
-import { live } from './realtime.js?v=202612070438';
-=======
-import { h } from './util.js?v=202612070438';
-const CFG = window.BPM_CONFIG || {};
-import { live } from './realtime.js?v=202612070438';
->>>>>>> b12691c (Forecast: chance the trend is upward and chance each forecast week ends above the latest value)
+import { live } from './realtime.js?v=202612070403';
 const SLOW = 1500, TIMEOUT = 9000;
 
 async function timed(url, opt = {}) {

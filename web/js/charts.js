@@ -1,12 +1,6 @@
-<<<<<<< HEAD
-import { download } from './util.js?v=202612070438';
-import { S } from './state.js?v=202612070438';
-import { periodWord } from './period.js?v=202612070438';
-=======
-import { download } from './util.js?v=202612070438';
-import { S } from './state.js?v=202612070438';
-import { periodWord } from './period.js?v=202612070438';
->>>>>>> b12691c (Forecast: chance the trend is upward and chance each forecast week ends above the latest value)
+import { download } from './util.js?v=202612070403';
+import { S } from './state.js?v=202612070403';
+import { periodWord } from './period.js?v=202612070403';
 // Dependency-free SVG charts in the Victory Farms palette.
 // Bars never use red (red is reserved for targets / non-compliance markers): their own palette, in order
 export const BARPAL = ['#0E812E', '#CB8306', '#00BDF0', '#3B6FD4', '#9B59D0', '#14A3A3'];

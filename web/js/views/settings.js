@@ -1,10 +1,5 @@
-<<<<<<< HEAD
-import { h, clear, toast } from '../util.js?v=202612070438';
-import { db } from '../db.js?v=202612070438';
-=======
-import { h, clear, toast } from '../util.js?v=202612070438';
-import { db } from '../db.js?v=202612070438';
->>>>>>> b12691c (Forecast: chance the trend is upward and chance each forecast week ends above the latest value)
+import { h, clear, toast } from '../util.js?v=202612070403';
+import { db } from '../db.js?v=202612070403';
 
 const P = () => window.bpmPrefs;
 const CFG = window.BPM_CONFIG || {};
