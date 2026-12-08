@@ -1,46 +1,62 @@
 // Contribution tab: how much the weekly Best Practice audits add to the company targets, for a day, week, month or year.
-import { h, clear } from '../util.js?v=202612080835';
-import { barChart } from '../charts.js?v=202612080835';
-import { WEIGHTS, loadCfg } from '../kpi.js?v=202612080835';
-import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612080835';
-import { SOP_TARGETS, TNAME } from '../targets-data.js?v=202612080835';
-import { SOPS } from '../sops-data.js?v=202612080835';
+import { h, clear } from '../util.js?v=202612080842';
+import { barChart } from '../charts.js?v=202612080842';
+import { WEIGHTS, AUDITS, loadCfg, saveCfg } from '../kpi.js?v=202612080842';
+import { S } from '../state.js?v=202612080842';
+import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612080842';
+import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612080842';
+import { SOPS } from '../sops-data.js?v=202612080842';
 const N = v => v == null ? '–' : Math.round(v).toLocaleString('en-GB'), P = (v, d = 0) => v == null ? '–' : v.toFixed(d) + '%';
+// Audits that have no SOP in the SOPs list yet but are on the weekly plan: the target each one protects (set from what the audit checks; edit here if the team sees it differently).
+const EXTRA = { workstation_audits: ['hatch'], bottom_rope_audits: ['eggs', 'pond'], hapa_exchanges: ['eggs'], hapa_cov_unaerated: ['eggs'], hapa_cov_aerated: ['eggs'], hapa_stocked: ['eggs'], salt_bath: ['lake', 'pond'], pond_feeding: ['nursery', 'lake'], egg_separation_ratings: ['hatch'], egg_volumetric_jars: ['hatch', 'eggs'], day3_recounts: ['pond', 'lake'], hapa_wash_dispatch: ['eggs'], dirty_hapas: ['hatch'] };
+const tgOf = k => { const set = new Set(EXTRA[k] || []); for (const s0 of SOPS) if (s0.audits.includes(k)) for (const [t] of SOP_TARGETS[s0.id] || []) set.add(t); return [...set]; };
 const MODES = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']];
 const tile = (v, l, sub, cls = '') => h('div', { class: 'kpi' }, h('div', { class: 'v ' + cls }, v), h('div', { class: 'l' }, l), sub ? h('div', { class: 'muted small' }, sub) : null);
 const bar = (pct, ok) => h('div', { class: 'cbar' }, h('i', { style: `width:${Math.max(0, Math.min(100, pct || 0))}%;background:${ok ? '#1b9a4a' : (pct || 0) >= 80 ? '#e8a317' : '#d7263d'}` }));
 export async function render({ view }) {
   const cfg = loadCfg(); let mode = 'week', idx = null; const body = h('div', {}), T = today();
+  const pick = h('details', { class: 'card' }, h('summary', {}, h('b', {}, 'Active audits'), h('span', { class: 'muted' }, ' (tap to choose which audits count)')),
+    h('div', { class: 'chips', style: 'margin-top:8px' }, ...AUDITS.map(([k, , pl]) => { const lab = (S.reg?.modules || []).find(x => x.key === k)?.label || k, days = pl.length === 7 ? 'daily' : pl.length ? pl.length + ' d/wk' : 'not planned';
+      const cb = h('input', { type: 'checkbox', checked: !!cfg.active[k], onchange: () => { cfg.active[k] = cb.checked; saveCfg(cfg); draw(); } }); return h('label', { class: 'chip', style: 'cursor:pointer;display:inline-flex;gap:6px;align-items:center' }, cb, lab, h('span', { class: 'muted small' }, days)); })),
+    h('p', { class: 'muted small' }, 'Planned days come from the Aqua Best Practice weekly activity plan (Week 50). The same list drives the KPIs tab.'));
   const draw = async () => {
     clear(body); body.append(h('div', { class: 'empty' }, 'Calculating…'));
     try { await loadAll(cfg); } catch (e) { clear(body); body.append(h('p', { class: 'muted' }, 'Could not load the data: ' + e.message)); return; }
     const M = model(cfg, T), ps = periods(mode, T); idx = idx == null || idx >= ps.length ? (mode === 'week' ? ps.length - 2 : ps.length - 1) : idx; const p = ps[idx];
     clear(body);
-    if (!M.act.length) { body.append(h('div', { class: 'note' }, 'No audits are marked active. Tick them on the KPIs tab (the four core audits are the default).')); return; }
+    body.append(pick); if (!M.act.length) { body.append(h('div', { class: 'note' }, 'No audits are marked active. Tick them above.')); return; }
     const c = M.compliance(p), a = M.actual(p), tl = M.target(p, 'lake'), lp = tl && a.lake != null ? a.lake / tl * 100 : null, pts = c.pct == null ? null : c.pct / 100 * WEIGHTS.audit;
     const sr = M.rate(p, 'pond'), hr = M.rate(p, 'hatch');
     const nav = h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, ...MODES.map(([k, l]) => h('button', { class: 'btn ' + (k === mode ? '' : 'sec'), type: 'button', onclick: () => { mode = k; idx = null; draw(); } }, l)), h('span', { class: 'sp' }),
       h('button', { class: 'btn sec', type: 'button', disabled: idx === 0, 'aria-label': 'Earlier', onclick: () => { idx--; draw(); } }, '‹'), h('b', {}, p.label + (p.e >= T && p.s < T && mode !== 'day' ? ' (still running)' : '')), h('button', { class: 'btn sec', type: 'button', disabled: idx === ps.length - 1, 'aria-label': 'Later', onclick: () => { idx++; draw(); } }, '›'));
     body.append(h('div', { class: 'card' }, h('h2', {}, 'How the audits contribute to the company targets'), nav,
-      h('div', { class: 'plain' }, h('b', {}, 'In one line: '), `the ${M.act.length} active audits are done once a week. When all of them are done, audit compliance is 100% and that part of the KPI scorecard (${WEIGHTS.audit} of 100 points) is fully earned. Each audit is worth ${M.share.toFixed(0)} points.`)));
+      h('div', { class: 'plain' }, h('b', {}, 'In one line: '), `each active audit is planned on certain days of the week. Audit compliance = days done ÷ days planned, averaged over the ${M.act.length} active audits. At 100% the audit part of the KPI scorecard (${WEIGHTS.audit} of 100 points) is fully earned; each audit is worth ${M.share.toFixed(1)} points.`)));
     // tiles
     body.append(h('div', { class: 'card' }, h('div', { class: 'kpis' },
-      tile(P(c.pct), 'Audit compliance', c.daily ? `${c.done} of ${c.exp} active audits done on this day` : `${c.done} of ${c.exp} audit-weeks done`, c.pct == null ? '' : c.pct >= 100 ? 'good' : c.pct >= 80 ? '' : 'bad'),
+      tile(P(c.pct), 'Audit compliance', `${c.done} of ${c.exp} planned audit-days done`, c.pct == null ? '' : c.pct >= 100 ? 'good' : c.pct >= 80 ? '' : 'bad'),
       tile(pts == null ? '–' : pts.toFixed(1) + ' / ' + WEIGHTS.audit, 'Scorecard points earned', pts == null ? '' : `${pts.toFixed(1)}% of the whole KPI score`),
       tile(P(lp), 'Stock to lake target reached', tl ? `${N(a.lake)} of ${N(tl)} pcs (target to date)` : 'no target set for this period'),
       tile(a.surv == null ? '–' : P(a.surv * 100, 1), 'Survival to the lake', sr ? `target ${P(sr * 100, 1)} · ${(a.surv * 100 - sr * 100 >= 0 ? '+' : '') + (a.surv * 100 - sr * 100).toFixed(1)} pts` : ''),
       tile(a.hatch == null ? '–' : P(a.hatch * 100, 1), 'Hatch rate', hr ? `target ${P(hr * 100, 1)}` : ''))));
     // each audit's contribution
-    body.append(h('div', { class: 'card' }, h('h3', {}, 'What each audit adds'), h('p', { class: 'muted' }, c.daily ? 'Tick = done on this day. Weekly audits can be done on any day of the week.' : 'Done = weeks in this period when the audit was carried out at least once.'),
-      h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Audit', 'Share of audit compliance', 'Points of 100', 'Done', 'Points earned', 'Company targets it supports'].map(x => h('th', {}, x)))),
-        h('tbody', {}, ...M.act.map(k => { const d = c.per[k] || 0, ex = c.daily ? (c.plan.has(k) ? 1 : 0) : c.weeks, tg = [...new Set(SOPS.filter(s => s.audits.includes(k)).flatMap(s => (SOP_TARGETS[s.id] || []).map(x => TNAME[x[0]])))];
-          return h('tr', {}, h('th', {}, M.label(k)), h('td', {}, P(100 / M.act.length, 0)), h('td', {}, M.share.toFixed(1)), h('td', {}, c.daily ? (!c.plan.has(k) ? 'not planned' : d ? '✔' : '✘') : `${d} of ${ex}`), h('td', {}, ex ? (d / ex * M.share).toFixed(1) + ' / ' + M.share.toFixed(1) : '–'), h('td', { class: 'small' }, tg.join(', ') || '–')); }),
-          h('tr', {}, h('th', {}, 'All active audits'), h('td', {}, '100%'), h('td', {}, WEIGHTS.audit), h('td', {}, c.daily ? `${c.done} of ${c.exp}` : `${c.done} of ${c.exp}`), h('td', {}, pts == null ? '–' : pts.toFixed(1) + ' / ' + WEIGHTS.audit), h('td', {})))))));
+    body.append(h('div', { class: 'card' }, h('h3', {}, 'What each audit adds'), h('p', { class: 'muted' }, 'Done = days in this period when the audit was recorded, out of the days it is planned (up to today). Points earned = compliance × the audit\'s share of the 40 points.'),
+      h('div', { class: 'tw', style: 'max-height:none' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Audit', 'Planned days a week', 'Done', 'Compliance', 'Points earned', 'Company targets it supports'].map(x => h('th', {}, x)))),
+        h('tbody', {}, ...M.act.map(k => { const d = c.per[k] || 0, ex = c.pe[k] || 0, sh = c.n ? WEIGHTS.audit / c.n : 0, rt = ex ? d / ex : null, pl = AUDITS.find(x => x[0] === k)?.[2].length || 0, tg = tgOf(k).map(t => TNAME[t]);
+          return h('tr', { style: ex ? '' : 'opacity:.55' }, h('th', {}, M.label(k)), h('td', {}, pl === 7 ? 'daily' : pl || '–'), h('td', {}, ex ? `${d} of ${ex}` : 'not planned'), h('td', {}, rt == null ? '–' : P(rt * 100)), h('td', {}, ex ? (rt * sh).toFixed(1) + ' / ' + sh.toFixed(1) : '–'), h('td', { class: 'small' }, tg.join(', ') || '–')); }),
+          h('tr', {}, h('th', {}, 'All active audits'), h('td', {}), h('td', {}, `${c.done} of ${c.exp}`), h('td', {}, h('b', {}, P(c.pct))), h('td', {}, pts == null ? '–' : pts.toFixed(1) + ' / ' + WEIGHTS.audit), h('td', {})))))));
+    // audits against each company target, in percentages
+    const tk = ['eggs', 'ponds', 'lake', 'hatch', 'pond', 'nursery', 'prod'], sup = {};
+    for (const k of M.act) for (const t of tgOf(k)) (sup[t] ||= new Set()).add(k);
+    const mo = p.e.slice(0, 7), reach = { lake: lp, hatch: hr && a.hatch != null ? a.hatch / hr * 100 : null, pond: sr && a.surv != null ? a.surv / sr * 100 : null };
+    const rows = tk.filter(t => sup[t]).map(t => { const ks = [...sup[t]].filter(k => c.pe[k] > 0), cp = ks.length ? ks.reduce((x, k) => x + c.per[k] / c.pe[k], 0) / ks.length * 100 : null, tg = PCS[mo]?.[t];
+      return h('tr', {}, h('th', {}, TNAME[t]), h('td', {}, P(cp)), h('td', {}, reach[t] == null ? (['hatch', 'pond', 'lake'].includes(t) ? '–' : 'not in the app yet') : P(reach[t])), h('td', {}, ((sup[t].size / (M.act.length || 1)) * WEIGHTS.audit).toFixed(1) + ' pts'), h('td', { class: 'small', style: 'white-space:normal;min-width:260px' }, [...sup[t]].map(M.label).join(', '))); });
+    body.append(h('div', { class: 'card' }, h('h3', {}, 'Audits against each company target (' + p.label + ')'), h('p', { class: 'muted' }, 'Targets are from the Monthly targets sheet of the KPI Pull file. "Audit compliance" is the average compliance of the audits that support that target; "Target reached" is the app\'s actual ÷ the target (survival and hatch compare the rate with the target rate). "Audit points" is how much of the 40 audit points those audits carry.'),
+      h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Company target', 'Audit compliance', 'Target reached', 'Audit points', 'Audits that support it'].map(x => h('th', {}, x)))), h('tbody', {}, ...rows)))));
     // week grid heatmap of the last 12 weeks
-    const wks = periods('week', T), cell = (ok, fut) => h('td', { class: fut ? '' : ok ? 'good' : 'poor', style: 'text-align:center;min-width:2.2em' }, fut ? '' : ok ? '✔' : '✘');
-    body.append(h('div', { class: 'card' }, h('h3', {}, 'Did every audit get done each week? (last 12 weeks)'), h('p', { class: 'muted' }, 'Green = done that week. Red = missed. A column that is all green is a week of 100% compliance.'),
-      h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, h('th', {}, 'Audit'), ...wks.map(w => h('th', { style: 'font-size:11px' }, w.label.slice(-3))))),
-        h('tbody', {}, ...M.act.map(k => h('tr', {}, h('th', {}, M.label(k)), ...wks.map(w => { const cc = M.compliance(w); return cell((cc.per[k] || 0) > 0, w.s > T); }))), h('tr', {}, h('th', {}, 'Compliance'), ...wks.map(w => { const cc = M.compliance(w); return h('td', { style: 'text-align:center;font-weight:700' }, cc.pct == null ? '' : cc.pct.toFixed(0) + '%'); })))))));
+    const wks = periods('week', T), cell = (r, fut) => h('td', { class: fut || r == null ? '' : r >= 1 ? 'good' : 'poor', style: 'text-align:center;min-width:2.2em;font-size:11px' }, fut || r == null ? '' : r >= 1 ? '✔' : Math.round(r * 100) + '%');
+    body.append(h('div', { class: 'card' }, h('h3', {}, 'Planned audit days done each week (last 12 weeks)'), h('p', { class: 'muted' }, '✔ = every planned day done. A percentage = share of the planned days that were done. A column that is all ✔ is a week of 100% compliance.'),
+      h('div', { class: 'tw', style: 'max-height:none' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, h('th', {}, 'Audit'), ...wks.map(w => h('th', { style: 'font-size:11px' }, w.label.slice(-3))))),
+        h('tbody', {}, ...M.act.map(k => h('tr', {}, h('th', {}, M.label(k)), ...wks.map(w => { const cc = M.compliance(w); return cell(cc.pe[k] ? cc.per[k] / cc.pe[k] : null, w.s > T); }))), h('tr', {}, h('th', {}, 'Compliance'), ...wks.map(w => { const cc = M.compliance(w); return h('td', { style: 'text-align:center;font-weight:700' }, cc.pct == null ? '' : cc.pct.toFixed(0) + '%'); })))))));
     // trend charts for the selected mode
     const cs = ps.map(x => M.compliance(x)), ts = ps.map(x => { const t = M.target(x, 'lake'), ac = M.actual(x).lake; return t && ac != null ? ac / t * 100 : null; });
     body.append(h('div', { class: 'card' }, h('h3', {}, 'Trend'), h('div', { class: 'grid2' },
@@ -54,10 +70,10 @@ export async function render({ view }) {
         h('div', { class: 'plain' }, `Weeks when every active audit was done had ${Math.abs(d).toFixed(1)} points ${d >= 0 ? 'higher' : 'lower'} survival than weeks when some were missed. This shows that the two move together; it does not prove that the audits caused the difference, because other things change from week to week.`)]
         : h('p', { class: 'muted' }, `Not enough weeks yet to compare (needs at least 3 weeks with all audits done and 3 with some missed; now ${R.full.length} and ${R.part.length}). It fills in as weeks of data are added.`)));
     body.append(h('div', { class: 'card' }, h('h3', {}, 'How to read this page'), h('ul', { class: 'small' },
-      h('li', {}, 'Audit compliance = audits done ÷ audits expected. Each active audit is expected once a week, so a week is 100% when all are done. A month or year adds up its weeks.'),
-      h('li', {}, `Points: audit compliance is ${WEIGHTS.audit}% of the KPI scorecard; with ${M.act.length} audits, each is worth ${M.share.toFixed(1)} points. A daily view shows which audits were done that day.`),
+      h('li', {}, 'Audit compliance = days an audit was recorded ÷ days it is planned in the Week 50 activity plan, up to today, averaged over the active audits. Extra days can push it above 100%.'),
+      h('li', {}, `Points: audit compliance is ${WEIGHTS.audit}% of the KPI scorecard; with ${M.act.length} audits, each is worth ${M.share.toFixed(1)} points. `),
       h('li', {}, 'Target reached = pieces counted at the lake ÷ the monthly target spread evenly over the days (target to date). Rates (survival, hatch) are compared with the month\'s target rate.'),
-      h('li', {}, 'Change which audits are active on the KPIs tab; this page follows the same list.'))));
+      h('li', {}, 'Choose which audits are active under "Active audits" at the top; the KPIs tab follows the same list.'))));
   };
   view.append(body); draw();
 }

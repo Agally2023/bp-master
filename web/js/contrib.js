@@ -1,7 +1,7 @@
 // How much the Best Practice audits contribute to the company targets: compliance and target progress for any day, week, month or year.
-import { S, ensure } from './state.js?v=202612080835';
-import { loadCfg, load as kload, WEIGHTS, plannedOn } from './kpi.js?v=202612080835';
-import { PCS, RATE } from './targets-data.js?v=202612080835';
+import { S, ensure } from './state.js?v=202612080842';
+import { loadCfg, load as kload, WEIGHTS, plannedOn } from './kpi.js?v=202612080842';
+import { PCS, RATE } from './targets-data.js?v=202612080842';
 const D = s => new Date(s + 'T00:00:00Z'), I = d => d.toISOString().slice(0, 10), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return I(d); };
 export const mondayOf = s => { const d = D(s), n = d.getUTCDay() || 7; return add(s, 1 - n); };
 export const weekNo = s => { const d = D(add(mondayOf(s), 3)), y = d.getUTCFullYear(); return { y, w: Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7) }; };
@@ -27,11 +27,12 @@ export function model(cfg, T = today()) {
   const lake = (S.data.transfer_to_lake || []).map(r => ({ d: String(r.date_stocked_to_lake || '').slice(0, 10), a: num(r.pcs_to_lake), b: num(r.pcs_stocked), h: num(r.hatch_rate) })).filter(r => r.d.length === 10);
   const label = k => S.reg.modules.find(m => m.key === k)?.label || k;
   const weeksIn = p => { const w = []; for (let m = mondayOf(p.s); m <= p.e; m = add(m, 7)) { const th = add(m, 3); if (th >= p.s && th <= p.e && m <= T) w.push(m); } return w; };
+  // Compliance = days an audit was recorded ÷ days it is planned (Week 50 plan weekdays), up to today. Extra days count too, so it can pass 100%.
   const compliance = p => {
-    const n = act.length; if (!n) return { n, exp: 0, done: 0, pct: null, per: {} };
-    if (p.s === p.e) { const wd = D(p.s).getUTCDay() || 7, pl = act.filter(k => plannedOn(k, wd)), per = Object.fromEntries(act.map(k => [k, day[k].has(p.s) ? 1 : 0])); const done = pl.reduce((s, k) => s + per[k], 0); return { n: pl.length, exp: pl.length, done, pct: pl.length ? done / pl.length * 100 : null, per, daily: true, plan: new Set(pl) }; }
-    const W = weeksIn(p), per = Object.fromEntries(act.map(k => [k, W.filter(m => wk[k].has(m)).length])), exp = n * W.length, done = act.reduce((s, k) => s + per[k], 0);
-    return { n, exp, done, pct: exp ? done / exp * 100 : null, per, weeks: W.length };
+    const pe = {}, per = {}; let e = 0, dn = 0;
+    for (const k of act) { let x = 0, y = 0; for (let d = p.s; d <= p.e && d <= T; d = add(d, 1)) { if (plannedOn(k, D(d).getUTCDay() || 7)) x++; if (day[k].has(d)) y++; } pe[k] = x; per[k] = y; }
+    const used = act.filter(k => pe[k] > 0); used.forEach(k => { e += pe[k]; dn += per[k]; });
+    return { n: used.length, exp: e, done: dn, pct: used.length ? used.reduce((t, k) => t + per[k] / pe[k], 0) / used.length * 100 : null, per, pe, daily: p.s === p.e, plan: new Set(used), weeks: weeksIn(p).length };
   };
   const target = (p, key) => { let t = 0, any = false; for (let d = p.s; d <= p.e && d <= T; d = add(d, 1)) { const v = PCS[d.slice(0, 7)]?.[key]; if (v != null) { t += v / dim(d.slice(0, 7)); any = true; } } return any ? t : null; };
   const actual = p => { const r = lake.filter(x => x.d >= p.s && x.d <= p.e), a = r.reduce((s, x) => s + (x.a || 0), 0), pairs = r.filter(x => x.a > 0 && x.b > 0 && x.a <= x.b * 1.05), sb = pairs.reduce((s, x) => s + x.b, 0), hr = r.filter(x => x.h > 0).map(x => x.h <= 1.5 ? x.h : x.h / 100);
@@ -43,5 +44,5 @@ export function model(cfg, T = today()) {
     const mx = rows.reduce((s, r) => s + r.c, 0) / (rows.length || 1), my = rows.reduce((s, r) => s + r.s, 0) / (rows.length || 1);
     const sxy = rows.reduce((s, r) => s + (r.c - mx) * (r.s - my), 0), sxx = rows.reduce((s, r) => s + (r.c - mx) ** 2, 0), syy = rows.reduce((s, r) => s + (r.s - my) ** 2, 0);
     return { rows, full, part, fAvg: full.length ? avg(full) : null, pAvg: part.length ? avg(part) : null, r: sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : null, avgStocked: rows.length ? rows.reduce((s, r) => s + r.b, 0) / rows.length : 0 }; })();
-  return { act, label, compliance, target, actual, rate, rel, weeksIn, share: act.length ? WEIGHTS.audit / act.length : 0 };
+  return { act, label, compliance, target, actual, rate, rel, weeksIn, share: act.length ? WEIGHTS.audit / act.length : 0, sup: k => k };
 }
