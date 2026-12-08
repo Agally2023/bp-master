@@ -1,10 +1,10 @@
 // Contribution tab: how much the weekly Best Practice audits add to the company targets, for a day, week, month or year.
-import { h, clear } from '../util.js?v=202612080720';
-import { barChart } from '../charts.js?v=202612080720';
-import { WEIGHTS, loadCfg } from '../kpi.js?v=202612080720';
-import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612080720';
-import { SOP_TARGETS, TNAME } from '../targets-data.js?v=202612080720';
-import { SOPS } from '../sops-data.js?v=202612080720';
+import { h, clear } from '../util.js?v=202612080835';
+import { barChart } from '../charts.js?v=202612080835';
+import { WEIGHTS, loadCfg } from '../kpi.js?v=202612080835';
+import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612080835';
+import { SOP_TARGETS, TNAME } from '../targets-data.js?v=202612080835';
+import { SOPS } from '../sops-data.js?v=202612080835';
 const N = v => v == null ? '–' : Math.round(v).toLocaleString('en-GB'), P = (v, d = 0) => v == null ? '–' : v.toFixed(d) + '%';
 const MODES = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']];
 const tile = (v, l, sub, cls = '') => h('div', { class: 'kpi' }, h('div', { class: 'v ' + cls }, v), h('div', { class: 'l' }, l), sub ? h('div', { class: 'muted small' }, sub) : null);
@@ -33,8 +33,8 @@ export async function render({ view }) {
     // each audit's contribution
     body.append(h('div', { class: 'card' }, h('h3', {}, 'What each audit adds'), h('p', { class: 'muted' }, c.daily ? 'Tick = done on this day. Weekly audits can be done on any day of the week.' : 'Done = weeks in this period when the audit was carried out at least once.'),
       h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Audit', 'Share of audit compliance', 'Points of 100', 'Done', 'Points earned', 'Company targets it supports'].map(x => h('th', {}, x)))),
-        h('tbody', {}, ...M.act.map(k => { const d = c.per[k] || 0, ex = c.daily ? 1 : c.weeks, tg = [...new Set(SOPS.filter(s => s.audits.includes(k)).flatMap(s => (SOP_TARGETS[s.id] || []).map(x => TNAME[x[0]])))];
-          return h('tr', {}, h('th', {}, M.label(k)), h('td', {}, P(100 / M.act.length, 0)), h('td', {}, M.share.toFixed(1)), h('td', {}, c.daily ? (d ? '✔' : '✘') : `${d} of ${ex}`), h('td', {}, ex ? (d / ex * M.share).toFixed(1) + ' / ' + M.share.toFixed(1) : '–'), h('td', { class: 'small' }, tg.join(', ') || '–')); }),
+        h('tbody', {}, ...M.act.map(k => { const d = c.per[k] || 0, ex = c.daily ? (c.plan.has(k) ? 1 : 0) : c.weeks, tg = [...new Set(SOPS.filter(s => s.audits.includes(k)).flatMap(s => (SOP_TARGETS[s.id] || []).map(x => TNAME[x[0]])))];
+          return h('tr', {}, h('th', {}, M.label(k)), h('td', {}, P(100 / M.act.length, 0)), h('td', {}, M.share.toFixed(1)), h('td', {}, c.daily ? (!c.plan.has(k) ? 'not planned' : d ? '✔' : '✘') : `${d} of ${ex}`), h('td', {}, ex ? (d / ex * M.share).toFixed(1) + ' / ' + M.share.toFixed(1) : '–'), h('td', { class: 'small' }, tg.join(', ') || '–')); }),
           h('tr', {}, h('th', {}, 'All active audits'), h('td', {}, '100%'), h('td', {}, WEIGHTS.audit), h('td', {}, c.daily ? `${c.done} of ${c.exp}` : `${c.done} of ${c.exp}`), h('td', {}, pts == null ? '–' : pts.toFixed(1) + ' / ' + WEIGHTS.audit), h('td', {})))))));
     // week grid heatmap of the last 12 weeks
     const wks = periods('week', T), cell = (ok, fut) => h('td', { class: fut ? '' : ok ? 'good' : 'poor', style: 'text-align:center;min-width:2.2em' }, fut ? '' : ok ? '✔' : '✘');

@@ -1,6 +1,7 @@
 // Best Practice KPIs, calculated monthly for departmental scorecards.
 // Audit compliance 40% | Pond survival 20% | Hatch rate 20% | Pond/egg efficiency 20%. Each KPI is turned into 1 to 5 stars with the bands below.
-import { S, ensure } from './state.js?v=202612080720';
+import { db } from './db.js?v=202612080835';
+import { S, ensure } from './state.js?v=202612080835';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 export const WEIGHTS = { audit: 40, survival: 20, hatch: 20, eff: 20 };
@@ -13,24 +14,38 @@ export const BANDS = {
 };
 export const stars = (kpi, v) => v == null ? null : BANDS[kpi].rows.find(r => v >= r[0])[1];
 export const starText = n => n == null ? '–' : '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
-// audits that can count towards compliance: the "active" ones are chosen on the page (default: the four core audits)
-export const AUDITS = [['workstation_audits', true], ['biosecurity_audits', true], ['bottom_rope_audits', true], ['stocking_audits', true], ['fry_transfers', false], ['egg_separation_ratings', false], ['egg_volumetric_jars', false], ['egg_disinfection', false], ['egg_viability', false], ['fry_culling', false], ['broodstock_density', false], ['pond_feeding', false], ['sex_reversal_feed', false], ['hapa_cov_unaerated', false], ['hapa_cov_aerated', false], ['do_temp_drone', false], ['do_temp_mis_truck', false]];
+// Audits that count towards compliance, from the Aqua Best Practice weekly activity plan (Week 50, 2026): [form, counts by default, planned weekdays 1=Mon..7=Sun].
+const ALLD = [1, 2, 3, 4, 5, 6, 7], MWF = [1, 3, 5];
+export const AUDITS = [
+  ['workstation_audits', true, ALLD], ['biosecurity_audits', true, ALLD], ['stocking_audits', true, ALLD], ['fry_transfers', true, ALLD], ['day3_recounts', true, ALLD],
+  ['bottom_rope_audits', true, ALLD], ['hapa_exchanges', true, ALLD], ['pond_flips', true, ALLD], ['salt_bath', true, ALLD], ['parasitology_samples', true, ALLD],
+  ['egg_disinfection', true, ALLD], ['egg_viability', true, ALLD], ['egg_volumetric_jars', true, ALLD], ['egg_separation_ratings', true, ALLD],
+  ['do_temp_drone', true, [1, 3, 4, 6]], ['do_temp_mis_truck', true, [1, 3, 4, 6]], ['hapa_cov_unaerated', true, MWF], ['hapa_cov_aerated', true, MWF],
+  ['pond_feeding', true, MWF], ['sex_reversal_feed', true, MWF], ['sr_efficiency', true, [4]],
+  ['fry_culling', false, []], ['broodstock_density', false, []], ['hapa_wash_dispatch', false, []], ['hapa_stocked', false, []], ['dirty_hapas', false, []],
+];
+export const plannedOn = (k, weekday) => (AUDITS.find(a => a[0] === k)?.[2] || []).includes(weekday);
 const KEY = 'bpm_kpi_cfg';
-export function loadCfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { } return { active: Object.fromEntries(AUDITS.map(([k, d]) => [k, c.active?.[k] ?? d])), expected: Object.fromEntries(AUDITS.map(([k]) => [k, c.expected?.[k] ?? 4])), basis: c.basis || 'd3' }; }
+export function loadCfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { } return { active: Object.fromEntries(AUDITS.map(([k, d]) => [k, c.v >= 2 ? (c.active?.[k] ?? d) : d])), expected: Object.fromEntries(AUDITS.map(([k]) => [k, c.v >= 2 ? c.expected?.[k] : undefined])), basis: c.basis || 'd3', v: 2 }; }
 export function saveCfg(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { } }
 const mon = v => v ? String(v).slice(0, 7) : null;
 const dfield = k => S.reg.modules.find(m => m.key === k)?.dateField;
 
 export async function load(cfg) {
-  const need = ['day3_recounts', 'transfer_to_lake', ...AUDITS.filter(([k]) => cfg.active[k]).map(([k]) => k)];
-  await ensure(need, -Infinity, true);
+  await ensure(['day3_recounts', 'transfer_to_lake'], -Infinity, true);
+  // the other audits only need their date column for the last 14 months, so they are not downloaded in full
+  const from = new Date(Date.now() - 430 * 864e5).toISOString().slice(0, 10); S.kpiDates ||= {};
+  await Promise.all(AUDITS.filter(([k]) => cfg.active[k] && k !== 'day3_recounts' && dfield(k)).map(async ([k]) => {
+    if (S.kpiDates[k] && Date.now() - S.kpiDates[k].t < 120000) return; const f = dfield(k);
+    try { S.kpiDates[k] = { t: Date.now(), rows: await db.load(k, `&${f}=gte.${from}`, f) }; } catch { S.kpiDates[k] = { t: Date.now(), rows: S.data[k] || [] }; }
+  }));
 }
 // per-month figures from the loaded tables
 export function compute(cfg) {
   const months = new Set(), aud = {}, surv = {}, hatch = {}, eff = {};
   for (const [k] of AUDITS) {
     const f = dfield(k); if (!f) continue; const byM = {};
-    for (const r of S.data[k] || []) { const m = mon(r[f]); if (m) (byM[m] ||= new Set()).add(String(r[f]).slice(0, 10)); }
+    for (const r of (k === 'day3_recounts' ? S.data[k] : S.kpiDates?.[k]?.rows) || S.data[k] || []) { const m = mon(r[f]); if (m) (byM[m] ||= new Set()).add(String(r[f]).slice(0, 10)); }
     aud[k] = Object.fromEntries(Object.entries(byM).map(([m, s]) => [m, s.size]));
     if (cfg.active[k]) Object.keys(byM).forEach(m => months.add(m));
   }
@@ -43,7 +58,10 @@ export function compute(cfg) {
   return { months: [...months].sort(), aud, surv, hatch, eff };
 }
 export function auditDetail(cfg, c, m) {
-  const rows = AUDITS.map(([k]) => { const f = S.reg.modules.find(x => x.key === k); return { key: k, label: f?.label || k, active: cfg.active[k], expected: cfg.expected[k], done: c.aud[k]?.[m] || 0 }; });
+  // expected days = planned weekdays in the month (the running month only up to today), unless a number was typed in
+  const now = new Date(Date.now() + 3 * 36e5), cur = m === now.toISOString().slice(0, 7), last = cur ? now.getUTCDate() : new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate();
+  const planned = k => { let n = 0; for (let d = 1; d <= last; d++) if (plannedOn(k, new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1, d)).getUTCDay() || 7)) n++; return n; };
+  const rows = AUDITS.map(([k]) => { const f = S.reg.modules.find(x => x.key === k); return { key: k, label: f?.label || k, active: cfg.active[k], expected: cfg.expected[k] ?? planned(k), done: c.aud[k]?.[m] || 0 }; });
   const act = rows.filter(r => r.active && r.expected > 0), exp = act.reduce((s, r) => s + r.expected, 0), done = act.reduce((s, r) => s + r.done, 0);
   return { rows, pct: exp ? done / exp * 100 : null, exp, done };
 }

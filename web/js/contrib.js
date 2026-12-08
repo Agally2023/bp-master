@@ -1,7 +1,7 @@
 // How much the Best Practice audits contribute to the company targets: compliance and target progress for any day, week, month or year.
-import { S, ensure } from './state.js?v=202612080720';
-import { loadCfg, load as kload, WEIGHTS } from './kpi.js?v=202612080720';
-import { PCS, RATE } from './targets-data.js?v=202612080720';
+import { S, ensure } from './state.js?v=202612080835';
+import { loadCfg, load as kload, WEIGHTS, plannedOn } from './kpi.js?v=202612080835';
+import { PCS, RATE } from './targets-data.js?v=202612080835';
 const D = s => new Date(s + 'T00:00:00Z'), I = d => d.toISOString().slice(0, 10), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return I(d); };
 export const mondayOf = s => { const d = D(s), n = d.getUTCDay() || 7; return add(s, 1 - n); };
 export const weekNo = s => { const d = D(add(mondayOf(s), 3)), y = d.getUTCFullYear(); return { y, w: Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7) }; };
@@ -23,13 +23,13 @@ export function periods(mode, T = today()) {
 export async function loadAll(cfg) { await kload(cfg); await ensure(['transfer_to_lake'], -Infinity, true); }
 export function model(cfg, T = today()) {
   const act = Object.entries(cfg.active).filter(([, v]) => v).map(([k]) => k), day = {}, wk = {};
-  for (const k of act) { const f = S.reg.modules.find(m => m.key === k)?.dateField; day[k] = new Set(); wk[k] = new Set(); if (!f) continue; for (const r of S.data[k] || []) { const s = String(r[f] || '').slice(0, 10); if (s.length === 10) { day[k].add(s); wk[k].add(mondayOf(s)); } } }
+  for (const k of act) { const f = S.reg.modules.find(m => m.key === k)?.dateField; day[k] = new Set(); wk[k] = new Set(); if (!f) continue; for (const r of (k === 'day3_recounts' ? S.data[k] : S.kpiDates?.[k]?.rows) || S.data[k] || []) { const s = String(r[f] || '').slice(0, 10); if (s.length === 10) { day[k].add(s); wk[k].add(mondayOf(s)); } } }
   const lake = (S.data.transfer_to_lake || []).map(r => ({ d: String(r.date_stocked_to_lake || '').slice(0, 10), a: num(r.pcs_to_lake), b: num(r.pcs_stocked), h: num(r.hatch_rate) })).filter(r => r.d.length === 10);
   const label = k => S.reg.modules.find(m => m.key === k)?.label || k;
   const weeksIn = p => { const w = []; for (let m = mondayOf(p.s); m <= p.e; m = add(m, 7)) { const th = add(m, 3); if (th >= p.s && th <= p.e && m <= T) w.push(m); } return w; };
   const compliance = p => {
     const n = act.length; if (!n) return { n, exp: 0, done: 0, pct: null, per: {} };
-    if (p.s === p.e) { const per = Object.fromEntries(act.map(k => [k, day[k].has(p.s) ? 1 : 0])); const done = act.reduce((s, k) => s + per[k], 0); return { n, exp: n, done, pct: done / n * 100, per, daily: true }; }
+    if (p.s === p.e) { const wd = D(p.s).getUTCDay() || 7, pl = act.filter(k => plannedOn(k, wd)), per = Object.fromEntries(act.map(k => [k, day[k].has(p.s) ? 1 : 0])); const done = pl.reduce((s, k) => s + per[k], 0); return { n: pl.length, exp: pl.length, done, pct: pl.length ? done / pl.length * 100 : null, per, daily: true, plan: new Set(pl) }; }
     const W = weeksIn(p), per = Object.fromEntries(act.map(k => [k, W.filter(m => wk[k].has(m)).length])), exp = n * W.length, done = act.reduce((s, k) => s + per[k], 0);
     return { n, exp, done, pct: exp ? done / exp * 100 : null, per, weeks: W.length };
   };

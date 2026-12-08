@@ -1,7 +1,7 @@
 // KPIs tab: Best Practice monthly scorecard (audit compliance 40%, pond survival 20%, hatch rate 20%, pond/egg efficiency 20%), stars 1 to 5.
-import { h, clear } from '../util.js?v=202612080720';
-import { lineChart } from '../charts.js?v=202612080720';
-import { WEIGHTS, BANDS, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail } from '../kpi.js?v=202612080720';
+import { h, clear } from '../util.js?v=202612080835';
+import { lineChart } from '../charts.js?v=202612080835';
+import { WEIGHTS, BANDS, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail } from '../kpi.js?v=202612080835';
 const NAMES = { audit: 'Audit compliance', survival: 'Pond survival', hatch: 'Hatch rate', eff: 'Pond / egg efficiency' };
 const WHY = { audit: 'Audits conducted ÷ audits expected (active audits only)', survival: 'Fish recounted ÷ fish stocked', hatch: 'Hatch rate from the hatch-rate file', eff: 'Pond / egg efficiency from the efficiency file' };
 const mlabel = m => new Date(m + '-01T00:00:00Z').toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -35,7 +35,7 @@ export async function render({ view }) {
           h('tbody', {}, ...d.rows.map(r => { const chk = h('input', { type: 'checkbox', checked: r.active, 'aria-label': 'Active ' + r.label, onchange: () => { cfg.active[r.key] = chk.checked; saveCfg(cfg); draw(); } }), ex = h('input', { type: 'number', min: 0, step: 1, value: r.expected, style: 'width:5em', 'aria-label': 'Expected ' + r.label, onchange: () => { cfg.expected[r.key] = Math.max(0, Number(ex.value) || 0); saveCfg(cfg); draw(); } });
             return h('tr', { style: r.active ? '' : 'opacity:.55' }, h('td', {}, chk), h('td', {}, r.label), h('td', {}, ex), h('td', {}, r.done), h('td', {}, r.active && r.expected ? (r.done / r.expected * 100).toFixed(0) + '%' : '–')); }),
             h('tr', {}, h('td', {}), h('td', {}, h('b', {}, 'All active audits')), h('td', {}, d.exp), h('td', {}, d.done), h('td', {}, h('b', {}, d.pct == null ? '–' : d.pct.toFixed(0) + '%')))))),
-        h('p', { class: 'muted' }, 'Expected counts start at 4 a month (weekly) as a placeholder: set the real number for each audit.')));
+        h('p', { class: 'muted' }, 'Expected days come from the Week 50 activity plan (the weekdays each audit is planned, counted for the month, or up to today in the running month). Type a number to override it.')));
     }
     const basis = h('select', { 'aria-label': 'Pond survival basis', onchange: () => { cfg.basis = basis.value; saveCfg(cfg); draw(); } }, h('option', { value: 'd3' }, 'Day-3 recounts'), h('option', { value: 'lake' }, 'Transfer to lake (terminal)')); basis.value = cfg.basis;
     const bandBox = k => h('div', { class: 'evidbox' }, h('b', {}, NAMES[k] + ' (' + WEIGHTS[k] + '%)'), h('table', { class: 't' }, h('tbody', {}, ...BANDS[k].rows.map(r => h('tr', {}, h('td', {}, r[2]), h('td', { style: 'letter-spacing:2px' }, '★'.repeat(r[1])))))));
