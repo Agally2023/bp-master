@@ -1,8 +1,9 @@
 // Best Practice KPIs, calculated monthly for departmental scorecards.
 // Audit compliance 40% | Pond survival 20% | Hatch rate 20% | Pond/egg efficiency 20%. Each KPI is turned into 1 to 5 stars with the bands below.
-import { db } from './db.js?v=202612081233';
-import { RATE } from './targets-data.js?v=202612081233';
-import { S, ensure } from './state.js?v=202612081233';
+import { db } from './db.js?v=202612081800';
+import { WEEKLY } from './weekly-data.js?v=202612081800';
+import { RATE } from './targets-data.js?v=202612081800';
+import { S, ensure } from './state.js?v=202612081800';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 export const WEIGHTS = { audit: 40, survival: 20, hatch: 20, eff: 20 };
@@ -69,7 +70,12 @@ export function compute(cfg) {
   for (const [m, o] of Object.entries(sv)) { const v = o.b > 0 ? o.a / o.b * 100 : o.l.length ? mean(o.l) : null; if (v != null) { surv[m] = v; months.add(m); } }
   const hr = {}; for (const r of S.data.transfer_to_lake || []) { const m = mon(r.date_stocked_to_lake), h = num(r.hatch_rate); if (m && h != null && h > 0) (hr[m] ||= []).push(h <= 1.5 ? h * 100 : h); }
   for (const [m, l] of Object.entries(hr)) { hatch[m] = mean(l); months.add(m); }
-  return { months: [...months].sort(), aud, surv, hatch, eff };
+  // Egg efficiency and the FIFO hatch rate come from the weekly report data (VF KPI Pull workbook); a week belongs to the month of its Thursday
+  const wh = {}, we = {}, src = { hatch: {}, eff: {} };
+  for (const w of WEEKLY) { const m = new Date(Date.parse(w.end) - 3 * 864e5).toISOString().slice(0, 7); if (w.hatch != null) (wh[m] ||= []).push(w.hatch * 100); if (w.yield != null) (we[m] ||= []).push(w.yield); }
+  for (const [m, l] of Object.entries(wh)) { hatch[m] = mean(l); src.hatch[m] = 'weekly'; months.add(m); }
+  for (const [m, l] of Object.entries(we)) { eff[m] = mean(l); src.eff[m] = 'weekly'; months.add(m); }
+  return { months: [...months].sort(), aud, surv, hatch, eff, src };
 }
 export function auditDetail(cfg, c, m) {
   // expected days = planned weekdays in the month (the running month only up to today), unless a number was typed in
