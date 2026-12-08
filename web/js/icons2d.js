@@ -66,8 +66,19 @@ function decorate(root) {
     el.insertBefore(mk(n), el.firstChild);
   }
 }
-let t = 0;
+let t = 0; const q = new Set();
+const SKIP = /^(svg|path|tr|td|th|tbody|thead|option|canvas|circle|line|polyline|rect|text|g|span)$/i;   // table rows/cells and chart parts never hold titled buttons of their own
 export function initIcons2d() {
   decorate(document.body);
-  new MutationObserver(ms => { if (t) return; t = requestAnimationFrame(() => { t = 0; for (const m of ms) for (const n of m.addedNodes) { if (n.nodeType === 1) decorate(n); else if (n.nodeType === 3 && n.parentElement && !n.parentElement.querySelector(':scope > .ic2')) { delete n.parentElement.dataset.ic; decorate(n.parentElement); } } }); }).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(ms => {
+    for (const m of ms) for (const n of m.addedNodes) {
+      if (n.nodeType === 1) { if (!SKIP.test(n.tagName) || n.matches?.('button,summary')) q.add(n); }
+      else if (n.nodeType === 3 && n.parentElement && /^(button|h2|h3|summary)$/i.test(n.parentElement.tagName) && !n.parentElement.querySelector(':scope > .ic2')) q.add(n.parentElement);
+    }
+    if (t || !q.size) return;
+    t = setTimeout(() => {   // one pass per burst; nodes inside another queued node are covered by it
+      t = 0; const roots = [...q]; q.clear();
+      for (const n of roots) { if (!n.isConnected) continue; if (n.parentElement && /^(button|h2|h3|summary)$/i.test(n.tagName)) delete n.dataset.ic; decorate(n); }
+    }, 60);
+  }).observe(document.body, { childList: true, subtree: true });
 }

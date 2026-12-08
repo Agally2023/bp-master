@@ -1,7 +1,7 @@
 // 3D analyses in the style of MATLAB: quadratic response surfaces (fitlm 'quadratic'), a two-way mesh with ANOVA shares, and descriptive meshes.
 // Pure maths + the .m script writer; the drawing is in views/matlab.js.
-import { holt } from './forecast.js?v=202612071933';
-import { S, ensure } from './state.js?v=202612071933';
+import { holt } from './forecast.js?v=202612080335';
+import { S, ensure } from './state.js?v=202612080335';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 const sdv = a => { const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / Math.max(1, a.length - 1)); };
@@ -76,7 +76,7 @@ export const byId = id => ANALYSES.find(a => a.id === id);
 
 // ---------- run ----------
 export async function run(a) {
-  await ensure(a.tables);
+  await ensure(a.tables, -Infinity, true);
   if (a.type === 'rsm') {
     const d = a.get(S.data), n = d.x.length; if (n < 12) return { a, n, short: true };
     const fit = quadFit(d.x, d.y, d.z), g = gridOf(fit, d.x, d.y, 30, a.goal === 'max' && a.unit === '%' ? 100 : Infinity), s = sample(d.x, d.y, d.z);

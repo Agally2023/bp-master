@@ -1,14 +1,14 @@
 // Statistics tab = a compact dashboard of the analyses (headline number, verdict, one line; tap a tile for its graph).
 // The full report format (objective, graph, table, editable Hypothesis comment, tick to include in the PowerPoint) is statSection(), shown on the Reports tab.
-import { h, clear, toast } from '../util.js?v=202612071933';
-import { S, ensure, setWeek, currentWeek } from '../state.js?v=202612071933';
-import { db } from '../db.js?v=202612071933';
-import { card, kpi } from './common.js?v=202612071933';
-import { lineChart, barChart } from '../charts.js?v=202612071933';
-import { build } from '../statlist.js?v=202612071933';
-import * as T from '../stats.js?v=202612071933';
-import { METRICS, analyse } from '../forecast.js?v=202612071933';
-import { evidence } from '../evidence.js?v=202612071933';
+import { h, clear, toast } from '../util.js?v=202612080335';
+import { S, ensure, setWeek, currentWeek } from '../state.js?v=202612080335';
+import { db } from '../db.js?v=202612080335';
+import { card, kpi } from './common.js?v=202612080335';
+import { lineChart, barChart } from '../charts.js?v=202612080335';
+import { build } from '../statlist.js?v=202612080335';
+import * as T from '../stats.js?v=202612080335';
+import { METRICS, analyse } from '../forecast.js?v=202612080335';
+import { evidence } from '../evidence.js?v=202612080335';
 
 export const STAT_KEYS = ['workstation_audits', 'parasitology_samples', 'ras_parasite_prevalence', 'ras_water_volume', 'stocking_audits', 'fry_transfers', 'fry_culling', 'egg_separation_ratings', 'egg_volumetric_jars', 'do_temp_drone', 'do_temp_mis_truck', 'egg_disinfection', 'egg_viability', 'day3_recounts', 'ibc_method_survival', 'biosecurity_audits', 'pond_flips', 'pond_prep_scoring', 'pond_feeding', 'hapa_wash_dispatch', 'bottom_rope_audits', 'hapa_exchanges', 'broodstock_density', 'hapa_cov_aerated', 'hapa_cov_unaerated', 'sr_efficiency', 'sex_reversal_feed', 'salt_bath', 'transfer_to_lake'];
 export const statKey = id => 'stat_' + id;
@@ -123,6 +123,8 @@ function forecastCard() {
         return h('tr', { style: 'cursor:pointer', onclick: () => { sel.value = m.id; draw(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, h('td', {}, m.label), h('td', {}, a.n), h('td', {}, f(a.v.at(-1))), h('td', {}, f(a.hl.fc[0].f)), h('td', {}, dir), h('td', {}, Math.round(a.tr.up * 100) + '%'), h('td', {}, a.cc.flags.length || '–'));
       }))), h('p', { class: 'muted' }, 'Tap a row to open its chart.'));
   };
-  sel.onchange = draw; draw(); glance();
+  sel.onchange = draw; draw();
+  const gbtn = h('button', { class: 'btn', onclick: () => { gbtn.remove(); glance(); } }, 'Show all measures at a glance');
+  clear(all); all.append(gbtn);   // loads many tables, so it only runs when asked
   return card('Forecast and process control', h('div', { class: 'row' }, h('label', { class: 'muted' }, 'Measure '), sel), out, all);
 }

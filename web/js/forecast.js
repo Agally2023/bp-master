@@ -1,6 +1,6 @@
 // Forecasting and process control on weekly KPIs: Holt linear-trend forecast with an 80% band, OLS trend (slope, R², t-test),
 // individuals control chart (centre ± 3σ from the average moving range) and the two standard alarm rules (point beyond 3σ, run of 8 on one side).
-import { S, ensure } from './state.js?v=202612071933';
+import { S, ensure } from './state.js?v=202612080335';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
 const sd = a => a.length < 2 ? 0 : Math.sqrt(a.reduce((s, x) => s + (x - mean(a)) ** 2, 0) / (a.length - 1));
@@ -65,7 +65,7 @@ export function control(v) {
   return { cl, ucl, lcl, sigma: s, flags };
 }
 export async function analyse(metric, last = 40, horizon = 4) {
-  await ensure([metric.table]);
+  await ensure([metric.table], -Infinity, true);
   const all = metric.get(S.data[metric.table] || []), s = all.slice(-last);
   if (s.length < 8) return { metric, n: s.length, short: true, s };
   const v = s.map(x => x.v), tr = ols(v), hl = holt(v, horizon), cc = control(v);
