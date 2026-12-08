@@ -1,7 +1,7 @@
 // How much the Best Practice audits contribute to the company targets: compliance and target progress for any day, week, month or year.
-import { S, ensure } from './state.js?v=202612081213';
-import { loadCfg, load as kload, WEIGHTS, plannedOn } from './kpi.js?v=202612081213';
-import { PCS, RATE } from './targets-data.js?v=202612081213';
+import { S, ensure } from './state.js?v=202612081217';
+import { loadCfg, load as kload, WEIGHTS, plannedOn } from './kpi.js?v=202612081217';
+import { PCS, RATE } from './targets-data.js?v=202612081217';
 const D = s => new Date(s + 'T00:00:00Z'), I = d => d.toISOString().slice(0, 10), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return I(d); };
 export const mondayOf = s => { const d = D(s), n = d.getUTCDay() || 7; return add(s, 1 - n); };
 export const weekNo = s => { const d = D(add(mondayOf(s), 3)), y = d.getUTCFullYear(); return { y, w: Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7) }; };
@@ -14,9 +14,9 @@ const dlabel = s => D(s).toLocaleString('en-GB', { weekday: 'short', day: 'numer
 
 export function periods(mode, T = today()) {
   const out = [];
-  if (mode === 'day') for (let i = 13; i >= 0; i--) { const d = add(T, -i); out.push({ key: d, label: dlabel(d), s: d, e: d }); }
-  else if (mode === 'week') for (let i = 11; i >= 0; i--) { const m = add(mondayOf(T), -7 * i); out.push({ key: m, label: weekLabel(m), s: m, e: add(m, 6) }); }
-  else if (mode === 'month') { let y = +T.slice(0, 4), mo = +T.slice(5, 7); for (let i = 0; i < 12; i++) { const k = `${y}-${String(mo).padStart(2, '0')}`; out.unshift({ key: k, label: mlabel(k), s: k + '-01', e: k + '-' + dim(k) }); if (--mo === 0) { mo = 12; y--; } } }
+  if (mode === 'day') for (let i = 13; i >= 0; i--) { const d = add(T, -i); out.push({ key: d, label: dlabel(d), short: D(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }), s: d, e: d }); }
+  else if (mode === 'week') for (let i = 11; i >= 0; i--) { const m = add(mondayOf(T), -7 * i); out.push({ key: m, label: weekLabel(m), short: 'W' + weekNo(m).w, s: m, e: add(m, 6) }); }
+  else if (mode === 'month') { let y = +T.slice(0, 4), mo = +T.slice(5, 7); for (let i = 0; i < 12; i++) { const k = `${y}-${String(mo).padStart(2, '0')}`; out.unshift({ key: k, label: mlabel(k), short: mlabel(k).slice(0, 3), s: k + '-01', e: k + '-' + dim(k) }); if (--mo === 0) { mo = 12; y--; } } }
   else for (let y = +T.slice(0, 4) - 1; y <= +T.slice(0, 4); y++) out.push({ key: String(y), label: String(y), s: y + '-01-01', e: y + '-12-31' });
   return out;
 }

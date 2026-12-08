@@ -1,11 +1,11 @@
 // Contribution tab: how much the weekly Best Practice audits add to the company targets, for a day, week, month or year.
-import { h, clear } from '../util.js?v=202612081213';
-import { barChart } from '../charts.js?v=202612081213';
-import { WEIGHTS, AUDITS, stars, loadCfg, saveCfg } from '../kpi.js?v=202612081213';
-import { S } from '../state.js?v=202612081213';
-import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612081213';
-import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612081213';
-import { SOPS } from '../sops-data.js?v=202612081213';
+import { h, clear } from '../util.js?v=202612081217';
+import { barChart } from '../charts.js?v=202612081217';
+import { WEIGHTS, AUDITS, stars, loadCfg, saveCfg } from '../kpi.js?v=202612081217';
+import { S } from '../state.js?v=202612081217';
+import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612081217';
+import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612081217';
+import { SOPS } from '../sops-data.js?v=202612081217';
 const N = v => v == null ? '–' : Math.round(v).toLocaleString('en-GB'), P = (v, d = 0) => v == null ? '–' : v.toFixed(d) + '%';
 // Audits that have no SOP in the SOPs list yet but are on the weekly plan: the target each one protects (set from what the audit checks; edit here if the team sees it differently).
 const EXTRA = { workstation_audits: ['hatch'], bottom_rope_audits: ['eggs', 'pond'], hapa_exchanges: ['eggs'], hapa_cov_unaerated: ['eggs'], hapa_cov_aerated: ['eggs'], hapa_stocked: ['eggs'], salt_bath: ['lake', 'nursery'], pond_feeding: ['nursery', 'lake'], egg_separation_ratings: ['hatch'], egg_volumetric_jars: ['hatch', 'eggs'], day3_recounts: ['pond', 'nursery'], hapa_wash_dispatch: ['eggs'], dirty_hapas: ['hatch'] };
@@ -76,8 +76,8 @@ export async function render({ view }) {
     // trend charts for the selected mode
     const cs = ps.map(x => M.compliance(x)), ts = ps.map(x => { const t = M.target(x, 'lake'), ac = M.actual(x).lake; return t && ac != null ? ac / t * 100 : null; });
     body.append(h('div', { class: 'card' }, h('h3', {}, 'Trend'), h('div', { class: 'grid2' },
-      barChart({ title: 'Audit compliance (%), 100% earns the full KPI part', labels: ps.map(x => x.label), series: [{ name: 'Compliance %', values: cs.map((x, i) => { const m = manualFor(M, ps[i]); return m != null ? Math.round(m) : x.pct == null ? null : Math.round(x.pct); }) }], target: 100, max: 110, min: 0, valueLabels: true, unit: '%' }),
-      barChart({ title: 'Stock to lake: share of the target reached (%)', labels: ps.map(x => x.label), series: [{ name: 'Target reached %', values: ts.map(v => v == null ? null : Math.round(v)) }], target: 100, min: 0, valueLabels: true, unit: '%' }))));
+      barChart({ title: 'Audit compliance (%), 100% earns the full KPI part', labels: ps.map(x => x.short || x.label), series: [{ name: 'Compliance %', values: cs.map((x, i) => { const m = manualFor(M, ps[i]); return m != null ? Math.round(m) : x.pct == null ? null : Math.round(x.pct); }) }], target: 100, max: 110, min: 0, valueLabels: true, unit: '%' }),
+      barChart({ title: 'Stock to lake: share of the target reached (%)', labels: ps.map(x => x.short || x.label), series: [{ name: 'Target reached %', values: ts.map(v => v == null ? null : Math.round(v)) }], target: 100, min: 0, valueLabels: true, unit: '%' }))));
     // relationship
     const R = M.rel, d = R.fAvg != null && R.pAvg != null ? R.fAvg - R.pAvg : null, enough = R.full.length >= 3 && R.part.length >= 3;
     body.append(h('div', { class: 'card' }, h('h3', {}, 'Do weeks with every audit done do better?'),
