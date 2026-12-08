@@ -1,8 +1,8 @@
 // Best Practice KPIs, calculated monthly for departmental scorecards.
 // Audit compliance 40% | Pond survival 20% | Hatch rate 20% | Pond/egg efficiency 20%. Each KPI is turned into 1 to 5 stars with the bands below.
-import { db } from './db.js?v=202612081153';
-import { RATE } from './targets-data.js?v=202612081153';
-import { S, ensure } from './state.js?v=202612081153';
+import { db } from './db.js?v=202612081154';
+import { RATE } from './targets-data.js?v=202612081154';
+import { S, ensure } from './state.js?v=202612081154';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 export const WEIGHTS = { audit: 40, survival: 20, hatch: 20, eff: 20 };
@@ -23,7 +23,8 @@ export function targetFor(kpi, m) {
   if (kpi === 'audit') return 100; if (kpi === 'eff') return EGG_YIELD_TARGET;
   const key = kpi === 'survival' ? 'pond' : 'hatch', ks = Object.keys(RATE).sort(), r = RATE[m] || RATE[ks.filter(k => k <= m).at(-1) || ks[0]]; return r[key] * 100;
 }
-export const starText = n => n == null ? '–' : '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
+// gold stars: filled gold for the rating, pale for the rest (returns an element)
+export const starText = n => { const e = document.createElement('span'); e.className = 'stars'; if (n == null) { e.textContent = '–'; return e; } const r = Math.round(n); e.setAttribute('aria-label', r + ' of 5 stars'); e.innerHTML = '★'.repeat(r) + '<i>' + '★'.repeat(5 - r) + '</i>'; return e; };
 // Audits that count towards compliance, from the Aqua Best Practice weekly activity plan (Week 50, 2026): [form, counts by default, planned weekdays 1=Mon..7=Sun].
 const ALLD = [1, 2, 3, 4, 5, 6, 7], MWF = [1, 3, 5];
 export const AUDITS = [
