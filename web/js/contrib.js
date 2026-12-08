@@ -1,7 +1,7 @@
 // How much the Best Practice audits contribute to the company targets: compliance and target progress for any day, week, month or year.
-import { S, ensure } from './state.js?v=202612080846';
-import { loadCfg, load as kload, WEIGHTS, plannedOn } from './kpi.js?v=202612080846';
-import { PCS, RATE } from './targets-data.js?v=202612080846';
+import { S, ensure } from './state.js?v=202612080848';
+import { loadCfg, load as kload, WEIGHTS, plannedOn } from './kpi.js?v=202612080848';
+import { PCS, RATE } from './targets-data.js?v=202612080848';
 const D = s => new Date(s + 'T00:00:00Z'), I = d => d.toISOString().slice(0, 10), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return I(d); };
 export const mondayOf = s => { const d = D(s), n = d.getUTCDay() || 7; return add(s, 1 - n); };
 export const weekNo = s => { const d = D(add(mondayOf(s), 3)), y = d.getUTCFullYear(); return { y, w: Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7) }; };
@@ -46,5 +46,7 @@ export function model(cfg, T = today()) {
     const mx = rows.reduce((s, r) => s + r.c, 0) / (rows.length || 1), my = rows.reduce((s, r) => s + r.s, 0) / (rows.length || 1);
     const sxy = rows.reduce((s, r) => s + (r.c - mx) * (r.s - my), 0), sxx = rows.reduce((s, r) => s + (r.c - mx) ** 2, 0), syy = rows.reduce((s, r) => s + (r.s - my) ** 2, 0);
     return { rows, full, part, fAvg: full.length ? avg(full) : null, pAvg: part.length ? avg(part) : null, r: sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : null, avgStocked: rows.length ? rows.reduce((s, r) => s + r.b, 0) / rows.length : 0 }; })();
-  return { act, label, compliance, target, actual, rate, rel, weeksIn, share: act.length ? WEIGHTS.audit / act.length : 0, sup: k => k };
+  const dayTarget = d => { const v = PCS[d.slice(0, 7)]?.lake; return v != null ? v / dim(d.slice(0, 7)) : null; };   // stock to lake: the monthly figure spread evenly = the daily target
+  const dayLake = d => lake.filter(x => x.d === d).reduce((t, x) => t + (x.a || 0), 0);
+  return { dayTarget, dayLake, act, label, compliance, target, actual, rate, rel, weeksIn, share: act.length ? WEIGHTS.audit / act.length : 0, sup: k => k };
 }
