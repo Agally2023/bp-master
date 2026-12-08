@@ -1,7 +1,7 @@
 // How much the Best Practice audits contribute to the company targets: compliance and target progress for any day, week, month or year.
-import { S, ensure } from './state.js?v=202612080848';
-import { loadCfg, load as kload, WEIGHTS, plannedOn } from './kpi.js?v=202612080848';
-import { PCS, RATE } from './targets-data.js?v=202612080848';
+import { S, ensure } from './state.js?v=202612080852';
+import { loadCfg, load as kload, WEIGHTS, plannedOn } from './kpi.js?v=202612080852';
+import { PCS, RATE } from './targets-data.js?v=202612080852';
 const D = s => new Date(s + 'T00:00:00Z'), I = d => d.toISOString().slice(0, 10), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return I(d); };
 export const mondayOf = s => { const d = D(s), n = d.getUTCDay() || 7; return add(s, 1 - n); };
 export const weekNo = s => { const d = D(add(mondayOf(s), 3)), y = d.getUTCFullYear(); return { y, w: Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7) }; };
@@ -34,19 +34,22 @@ export function model(cfg, T = today()) {
     const used = act.filter(k => pe[k] > 0); used.forEach(k => { e += pe[k]; dn += per[k]; });
     return { n: used.length, exp: e, done: dn, pct: used.length ? used.reduce((t, k) => t + per[k] / pe[k], 0) / used.length * 100 : null, per, pe, daily: p.s === p.e, plan: new Set(used), weeks: weeksIn(p).length };
   };
-  const target = (p, key) => { let t = 0, any = false; for (let d = p.s; d <= p.e && d <= T; d = add(d, 1)) { const v = PCS[d.slice(0, 7)]?.[key]; if (v != null) { t += v / dim(d.slice(0, 7)); any = true; } } return any ? t : null; };
+  // a month with no target in the Monthly targets sheet (e.g. December) uses the latest earlier month's target, so a week or day is never compared with a missing or partial target
+  const fb = (tbl, m, key) => { const ks = Object.keys(tbl).filter(x => x <= m && tbl[x][key] != null).sort(); return ks.length ? tbl[ks.at(-1)][key] : null; };
+  const fbDaily = (m, key) => { const ks = Object.keys(PCS).filter(x => x <= m && PCS[x][key] != null).sort(), k = ks.at(-1); return k ? PCS[k][key] / dim(k) : null; };   // the daily target of the month it comes from
+  const target = (p, key) => { let t = 0, any = false; for (let d = p.s; d <= p.e && d <= T; d = add(d, 1)) { const v = fbDaily(d.slice(0, 7), key); if (v != null) { t += v; any = true; } } return any ? t : null; };
   const d3 = (S.data.day3_recounts || []).map(r => ({ d: String(r.recount_date || '').slice(0, 10), a: num(r.recount_pcs), b: num(r.in_fish_no) })).filter(r => r.d.length === 10);
   const actual = p => { const r = lake.filter(x => x.d >= p.s && x.d <= p.e), a = r.reduce((s, x) => s + (x.a || 0), 0), pairs = r.filter(x => x.a > 0 && x.b > 0 && x.a <= x.b * 1.05), sb = pairs.reduce((s, x) => s + x.b, 0), hr = r.filter(x => x.h > 0).map(x => x.h <= 1.5 ? x.h : x.h / 100);
     const q = d3.filter(x => x.d >= p.s && x.d <= p.e && x.a > 0 && x.b > 0), qb = q.reduce((t, x) => t + x.b, 0);
     return { d3: qb ? q.reduce((t, x) => t + x.a, 0) / qb : null, lake: r.length ? a : null, surv: sb ? pairs.reduce((s, x) => s + x.a, 0) / sb : null, hatch: hr.length ? hr.reduce((s, x) => s + x, 0) / hr.length : null, stocked: sb }; };
-  const rate = (p, key) => RATE[p.e.slice(0, 7)]?.[key] ?? RATE[p.s.slice(0, 7)]?.[key] ?? null;
+  const rate = (p, key) => fb(RATE, p.e.slice(0, 7), key) ?? fb(RATE, p.s.slice(0, 7), key);
   // weekly relationship between compliance and survival over the last completed weeks
   const rel = (() => { const rows = []; for (let m = add(mondayOf(T), -7); rows.length < 40 && m >= '2025-01-01'; m = add(m, -7)) { const p = { s: m, e: add(m, 6), key: m }, c = compliance(p), a = actual(p); if (c.pct != null && a.surv != null && a.stocked > 0) rows.push({ m, c: c.pct, s: a.surv * 100, b: a.stocked }); }
     const full = rows.filter(r => r.c >= 99.9), part = rows.filter(r => r.c < 99.9), avg = a => a.reduce((s, x) => s + x.s, 0) / a.length;
     const mx = rows.reduce((s, r) => s + r.c, 0) / (rows.length || 1), my = rows.reduce((s, r) => s + r.s, 0) / (rows.length || 1);
     const sxy = rows.reduce((s, r) => s + (r.c - mx) * (r.s - my), 0), sxx = rows.reduce((s, r) => s + (r.c - mx) ** 2, 0), syy = rows.reduce((s, r) => s + (r.s - my) ** 2, 0);
     return { rows, full, part, fAvg: full.length ? avg(full) : null, pAvg: part.length ? avg(part) : null, r: sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : null, avgStocked: rows.length ? rows.reduce((s, r) => s + r.b, 0) / rows.length : 0 }; })();
-  const dayTarget = d => { const v = PCS[d.slice(0, 7)]?.lake; return v != null ? v / dim(d.slice(0, 7)) : null; };   // stock to lake: the monthly figure spread evenly = the daily target
+  const dayTarget = d => fbDaily(d.slice(0, 7), 'lake');   // stock to lake: the monthly figure spread evenly = the daily target
   const dayLake = d => lake.filter(x => x.d === d).reduce((t, x) => t + (x.a || 0), 0);
-  return { dayTarget, dayLake, act, label, compliance, target, actual, rate, rel, weeksIn, share: act.length ? WEIGHTS.audit / act.length : 0, sup: k => k };
+  return { dayTarget, dayLake, act, label, compliance, target, actual, rate, rel, weeksIn, share: act.length ? WEIGHTS.audit / act.length : 0, sup: k => k, fb, hasOwn: m => PCS[m] != null };
 }

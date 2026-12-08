@@ -1,7 +1,7 @@
 // 3D analyses in the style of MATLAB: quadratic response surfaces (fitlm 'quadratic'), a two-way mesh with ANOVA shares, and descriptive meshes.
 // Pure maths + the .m script writer; the drawing is in views/matlab.js.
-import { holt } from './forecast.js?v=202612080848';
-import { S, ensure } from './state.js?v=202612080848';
+import { holt } from './forecast.js?v=202612080852';
+import { S, ensure } from './state.js?v=202612080852';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 const sdv = a => { const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / Math.max(1, a.length - 1)); };

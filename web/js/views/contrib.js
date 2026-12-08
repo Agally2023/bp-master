@@ -1,11 +1,11 @@
 // Contribution tab: how much the weekly Best Practice audits add to the company targets, for a day, week, month or year.
-import { h, clear } from '../util.js?v=202612080848';
-import { barChart } from '../charts.js?v=202612080848';
-import { WEIGHTS, AUDITS, loadCfg, saveCfg } from '../kpi.js?v=202612080848';
-import { S } from '../state.js?v=202612080848';
-import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612080848';
-import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612080848';
-import { SOPS } from '../sops-data.js?v=202612080848';
+import { h, clear } from '../util.js?v=202612080852';
+import { barChart } from '../charts.js?v=202612080852';
+import { WEIGHTS, AUDITS, loadCfg, saveCfg } from '../kpi.js?v=202612080852';
+import { S } from '../state.js?v=202612080852';
+import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612080852';
+import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612080852';
+import { SOPS } from '../sops-data.js?v=202612080852';
 const N = v => v == null ? '–' : Math.round(v).toLocaleString('en-GB'), P = (v, d = 0) => v == null ? '–' : v.toFixed(d) + '%';
 // Audits that have no SOP in the SOPs list yet but are on the weekly plan: the target each one protects (set from what the audit checks; edit here if the team sees it differently).
 const EXTRA = { workstation_audits: ['hatch'], bottom_rope_audits: ['eggs', 'pond'], hapa_exchanges: ['eggs'], hapa_cov_unaerated: ['eggs'], hapa_cov_aerated: ['eggs'], hapa_stocked: ['eggs'], salt_bath: ['lake', 'nursery'], pond_feeding: ['nursery', 'lake'], egg_separation_ratings: ['hatch'], egg_volumetric_jars: ['hatch', 'eggs'], day3_recounts: ['pond', 'nursery'], hapa_wash_dispatch: ['eggs'], dirty_hapas: ['hatch'] };
@@ -35,14 +35,14 @@ export async function render({ view }) {
     body.append(h('div', { class: 'card' }, h('div', { class: 'kpis' },
       tile(P(c.pct), 'Audit compliance', `${c.done} of ${c.exp} planned audit-days done`, c.pct == null ? '' : c.pct >= 100 ? 'good' : c.pct >= 80 ? '' : 'bad'),
       tile(pts == null ? '–' : pts.toFixed(1) + ' / ' + WEIGHTS.audit, 'Scorecard points earned', pts == null ? '' : `${pts.toFixed(1)}% of the whole KPI score`),
-      tile(P(lp), 'Stock to lake target reached', tl ? `${N(a.lake)} of ${N(tl)} pcs (daily target × days so far)` : 'no target set for this period (none in the Monthly targets sheet)'),
+      tile(P(lp), 'Stock to lake target reached', tl ? `${N(a.lake)} of ${N(tl)} pcs (daily target ${N(M.dayTarget(p.e <= T ? p.e : T))} × ${Math.round(tl / (M.dayTarget(p.e <= T ? p.e : T) || 1))} day${Math.round(tl / (M.dayTarget(p.e <= T ? p.e : T) || 1)) === 1 ? '' : 's'})` : 'no target set for this period '),
       tile(a.d3 == null ? '–' : P(a.d3 * 100, 1), 'Pond survival (3-day)', sp ? (a.d3 == null ? `target ${P(sp * 100, 1)}` : `target ${P(sp * 100, 1)} · ${(a.d3 * 100 - sp * 100 >= 0 ? '+' : '') + (a.d3 * 100 - sp * 100).toFixed(1)} pts`) : ''),
       tile(a.surv == null ? '–' : P(a.surv * 100, 1), 'Nursery survival (22-day, terminal, to the lake)', sr ? `target ${P(sr * 100, 1)} · ${(a.surv * 100 - sr * 100 >= 0 ? '+' : '') + (a.surv * 100 - sr * 100).toFixed(1)} pts` : ''),
       tile(a.hatch == null ? '–' : P(a.hatch * 100, 1), 'Hatch rate', hr ? `target ${P(hr * 100, 1)}` : ''))));
     // stock to lake: the target is a daily target, so show it day by day
     const last14 = Array.from({ length: 14 }, (_, i) => { const d = new Date(Date.parse(T + 'T00:00:00Z') - (13 - i) * 864e5).toISOString().slice(0, 10); return d; });
     const dt = M.dayTarget(p.e <= T ? p.e : T), ach = last14.map(d => { const t = M.dayTarget(d); return t ? Math.round(M.dayLake(d) / t * 100) : null; });
-    body.append(h('div', { class: 'card' }, h('h3', {}, 'Stock to lake: daily target'), h('p', { class: 'muted' }, dt ? `The target is a daily one: ${N(dt)} pcs a day in ${(p.e <= T ? p.e : T).slice(0, 7)} (the month's target ÷ days in the month). Each bar is the share of that day's target reached.` : 'No stock-to-lake target for this month in the Monthly targets sheet.'),
+    body.append(h('div', { class: 'card' }, h('h3', {}, 'Stock to lake: daily target'), h('p', { class: 'muted' }, dt ? `The target is a daily one: ${N(dt)} pcs a day${M.hasOwn((p.e <= T ? p.e : T).slice(0, 7)) ? '' : ' (December has no target in the Monthly targets sheet yet, so the latest month\'s daily target is used)'}. Each bar is the share of that day's target reached.` : 'No stock-to-lake target for this month in the Monthly targets sheet.'),
       barChart({ title: 'Stock to lake: share of the daily target reached (%), last 14 days', labels: last14.map(d => d.slice(5)), series: [{ name: 'Target reached %', values: ach }], target: 100, min: 0, valueLabels: true, unit: '%' })));
     // each audit's contribution
     body.append(h('div', { class: 'card' }, h('h3', {}, 'What each audit adds'), h('p', { class: 'muted' }, 'Done = days in this period when the audit was recorded, out of the days it is planned (up to today). Points earned = compliance × the audit\'s share of the 40 points.'),
