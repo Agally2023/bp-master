@@ -1,18 +1,28 @@
 // Best Practice KPIs, calculated monthly for departmental scorecards.
 // Audit compliance 40% | Pond survival 20% | Hatch rate 20% | Pond/egg efficiency 20%. Each KPI is turned into 1 to 5 stars with the bands below.
-import { db } from './db.js?v=202612080852';
-import { S, ensure } from './state.js?v=202612080852';
+import { db } from './db.js?v=202612081153';
+import { RATE } from './targets-data.js?v=202612081153';
+import { S, ensure } from './state.js?v=202612081153';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 export const WEIGHTS = { audit: 40, survival: 20, hatch: 20, eff: 20 };
-// band tables, shown on the page as well as used for the stars (lower bound inclusive, highest first)
+// Scoring references (Aqua Best Practice scorecard). Audit compliance, hatch rate, pond survival and egg efficiency are all rated on the result as a percentage of its target.
+// Lower bound inclusive, highest first. Rates are compared with the month's target from the Monthly targets sheet (targets-data.js).
 export const BANDS = {
-  audit: { unit: '%', rows: [[105.0001, 5, 'Above 105%'], [101, 4, '101% to 105%'], [100, 3, 'All audits done (100%)'], [80, 2, '80% to 99%'], [-Infinity, 1, 'Below 80%']] },
-  survival: { unit: '%', rows: [[86, 5, '86% to 105%'], [75, 4, '75% to 85%'], [70, 3, '70% to 74%'], [65, 2, '65% to 69%'], [-Infinity, 1, 'Below 65%']] },
-  hatch: { unit: '%', rows: [[81, 5, '81% to 100%'], [75, 4, '75% to 80%'], [70, 3, '70% to 74%'], [65, 2, '65% to 69%'], [-Infinity, 1, 'Below 65%']] },
-  eff: { unit: '', rows: [[1.6, 5, '1.6 and above'], [1.5, 4, '1.5 to 1.59'], [1.4, 3, '1.4 to 1.49'], [1.3, 2, '1.3 to 1.39'], [-Infinity, 1, 'Below 1.3']] },
+  audit: { unit: '% of plan', rows: [[110.0001, 5, 'Above 110%'], [105, 4, '105% to 110%'], [100, 3, '100% to 105%'], [95, 2, '95% to 100%'], [-Infinity, 1, 'Below 95%']] },
+  hatch: { unit: '% of target', rows: [[105, 5, '105% of target and above'], [103, 4, '103% to 105%'], [100, 3, '100% to 103%'], [98, 2, '98% to 100%'], [-Infinity, 1, 'Below 98% (95% is the lowest listed)']] },
+  survival: { unit: '% of target', rows: [[120, 5, '120% of target and above'], [110, 4, '110% to 120%'], [100, 3, '100% to 110%'], [90, 2, '90% to 100%'], [-Infinity, 1, 'Below 90% (80% is the lowest listed)']] },
+  eff: { unit: '% of g/m² target', rows: [[110, 5, '110% of target and above'], [105, 4, '105% to 110%'], [100, 3, '100% to 105%'], [90, 2, '90% to 100%'], [-Infinity, 1, 'Below 90% (80% is the lowest listed)']] },
 };
-export const stars = (kpi, v) => v == null ? null : BANDS[kpi].rows.find(r => v >= r[0])[1];
+// M1 Safety, compliance, integrity: multiplier on the overall rating
+export const SAFETY = [['none', 'No incidents', 1], ['minor', 'Minor incident(s)', 0.5], ['major', 'Major incident(s)', 0]];
+export const EGG_YIELD_TARGET = 1.7;   // g/m², Constant targets sheet
+export const stars = (kpi, pct) => pct == null ? null : BANDS[kpi].rows.find(r => pct >= r[0])[1];
+// target of the month for a rate KPI (the latest month with a target is used for months after the sheet)
+export function targetFor(kpi, m) {
+  if (kpi === 'audit') return 100; if (kpi === 'eff') return EGG_YIELD_TARGET;
+  const key = kpi === 'survival' ? 'pond' : 'hatch', ks = Object.keys(RATE).sort(), r = RATE[m] || RATE[ks.filter(k => k <= m).at(-1) || ks[0]]; return r[key] * 100;
+}
 export const starText = n => n == null ? '–' : '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
 // Audits that count towards compliance, from the Aqua Best Practice weekly activity plan (Week 50, 2026): [form, counts by default, planned weekdays 1=Mon..7=Sun].
 const ALLD = [1, 2, 3, 4, 5, 6, 7], MWF = [1, 3, 5];
@@ -26,7 +36,7 @@ export const AUDITS = [
 ];
 export const plannedOn = (k, weekday) => (AUDITS.find(a => a[0] === k)?.[2] || []).includes(weekday);
 const KEY = 'bpm_kpi_cfg';
-export function loadCfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { } return { active: Object.fromEntries(AUDITS.map(([k, d]) => [k, c.v >= 2 ? (c.active?.[k] ?? d) : d])), expected: Object.fromEntries(AUDITS.map(([k]) => [k, c.v >= 2 ? c.expected?.[k] : undefined])), basis: c.basis || 'd3', v: 2 }; }
+export function loadCfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { } return { active: Object.fromEntries(AUDITS.map(([k, d]) => [k, c.v >= 2 ? (c.active?.[k] ?? d) : d])), expected: Object.fromEntries(AUDITS.map(([k]) => [k, c.v >= 2 ? c.expected?.[k] : undefined])), basis: c.basis || 'd3', safety: c.safety || {}, v: 2 }; }
 export function saveCfg(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { } }
 const mon = v => v ? String(v).slice(0, 7) : null;
 const dfield = k => S.reg.modules.find(m => m.key === k)?.dateField;
@@ -66,7 +76,10 @@ export function auditDetail(cfg, c, m) {
   return { rows, pct: exp ? done / exp * 100 : null, exp, done };
 }
 export function scoreMonth(cfg, c, m) {
-  const a = auditDetail(cfg, c, m), v = { audit: a.pct, survival: c.surv[m] ?? null, hatch: c.hatch[m] ?? null, eff: c.eff[m] ?? null }, st = Object.fromEntries(Object.keys(v).map(k => [k, stars(k, v[k])]));
-  const avail = Object.keys(v).filter(k => st[k] != null), wsum = avail.reduce((s, k) => s + WEIGHTS[k], 0), total = wsum ? avail.reduce((s, k) => s + WEIGHTS[k] * st[k], 0) / wsum : null;
-  return { v, st, total, wsum, a };
+  const a = auditDetail(cfg, c, m), v = { audit: a.pct, survival: c.surv[m] ?? null, hatch: c.hatch[m] ?? null, eff: c.eff[m] ?? null };
+  const tg = Object.fromEntries(Object.keys(v).map(k => [k, targetFor(k, m)])), pct = Object.fromEntries(Object.keys(v).map(k => [k, v[k] == null ? null : v[k] / tg[k] * 100]));
+  const st = Object.fromEntries(Object.keys(v).map(k => [k, stars(k, pct[k])]));
+  const avail = Object.keys(v).filter(k => st[k] != null), wsum = avail.reduce((s, k) => s + WEIGHTS[k], 0), base = wsum ? avail.reduce((s, k) => s + WEIGHTS[k] * st[k], 0) / wsum : null;
+  const mult = SAFETY.find(x => x[0] === (cfg.safety?.[m] || 'none'))[2], total = base == null ? null : base * mult;
+  return { v, pct, tg, st, total, base, mult, wsum, a };
 }
