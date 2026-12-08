@@ -1,7 +1,7 @@
 // KPIs tab: Best Practice monthly scorecard (audit compliance 40%, pond survival 20%, hatch rate 20%, pond/egg efficiency 20%), stars 1 to 5.
-import { h, clear } from '../util.js?v=202612081223';
-import { lineChart } from '../charts.js?v=202612081223';
-import { WEIGHTS, BANDS, SAFETY, targetFor, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail } from '../kpi.js?v=202612081223';
+import { h, clear } from '../util.js?v=202612081233';
+import { lineChart } from '../charts.js?v=202612081233';
+import { WEIGHTS, BANDS, SAFETY, targetFor, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail } from '../kpi.js?v=202612081233';
 const NAMES = { audit: 'Audit compliance', survival: 'Pond survival', hatch: 'Hatch rate', eff: 'Pond / egg efficiency' };
 const WHY = { audit: 'Audits conducted ÷ audits planned (active audits only)', survival: 'Fish recounted ÷ fish stocked', hatch: 'Hatch rate from the hatch-rate file', eff: 'Pond / egg efficiency from the efficiency file' };
 const mlabel = m => new Date(m + '-01T00:00:00Z').toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -27,7 +27,7 @@ export async function render({ view }) {
         h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ...['KPI', 'Weight', 'Result', 'Target', 'Result as % of target', 'Rating', 'Points'].map(x => h('th', {}, x)))), h('tbody', {}, ...rows,
           safetyRow, h('tr', {}, h('td', {}, h('b', {}, 'Total')), h('td', {}, '100%'), h('td', {}), h('td', {}), h('td', {}), h('td', {}, starText(s.total)), h('td', {}, s.total == null ? '–' : s.total.toFixed(2) + ' of 5.00'))))),
         s.wsum < 100 ? h('p', { class: 'muted' }, `Scored on the ${s.wsum}% of the weight that has data. KPIs waiting for their file are left out and the rest are scaled up; they count automatically once the data is imported.`) : null));
-      const lbl = months.map(mlabel), tot = months.map(m => scoreMonth(cfg, c, m).total);
+      const lbl = months.map(m => mlabel(m).slice(0, 3)), tot = months.map(m => scoreMonth(cfg, c, m).total);
       body.append(h('div', { class: 'card' }, h('h3', {}, 'Monthly trend'), lineChart({ title: 'Overall rating by month (stars out of 5)', labels: lbl, series: [{ name: 'Overall', values: tot.map(v => v == null ? null : +v.toFixed(2)) }], yTitle: 'Stars', min: 0, max: 5 }),
         h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, h('th', {}, 'Month'), ...Object.keys(WEIGHTS).map(k => h('th', {}, NAMES[k])), h('th', {}, 'Overall'))),
           h('tbody', {}, ...months.slice().reverse().map(m => { const x = scoreMonth(cfg, c, m); return h('tr', { style: 'cursor:pointer', onclick: () => { month = m; draw(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, h('td', {}, mlabel(m)), ...Object.keys(WEIGHTS).map(k => h('td', {}, x.v[k] == null ? '–' : fv(k, x.v[k]) + ' (' + x.pct[k].toFixed(0) + '% of target) ', starText(x.st[k]))), h('td', {}, x.total == null ? '–' : x.total.toFixed(1) + ' ', starText(x.total))); }))))));
