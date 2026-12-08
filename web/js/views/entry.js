@@ -1,14 +1,14 @@
-import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612080842';
-import { S, ensure, invalidate, modByKey } from '../state.js?v=202612080842';
-import { db } from '../db.js?v=202612080842';
-import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612080842';
-import { importPanel, batchesPanel } from './import.js?v=202612080842';
-import { table } from './common.js?v=202612080842';
-import { zipLib } from '../xlsx.js?v=202612080842';
-import * as FS from '../folder-sync.js?v=202612080842';
-import * as GS from '../graph-sync.js?v=202612080842';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612080842';
-import { download } from '../util.js?v=202612080842';
+import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612080846';
+import { S, ensure, invalidate, modByKey } from '../state.js?v=202612080846';
+import { db } from '../db.js?v=202612080846';
+import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612080846';
+import { importPanel, batchesPanel } from './import.js?v=202612080846';
+import { table } from './common.js?v=202612080846';
+import { zipLib } from '../xlsx.js?v=202612080846';
+import * as FS from '../folder-sync.js?v=202612080846';
+import * as GS from '../graph-sync.js?v=202612080846';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612080846';
+import { download } from '../util.js?v=202612080846';
 
 const GROUPS = ['Incubation', 'Eggs', 'Fry', 'Nursery', 'Broodstock'];
 let current = 'ALL', tab = 'form';
@@ -246,7 +246,7 @@ function exportBtn(mods, name, label) {
     try {
       const JSZip = await zipLib(); const logo = await fetch('assets/vf-xlsx-logo.jpg').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
       if (mods[0].key === 'egg_volumetric_jars' && mods[1]?._tab) {     // laid out exactly like the parent workbook (VF Egg Collection Monitoring Data)
-        const { buildEggParentXlsx } = await import('../eggparent.js?v=202612080842');
+        const { buildEggParentXlsx } = await import('../eggparent.js?v=202612080846');
         const blob = await buildEggParentXlsx(JSZip, mods[0], await db.load(mods[0].key), mods[1], await db.load(mods[1].key), logo);
         download(`Egg_Volumetric_Data_${todayIso()}.xlsx`, blob); await db.audit('export', 'excel', name); return;
       }
