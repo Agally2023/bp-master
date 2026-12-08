@@ -1,8 +1,8 @@
 // Best Practice KPIs, calculated monthly for departmental scorecards.
 // Audit compliance 40% | Pond survival 20% | Hatch rate 20% | Pond/egg efficiency 20%. Each KPI is turned into 1 to 5 stars with the bands below.
-import { db } from './db.js?v=202612081154';
-import { RATE } from './targets-data.js?v=202612081154';
-import { S, ensure } from './state.js?v=202612081154';
+import { db } from './db.js?v=202612081209';
+import { RATE } from './targets-data.js?v=202612081209';
+import { S, ensure } from './state.js?v=202612081209';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 export const WEIGHTS = { audit: 40, survival: 20, hatch: 20, eff: 20 };
@@ -36,8 +36,11 @@ export const AUDITS = [
   ['fry_culling', false, []], ['broodstock_density', false, []], ['hapa_wash_dispatch', false, []], ['hapa_stocked', false, []], ['dirty_hapas', false, []],
 ];
 export const plannedOn = (k, weekday) => (AUDITS.find(a => a[0] === k)?.[2] || []).includes(weekday);
+// Audit compliance entered by management where the audit records do not show it: Jan to Nov 2026 were rated 4 stars (the 105% to 110% band, entered as its middle, 107.5%).
+// An entry replaces the figure calculated from the audit records for that month and is labelled as manual on the pages; clear it on the KPIs tab to go back to the records.
+export const MANUAL = Object.fromEntries(Array.from({ length: 11 }, (_, i) => ['2026-' + String(i + 1).padStart(2, '0'), 107.5]));
 const KEY = 'bpm_kpi_cfg';
-export function loadCfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { } return { active: Object.fromEntries(AUDITS.map(([k, d]) => [k, c.v >= 2 ? (c.active?.[k] ?? d) : d])), expected: Object.fromEntries(AUDITS.map(([k]) => [k, c.v >= 2 ? c.expected?.[k] : undefined])), basis: c.basis || 'd3', safety: c.safety || {}, v: 2 }; }
+export function loadCfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { } return { active: Object.fromEntries(AUDITS.map(([k, d]) => [k, c.v >= 2 ? (c.active?.[k] ?? d) : d])), expected: Object.fromEntries(AUDITS.map(([k]) => [k, c.v >= 2 ? c.expected?.[k] : undefined])), basis: c.basis || 'd3', safety: c.safety || {}, manual: { ...MANUAL, ...(c.manual || {}) }, v: 2 }; }
 export function saveCfg(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { } }
 const mon = v => v ? String(v).slice(0, 7) : null;
 const dfield = k => S.reg.modules.find(m => m.key === k)?.dateField;
@@ -77,10 +80,10 @@ export function auditDetail(cfg, c, m) {
   return { rows, pct: exp ? done / exp * 100 : null, exp, done };
 }
 export function scoreMonth(cfg, c, m) {
-  const a = auditDetail(cfg, c, m), v = { audit: a.pct, survival: c.surv[m] ?? null, hatch: c.hatch[m] ?? null, eff: c.eff[m] ?? null };
+  const a = auditDetail(cfg, c, m), man = cfg.manual?.[m] ?? null, v = { audit: man ?? a.pct, survival: c.surv[m] ?? null, hatch: c.hatch[m] ?? null, eff: c.eff[m] ?? null };
   const tg = Object.fromEntries(Object.keys(v).map(k => [k, targetFor(k, m)])), pct = Object.fromEntries(Object.keys(v).map(k => [k, v[k] == null ? null : v[k] / tg[k] * 100]));
   const st = Object.fromEntries(Object.keys(v).map(k => [k, stars(k, pct[k])]));
   const avail = Object.keys(v).filter(k => st[k] != null), wsum = avail.reduce((s, k) => s + WEIGHTS[k], 0), base = wsum ? avail.reduce((s, k) => s + WEIGHTS[k] * st[k], 0) / wsum : null;
   const mult = SAFETY.find(x => x[0] === (cfg.safety?.[m] || 'none'))[2], total = base == null ? null : base * mult;
-  return { v, pct, tg, st, total, base, mult, wsum, a };
+  return { v, pct, tg, st, total, base, mult, wsum, a, manual: man != null };
 }
