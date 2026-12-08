@@ -353,3 +353,10 @@ summary>.ic2{margin-right:6px}
 .row>h2:has(>.ic2),.row>h3:has(>.ic2){flex:1 1 280px;min-width:240px}
 
 input.cell{width:100%;min-width:70px;border:1px solid transparent;background:transparent;padding:2px 4px;font:inherit}input.cell:focus,input.cell:hover{border-color:var(--line);background:#fff}input.cell.edited{border-color:#CB8306;background:#fff7e6}tr.gone td{opacity:.4;text-decoration:line-through}
+
+/* AQUALAB "What it means" tiles: same card look as the dashboard charts and tables */
+.lens-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:10px}
+.lens{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column}
+.lens-h{background:#D6E3FF;color:#000;font-weight:700;font-size:14px;padding:6px 10px}
+.lens-t{padding:10px 12px;font-size:13.5px;line-height:1.5;color:var(--ink)}
+:root[data-theme=dark] .lens-h,:root[data-theme=amoled] .lens-h{background:#243a63;color:#fff}
