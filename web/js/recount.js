@@ -1,7 +1,7 @@
 // Day-3 recounts vs terminal (22-day) survival of the same hapas, by month.
 // Day-3 survival: 3-Day Pond Survival (Recounts). Terminal survival: VF Hatchery Masterfile, Fingerling Transfer Worksheet tab (matched on pond + hapa, the transfer
 // following the recount); the salt-bath file's terminal survival fills in hapas that are not in the Masterfile yet.
-import * as T from './stats.js?v=202612081209';
+import * as T from './stats.js?v=202612081213';
 const { fp, fn, fpc, describe } = T;
 const uniqRecounts = rows => { const m = new Map(); for (const r of rows || []) m.set(`${r.unit || r.pond + '-' + r.hapa}|${String(r.recount_date).slice(0, 10)}`, r); return [...m.values()]; };   // one recount per pond-hapa and date
 const num = v => { if (v == null || v === '') return null; const x = Number(String(v).replace(/[^0-9.\-eE]/g, '')); return Number.isFinite(x) ? x : null; };

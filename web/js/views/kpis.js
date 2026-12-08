@@ -1,7 +1,7 @@
 // KPIs tab: Best Practice monthly scorecard (audit compliance 40%, pond survival 20%, hatch rate 20%, pond/egg efficiency 20%), stars 1 to 5.
-import { h, clear } from '../util.js?v=202612081209';
-import { lineChart } from '../charts.js?v=202612081209';
-import { WEIGHTS, BANDS, SAFETY, targetFor, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail } from '../kpi.js?v=202612081209';
+import { h, clear } from '../util.js?v=202612081213';
+import { lineChart } from '../charts.js?v=202612081213';
+import { WEIGHTS, BANDS, SAFETY, targetFor, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail } from '../kpi.js?v=202612081213';
 const NAMES = { audit: 'Audit compliance', survival: 'Pond survival', hatch: 'Hatch rate', eff: 'Pond / egg efficiency' };
 const WHY = { audit: 'Audits conducted ÷ audits planned (active audits only)', survival: 'Fish recounted ÷ fish stocked', hatch: 'Hatch rate from the hatch-rate file', eff: 'Pond / egg efficiency from the efficiency file' };
 const mlabel = m => new Date(m + '-01T00:00:00Z').toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });

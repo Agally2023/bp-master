@@ -1,11 +1,11 @@
 // Contribution tab: how much the weekly Best Practice audits add to the company targets, for a day, week, month or year.
-import { h, clear } from '../util.js?v=202612081209';
-import { barChart } from '../charts.js?v=202612081209';
-import { WEIGHTS, AUDITS, stars, loadCfg, saveCfg } from '../kpi.js?v=202612081209';
-import { S } from '../state.js?v=202612081209';
-import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612081209';
-import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612081209';
-import { SOPS } from '../sops-data.js?v=202612081209';
+import { h, clear } from '../util.js?v=202612081213';
+import { barChart } from '../charts.js?v=202612081213';
+import { WEIGHTS, AUDITS, stars, loadCfg, saveCfg } from '../kpi.js?v=202612081213';
+import { S } from '../state.js?v=202612081213';
+import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612081213';
+import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612081213';
+import { SOPS } from '../sops-data.js?v=202612081213';
 const N = v => v == null ? '–' : Math.round(v).toLocaleString('en-GB'), P = (v, d = 0) => v == null ? '–' : v.toFixed(d) + '%';
 // Audits that have no SOP in the SOPs list yet but are on the weekly plan: the target each one protects (set from what the audit checks; edit here if the team sees it differently).
 const EXTRA = { workstation_audits: ['hatch'], bottom_rope_audits: ['eggs', 'pond'], hapa_exchanges: ['eggs'], hapa_cov_unaerated: ['eggs'], hapa_cov_aerated: ['eggs'], hapa_stocked: ['eggs'], salt_bath: ['lake', 'nursery'], pond_feeding: ['nursery', 'lake'], egg_separation_ratings: ['hatch'], egg_volumetric_jars: ['hatch', 'eggs'], day3_recounts: ['pond', 'nursery'], hapa_wash_dispatch: ['eggs'], dirty_hapas: ['hatch'] };
@@ -14,7 +14,16 @@ const MODES = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Y
 const tile = (v, l, sub, cls = '') => h('div', { class: 'kpi' }, h('div', { class: 'v ' + cls }, v), h('div', { class: 'l' }, l), sub ? h('div', { class: 'muted small' }, sub) : null);
 const bar = (pct, ok) => h('div', { class: 'cbar' }, h('i', { style: `width:${Math.max(0, Math.min(100, pct || 0))}%;background:${ok ? '#1b9a4a' : (pct || 0) >= 80 ? '#e8a317' : '#d7263d'}` }));
 export async function render({ view }) {
-  const cfg = loadCfg(); let mode = 'week', idx = null; const body = h('div', {}), T = today();
+  const cfg = loadCfg();
+  // compliance entered by management (KPIs tab): a month uses its own figure, a week uses the figure of its month, a year averages its months (entered where given, from the records otherwise)
+  const manualFor = (M, p) => {
+    if (p.s === p.e) return null; const g = k => cfg.manual?.[k] ?? null;
+    if (p.key.length === 7) return g(p.key);
+    if (p.key.length === 10) return g(new Date(Date.parse(p.s) + 3 * 864e5).toISOString().slice(0, 7));
+    const y = p.key, vals = []; let any = false;
+    for (let m = 1; m <= 12; m++) { const k = `${y}-${String(m).padStart(2, '0')}`, mp = { key: k, s: k + '-01', e: k + '-31' }; if (mp.s > today()) break; const v = g(k); if (v != null) { vals.push(v); any = true; } else { const c = M.compliance(mp); if (c.pct != null) vals.push(c.pct); } }
+    return any && vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+  }; let mode = 'year', idx = null; const body = h('div', {}), T = today();
   const pick = h('details', { class: 'card' }, h('summary', {}, h('b', {}, 'Active audits'), h('span', { class: 'muted' }, ' (tap to choose which audits count)')),
     h('div', { class: 'chips', style: 'margin-top:8px' }, ...AUDITS.map(([k, , pl]) => { const lab = (S.reg?.modules || []).find(x => x.key === k)?.label || k, days = pl.length === 7 ? 'daily' : pl.length ? pl.length + ' d/wk' : 'not planned';
       const cb = h('input', { type: 'checkbox', checked: !!cfg.active[k], onchange: () => { cfg.active[k] = cb.checked; saveCfg(cfg); draw(); } }); return h('label', { class: 'chip', style: 'cursor:pointer;display:inline-flex;gap:6px;align-items:center' }, cb, lab, h('span', { class: 'muted small' }, days)); })),
@@ -25,7 +34,7 @@ export async function render({ view }) {
     const M = model(cfg, T), ps = periods(mode, T); idx = idx == null || idx >= ps.length ? (mode === 'week' ? ps.length - 2 : ps.length - 1) : idx; const p = ps[idx];
     clear(body);
     body.append(pick); if (!M.act.length) { body.append(h('div', { class: 'note' }, 'No audits are marked active. Tick them above.')); return; }
-    const man = mode === 'month' ? cfg.manual?.[p.key] ?? null : null, c0 = M.compliance(p), c = man != null ? { ...c0, pct: man, manual: true } : c0, a = M.actual(p), tl = M.target(p, 'lake'), lp = tl && a.lake != null ? a.lake / tl * 100 : null, pts = c.pct == null ? null : man != null ? stars('audit', man) / 5 * WEIGHTS.audit : c.pct / 100 * WEIGHTS.audit;   // a manual month is scored by its stars, as on the KPIs tab
+    const man = manualFor(M, p), c0 = M.compliance(p), c = man != null ? { ...c0, pct: man, manual: true } : c0, a = M.actual(p), tl = M.target(p, 'lake'), lp = tl && a.lake != null ? a.lake / tl * 100 : null, pts = c.pct == null ? null : man != null ? stars('audit', man) / 5 * WEIGHTS.audit : c.pct / 100 * WEIGHTS.audit;   // a manual month is scored by its stars, as on the KPIs tab
 
     const sr = M.rate(p, 'nursery'), sp = M.rate(p, 'pond'), hr = M.rate(p, 'hatch');
     const nav = h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, ...MODES.map(([k, l]) => h('button', { class: 'btn ' + (k === mode ? '' : 'sec'), type: 'button', onclick: () => { mode = k; idx = null; draw(); } }, l)), h('span', { class: 'sp' }),
@@ -67,7 +76,7 @@ export async function render({ view }) {
     // trend charts for the selected mode
     const cs = ps.map(x => M.compliance(x)), ts = ps.map(x => { const t = M.target(x, 'lake'), ac = M.actual(x).lake; return t && ac != null ? ac / t * 100 : null; });
     body.append(h('div', { class: 'card' }, h('h3', {}, 'Trend'), h('div', { class: 'grid2' },
-      barChart({ title: 'Audit compliance (%), 100% earns the full KPI part', labels: ps.map(x => x.label), series: [{ name: 'Compliance %', values: cs.map((x, i) => { const m = mode === 'month' ? cfg.manual?.[ps[i].key] : null; return m != null ? Math.round(m) : x.pct == null ? null : Math.round(x.pct); }) }], target: 100, max: 110, min: 0, valueLabels: true, unit: '%' }),
+      barChart({ title: 'Audit compliance (%), 100% earns the full KPI part', labels: ps.map(x => x.label), series: [{ name: 'Compliance %', values: cs.map((x, i) => { const m = manualFor(M, ps[i]); return m != null ? Math.round(m) : x.pct == null ? null : Math.round(x.pct); }) }], target: 100, max: 110, min: 0, valueLabels: true, unit: '%' }),
       barChart({ title: 'Stock to lake: share of the target reached (%)', labels: ps.map(x => x.label), series: [{ name: 'Target reached %', values: ts.map(v => v == null ? null : Math.round(v)) }], target: 100, min: 0, valueLabels: true, unit: '%' }))));
     // relationship
     const R = M.rel, d = R.fAvg != null && R.pAvg != null ? R.fAvg - R.pAvg : null, enough = R.full.length >= 3 && R.part.length >= 3;
