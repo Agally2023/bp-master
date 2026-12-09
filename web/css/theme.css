@@ -399,3 +399,30 @@ input.cell{width:100%;min-width:70px;border:1px solid transparent;background:tra
 .pbtn.wide{width:auto;border-radius:18px;padding:0 12px;font-size:13px}
 .pcap2{font-size:clamp(16px,1.9vw,24px);min-height:64px;display:flex;align-items:center;justify-content:center}.pcap2 mark{background:#ffe58a;color:#14181c;border-radius:3px;padding:0 2px}.pbtn.off{opacity:.45;text-decoration:line-through}
 .phost.pfull .pcap2{font-size:clamp(20px,2.6vw,34px)}
+
+/* ---- Presentation motion: entrance, drawn lines, growing bars, staggered rows and bullets, slow photo zoom, animated cover */
+@keyframes pEnter{from{opacity:0;transform:scale(1.035) translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pSlideL{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
+@keyframes pUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes pDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes pGrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes pPop{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}
+@keyframes pKb{from{transform:scale(1)}to{transform:scale(1.09) translate(-1.5%,-1%)}}
+@keyframes pGrad{0%{background-position:0% 50%}100%{background-position:100% 50%}}
+@keyframes pFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.pslot .slide.anim{animation:pEnter .75s cubic-bezier(.2,.7,.2,1) both}
+.pslot .slide.anim>h3{animation:pSlideL .7s .15s cubic-bezier(.2,.7,.2,1) both}
+.pslot .slide.anim .sbody>div:first-child{animation:pUp .7s .3s both}
+.pslot .slide.anim .sbox{animation:pUp .7s .5s both}
+.pslot .slide.anim .slogo{animation:pUp .6s .9s both}
+.pdraw{stroke-dasharray:1;stroke-dashoffset:1;animation:pDraw 1.6s ease-out forwards}
+.pgrow{transform-box:fill-box;transform-origin:50% 100%;animation:pGrow .8s cubic-bezier(.2,.8,.2,1) both}
+.ppop{transform-box:fill-box;transform-origin:center;animation:pPop .4s ease-out both}
+.prow{animation:pUp .5s both}
+.pin{animation:pUp .6s both}.phide{opacity:0}
+.pkb{animation:pKb 22s ease-in-out infinite alternate}.pslot .slot{overflow:hidden}
+.pslot .slide.pcover{background:linear-gradient(120deg,#0b5a20,#0e812e,#1b9a4a,#0b5a20);background-size:300% 300%;animation:pEnter .9s both,pGrad 14s ease-in-out infinite alternate}
+.pcover .plogo{animation:pFloat 5s ease-in-out infinite,pUp .8s .1s both}.pcover .ptag{animation:pUp .8s .35s both}.pcover .pbig{animation:pSlideL .9s .5s both}.pcover .psub{animation:pUp .8s .9s both}.pcover .psub2{animation:pUp .8s 1.15s both}
+.pctl,.pbar,.phint{transition:opacity .4s}
+.phost.pfull:not(.pact) .pctl,.phost.pfull:not(.pact) .phint{opacity:0}.phost.pfull:not(.pact){cursor:none}
+@media (prefers-reduced-motion:reduce){.pslot *{animation-duration:.01s!important;animation-delay:0s!important}}

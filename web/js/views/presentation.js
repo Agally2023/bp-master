@@ -1,6 +1,6 @@
 // Presentation tab: the approved weekly reports shown as a slide show on screen, with a spoken (text-to-speech) walk-through in the style of a NotebookLM overview.
-import { h, clear, toast, weekRange, fmtDate } from '../util.js?v=202612091858';
-import { db } from '../db.js?v=202612091858';
+import { h, clear, toast, weekRange, fmtDate } from '../util.js?v=202612091900';
+import { db } from '../db.js?v=202612091900';
 
 const LS = { get: k => { try { return localStorage.getItem('bpm.pres.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bpm.pres.' + k, v); } catch { } } };
 const TTS = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
@@ -23,7 +23,7 @@ export function script(slide, i, n) {
   const out = [{ text: `${open} ${slide.title.replace(/\s*\(.*?\)\s*/g, ' ').replace(/:\s*/g, ', ')}.`, lead: true }];
   if (slide.photos) out.push({ text: 'These are the photos taken during this week\'s audits. Take a moment to look at what the team captured.' });
   else if (!slide.lines.length) out.push({ text: 'There are no written comments on this slide. The charts and tables show how the numbers have moved over recent weeks.' });
-  else for (const l of slide.lines) for (const s of splitSentences(l)) out.push({ text: s });
+  else slide.lines.forEach((l, li) => splitSentences(l).forEach((t, k) => out.push({ text: t, li, first: k === 0 })));
   return out.map(o => ({ ...o, say: say(o.text) })).filter(o => o.say);
 }
 
@@ -77,25 +77,39 @@ function player(deck, host) {
     if (!hit) { cap.textContent = text; return; }
     cap.append(text.slice(0, hit.index), h('mark', {}, hit[0]), text.slice(hit.index + hit[0].length));
   }
+  // motion: charts draw themselves, bars grow, rows and bullets come in one after another (bullets follow the narration while it plays)
+  let bullets = [];
+  function animate(node) {
+    node.classList.remove('anim'); void node.offsetWidth; node.classList.add('anim');
+    node.querySelectorAll('svg.chart path[fill="none"]').forEach((p, i) => { p.setAttribute('pathLength', '1'); p.style.animationDelay = (0.4 + i * 0.25) + 's'; p.classList.add('pdraw'); });
+    node.querySelectorAll('svg.chart rect[rx="2"]').forEach((r, i) => { r.style.animationDelay = (0.35 + Math.min(i, 40) * 0.03) + 's'; r.classList.add('pgrow'); });
+    node.querySelectorAll('svg.chart circle').forEach((c, i) => { c.style.animationDelay = (0.9 + Math.min(i, 60) * 0.02) + 's'; c.classList.add('ppop'); });
+    node.querySelectorAll('table.t tbody tr').forEach((r, i) => { r.style.animationDelay = (0.4 + Math.min(i, 14) * 0.07) + 's'; r.classList.add('prow'); });
+    node.querySelectorAll('.slot img').forEach(im => im.classList.add('pkb'));
+    bullets = [...node.querySelectorAll('.sbox li')];
+    if (playing) bullets.forEach(b => b.classList.add('phide')); else bullets.forEach((b, i) => { b.style.animationDelay = (0.7 + i * 0.6) + 's'; b.classList.add('pin'); });
+  }
+  const reveal = k => { for (let i = 0; i <= k && i < bullets.length; i++) { const b = bullets[i]; if (b.classList.contains('phide')) { b.classList.remove('phide'); b.classList.add('pin'); b.style.animationDelay = '0s'; } } };
   function fit() { const k = frame.clientWidth / 1280; slot.style.transform = `scale(${k})`; frame.style.height = (720 * k) + 'px'; }
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null; ro?.observe(frame);
   function show() {
-    const s = slides[idx]; slot.replaceChildren(s.node); fit();
+    const s = slides[idx]; slot.replaceChildren(s.node); fit(); animate(s.node);
     fill.style.width = ((idx + 1) / n * 100) + '%'; count.textContent = `${idx + 1} / ${n}`; setCap(s.script[0]?.text || '', null);
     [...list.children].forEach((b, i) => { b.classList.toggle('on', i === idx); if (i === idx) b.scrollIntoView?.({ block: 'nearest' }); });
   }
   function go(i, user) { if (i < 0 || i >= n) { if (i >= n) { setPlaying(false); } return; } cancelSpeech(); idx = i; lineNo = 0; show(); if (playing) speak(); else if (user) { /* stays paused */ } }
   function cancelSpeech() { tok++; clearTimeout(timer); if (TTS) speechSynthesis.cancel(); }
-  function setPlaying(on) { playing = on; playBtn.textContent = on ? '⏸' : '▶'; playBtn.title = on ? 'Pause narration (space)' : 'Play narration (space)'; if (!on) cancelSpeech(); }
+  function setPlaying(on) { playing = on; if (!on) bullets.forEach(b => { b.classList.remove('phide'); b.classList.add('pin'); b.style.animationDelay = '0s'; }); playBtn.textContent = on ? '⏸' : '▶'; playBtn.title = on ? 'Pause narration (space)' : 'Play narration (space)'; if (!on) cancelSpeech(); }
   function toggle() { if (playing) { setPlaying(false); return; } if (idx >= n - 1 && lineNo >= slides[idx].script.length) { idx = 0; lineNo = 0; show(); } setPlaying(true); speak(); }
   function next() { if (idx < n - 1) { idx++; lineNo = 0; show(); if (auto) speak(); else setPlaying(false); } else setPlaying(false); }
   function speak() {
     const my = ++tok; clearTimeout(timer); if (TTS) speechSynthesis.cancel();
     const s = slides[idx], voice = TTS ? pickVoice(voices, voiceName) : null;
+    if (lineNo === 0) bullets.forEach(b => { b.classList.remove('pin'); b.classList.add('phide'); b.style.animationDelay = '0s'; });
     const step = () => {
       if (my !== tok) return;
       if (lineNo >= s.script.length) { lineNo = s.script.length; timer = setTimeout(() => { if (my === tok) next(); }, TTS ? 900 : 0); return; }
-      const line = s.script[lineNo]; setCap(line.text, null);
+      const line = s.script[lineNo]; setCap(line.text, null); if (line.li != null) reveal(line.li);
       if (!TTS) { timer = setTimeout(() => { if (my !== tok) return; lineNo++; step(); }, Math.max(3500, line.text.length * 70)); return; }
       const u = new SpeechSynthesisUtterance(line.say); if (voice) { u.voice = voice; u.lang = voice.lang; }
       u.rate = Math.max(0.5, Math.min(2, rate * (line.lead ? 0.96 : 1))); u.pitch = line.lead ? 1.06 : 1; u.volume = 1;
@@ -137,6 +151,8 @@ function player(deck, host) {
     if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(idx + 1, true); } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(idx - 1, true); }
     else if (e.key === ' ') { e.preventDefault(); toggle(); } else if (e.key === 'f' || e.key === 'F') fullscreen(); else if (e.key === 'c' || e.key === 'C') { capCk.checked = !capCk.checked; capCk.onchange(); }
   };
+  let idleC; const wake = () => { host.classList.add('pact'); clearTimeout(idleC); idleC = setTimeout(() => host.classList.remove('pact'), 2800); };
+  host.addEventListener('mousemove', wake); host.addEventListener('touchstart', wake, { passive: true }); wake();
   document.addEventListener('keydown', key);
   stopCurrent = () => { setPlaying(false); cancelSpeech(); ro?.disconnect(); document.removeEventListener('keydown', key); document.removeEventListener('fullscreenchange', fsChange); try { speechSynthesis.removeEventListener?.('voiceschanged', loadVoices); } catch { } if (document.fullscreenElement) document.exitFullscreen?.().catch(() => { }); stopCurrent = null; };
   show();
@@ -145,7 +161,7 @@ function player(deck, host) {
 
 export async function render({ view }) {
   stopCurrent?.();
-  const { deckFor } = await import('./reports.js?v=202612091858');
+  const { deckFor } = await import('./reports.js?v=202612091900');
   const body = h('div', {}); view.append(body);
   window.addEventListener('hashchange', function once() { if (!/#\/present/.test(location.hash)) { stopCurrent?.(); window.removeEventListener('hashchange', once); } });
   let list = []; try { list = await db.approvedReports(); } catch (e) { console.error(e); }
