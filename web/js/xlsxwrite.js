@@ -1,6 +1,6 @@
 // Excel export in the Victory Farms template style: title in navy, "Victory Farms" + export date, light-navy header row with a thin rule,
 // entered values blue (0000FF), calculated values black, dates dd/mm/yyyy, numbers right-aligned with () for negatives, fish logo top right.
-import { derive } from './engine.js?v=202612091900';
+import { derive } from './engine.js?v=202612091937';
 const X = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const colName = i => { let s = ''; for (i++; i; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
 const serial = iso => { const d = Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)); return d / 864e5 + 25569; };

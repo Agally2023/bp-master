@@ -1,18 +1,19 @@
-import { setPonds } from './engine.js?v=202612091900';
-import { h, $, clear, toast } from './util.js?v=202612091900';
-import { db, isDemo } from './db.js?v=202612091900';
-import { S, currentWeek, setWeek } from './state.js?v=202612091900';
-import { weeksAvailable } from './analytics.js?v=202612091900';
-import { ensure, cacheClear } from './state.js?v=202612091900';
-import { initIcons2d } from './icons2d.js?v=202612091900';
-import { startLive } from './realtime.js?v=202612091900';
-import { initNetStatus } from './netstatus.js?v=202612091900';
+import { setPonds } from './engine.js?v=202612091937';
+import { h, $, clear, toast } from './util.js?v=202612091937';
+import { db, isDemo } from './db.js?v=202612091937';
+import { S, currentWeek, setWeek } from './state.js?v=202612091937';
+import { weeksAvailable } from './analytics.js?v=202612091937';
+import { ensure, cacheClear } from './state.js?v=202612091937';
+import { initIcons2d } from './icons2d.js?v=202612091937';
+import { startLive } from './realtime.js?v=202612091937';
+import { initNetStatus } from './netstatus.js?v=202612091937';
 
 const CFG = window.BPM_CONFIG || {};
 const ICON = {
   dash: '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
   entry: '<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>',
   rep: '<path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8"/>',
+  video: '<path d="M3 5h13v14H3zM16 10l5-3v10l-5-3z"/>',
   pres: '<path d="M3 4h18v12H3zM12 16v4M8 21h8M10 8l5 2-5 2z"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
@@ -53,6 +54,8 @@ const ICON3D = {
     <rect x="3" y="3.500" width="18" height="14" rx="1.800" fill="url(#r1)"/><rect x="3" y="3.500" width="18" height="3.800" rx="1.800" fill="url(#r2)"/><rect x="3" y="3.500" width="18" height="1.600" rx="0.800" ${HI}/>
     <rect x="6" y="11" width="2.600" height="4.500" rx=".6" fill="#2a8fd6"/><rect x="10.700" y="9" width="2.600" height="6.500" rx=".6" fill="#1fa34a"/><rect x="15.400" y="12.400" width="2.600" height="3.100" rx=".6" fill="#e8941a"/>
     <path d="M12 17.500v3M7.500 21.200L12 19.500l4.500 1.700" stroke="#b9c7da" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
+  video: () => `<defs>${G('w1', '#ff9a8a', '#d6342a')}${G('w2', '#ffffff', '#dfe6ee')}</defs>
+    <rect x="2" y="5" width="14.500" height="14" rx="2.600" fill="url(#w1)"/><rect x="2" y="5" width="14.500" height="4" rx="2" ${HI}/><path d="M16.500 10.400l5.200-3.200v9.600l-5.200-3.200z" fill="url(#w2)"/><path d="M7.200 9.300v5.400l4.400-2.700z" fill="#fff"/>`,
   pres: () => `<defs>${G('v1', '#7fd0ff', '#1f6fd1')}${G('v2', '#ffffff', '#cfe3f7')}</defs>
     <rect x="2.500" y="3" width="19" height="13" rx="2" fill="url(#v1)"/><rect x="4" y="4.500" width="16" height="10" rx="1.200" fill="url(#v2)"/>
     <path d="M10 7l5 2.500-5 2.500z" fill="#1f6fd1"/><path d="M12 16.500v3M7.500 21l4.500-1.500 4.500 1.500" stroke="#9db4cc" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`,
@@ -77,19 +80,20 @@ const ICON3D = {
 };
 const svg3 = name => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i3d'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = ICON3D[name]?.() || ''; return s; };
 const ROUTES = [
-  { id: 'dashboard', label: 'Dashboard', title: 'Dashboard', icon: 'dash', load: () => import('./views/dashboard.js?v=202612091900') },
-  { id: 'entry', label: 'Data Entry', title: 'Data Entry & Import', icon: 'entry', load: () => import('./views/entry.js?v=202612091900') },
-  { id: 'chat', label: 'WhatsApp', title: 'WhatsApp import', icon: 'chat', load: () => import('./views/chat.js?v=202612091900') },
-  { id: 'users', label: 'Users', title: 'User management', icon: 'users', admin: true, load: () => import('./views/users.js?v=202612091900') },
-  { id: 'kpis', label: 'KPIs', title: 'Best Practice KPIs', icon: 'kpi', load: () => import('./views/kpis.js?v=202612091900') },
-  { id: 'contrib', label: 'Contribution', title: 'Audit contribution to company targets', icon: 'contrib', load: () => import('./views/contrib.js?v=202612091900') },
-  { id: 'statistics', label: 'Statistics', title: 'Statistics', icon: 'statistics', load: () => import('./views/statistics.js?v=202612091900') },
-  { id: 'matlab', label: 'AQUALAB', title: 'AQUALAB 3D analysis', icon: 'matlab', load: () => import('./views/matlab.js?v=202612091900') },
-  { id: 'sops', label: 'SOPs', title: 'Standard Operating Procedures', icon: 'sops', load: () => import('./views/sops.js?v=202612091900') },
-  { id: 'reports', label: 'Reports', title: 'Weekly Report', icon: 'rep', load: () => import('./views/reports.js?v=202612091900') },
-  { id: 'present', label: 'Presentation', title: 'Presentation', icon: 'pres', load: () => import('./views/presentation.js?v=202612091900') },
-  { id: 'updates', label: 'App updates', title: 'App updates', icon: 'upd', load: () => import('./views/updates.js?v=202612091900') },
-  { id: 'settings', label: 'Settings', title: 'Settings', icon: 'gear', load: () => import('./views/settings.js?v=202612091900') },
+  { id: 'dashboard', label: 'Dashboard', title: 'Dashboard', icon: 'dash', load: () => import('./views/dashboard.js?v=202612091937') },
+  { id: 'entry', label: 'Data Entry', title: 'Data Entry & Import', icon: 'entry', load: () => import('./views/entry.js?v=202612091937') },
+  { id: 'chat', label: 'WhatsApp', title: 'WhatsApp import', icon: 'chat', load: () => import('./views/chat.js?v=202612091937') },
+  { id: 'users', label: 'Users', title: 'User management', icon: 'users', admin: true, load: () => import('./views/users.js?v=202612091937') },
+  { id: 'kpis', label: 'KPIs', title: 'Best Practice KPIs', icon: 'kpi', load: () => import('./views/kpis.js?v=202612091937') },
+  { id: 'contrib', label: 'Contribution', title: 'Audit contribution to company targets', icon: 'contrib', load: () => import('./views/contrib.js?v=202612091937') },
+  { id: 'statistics', label: 'Statistics', title: 'Statistics', icon: 'statistics', load: () => import('./views/statistics.js?v=202612091937') },
+  { id: 'matlab', label: 'AQUALAB', title: 'AQUALAB 3D analysis', icon: 'matlab', load: () => import('./views/matlab.js?v=202612091937') },
+  { id: 'sops', label: 'SOPs', title: 'Standard Operating Procedures', icon: 'sops', load: () => import('./views/sops.js?v=202612091937') },
+  { id: 'reports', label: 'Reports', title: 'Weekly Report', icon: 'rep', load: () => import('./views/reports.js?v=202612091937') },
+  { id: 'present', label: 'Presentation', title: 'Presentation', icon: 'pres', load: () => import('./views/presentation.js?v=202612091937') },
+  { id: 'videos', label: 'Videos', title: 'Report videos (MP4)', icon: 'video', load: () => import('./views/videos.js?v=202612091937') },
+  { id: 'updates', label: 'App updates', title: 'App updates', icon: 'upd', load: () => import('./views/updates.js?v=202612091937') },
+  { id: 'settings', label: 'Settings', title: 'Settings', icon: 'gear', load: () => import('./views/settings.js?v=202612091937') },
 ];
 let idleT;
 function idleReset() { clearTimeout(idleT); idleT = setTimeout(signOut, (window.bpmPrefs?.get().idle || CFG.IDLE_LOGOUT_MINUTES || 15) * 60000); }
@@ -200,7 +204,7 @@ let updTimer;
 async function watchUpdates() {
   const check = async () => {
     try {
-      const U = await import('./views/updates.js?v=202612091900'); const v = await U.latestWeb(); const box = $('#banner'); box.querySelector('.updbar')?.remove();
+      const U = await import('./views/updates.js?v=202612091937'); const v = await U.latestWeb(); const box = $('#banner'); box.querySelector('.updbar')?.remove();
       if (v && v > U.runningWeb()) box.append(h('div', { class: 'demo updbar' }, 'A new version of BP Master is available. ', h('button', { class: 'btn sm', onclick: e => U.applyWeb(e.currentTarget) }, 'Update now')));
     } catch { }
   };
@@ -209,7 +213,7 @@ async function watchUpdates() {
 export async function init() {
   // Launch-time self-update: if a newer website version is deployed, load it before the sign-in screen (once per minute at most, so it can never loop)
   try {
-    const U = await import('./views/updates.js?v=202612091900'); const last = Number(sessionStorage.getItem('bpm_autoupd') || 0);
+    const U = await import('./views/updates.js?v=202612091937'); const last = Number(sessionStorage.getItem('bpm_autoupd') || 0);
     if (Date.now() - last > 60000) { const v = await Promise.race([U.latestWeb(), new Promise((_, no) => setTimeout(no, 4000))]); if (v && v > U.runningWeb()) { sessionStorage.setItem('bpm_autoupd', String(Date.now())); await U.applyWeb(); return; } }
   } catch { }
   S.reg = await (await fetch('modules.json')).json();

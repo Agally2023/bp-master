@@ -1,6 +1,7 @@
 // Presentation tab: the approved weekly reports shown as a slide show on screen, with a spoken (text-to-speech) walk-through in the style of a NotebookLM overview.
-import { h, clear, toast, weekRange, fmtDate } from '../util.js?v=202612091900';
-import { db } from '../db.js?v=202612091900';
+import { h, clear, toast, weekRange, fmtDate } from '../util.js?v=202612091937';
+import { db } from '../db.js?v=202612091937';
+import { serviceOn, VOICES, voiceUrl, canRecord, startRecording, saveComment, loadComments } from '../media.js?v=202612091937';
 
 const LS = { get: k => { try { return localStorage.getItem('bpm.pres.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bpm.pres.' + k, v); } catch { } } };
 const TTS = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
@@ -50,7 +51,7 @@ function player(deck, host) {
     s.script = s.script.map(o => ({ ...o, say: o.say || say(o.text) }));
   });
 
-  let silentWarned = false, idx = 0, playing = false, auto = LS.get('auto') !== '0', caps = LS.get('caps') !== '0', rate = +(LS.get('rate') || 1), voices = [], voiceName = LS.get('voice') || '', tok = 0, lineNo = 0, timer = null;
+  let comments = {}, curAudio = null, rec = null, srvWarned = false, silentWarned = false, idx = 0, playing = false, auto = LS.get('auto') !== '0', caps = LS.get('caps') !== '0', rate = +(LS.get('rate') || 1), voices = [], voiceName = LS.get('voice') || (serviceOn() ? 'srv:en-GB-SoniaNeural' : ''), tok = 0, lineNo = 0, timer = null;
   const frame = h('div', { class: 'pframe' }), slot = h('div', { class: 'pslot' }); frame.append(slot);
   const cap = h('div', { class: 'pcap2' }), bar = h('div', { class: 'pbar' }), fill = h('div', { class: 'pfill' }); bar.append(fill);
   const stage = h('div', { class: 'pstage' }, frame, cap);
@@ -63,7 +64,8 @@ function player(deck, host) {
   const autoCk = h('input', { type: 'checkbox', checked: auto, onchange: () => { auto = autoCk.checked; LS.set('auto', auto ? '1' : '0'); } });
   const capCk = h('input', { type: 'checkbox', checked: caps, onchange: () => { caps = capCk.checked; LS.set('caps', caps ? '1' : '0'); cap.hidden = !caps; ccBtn.classList.toggle('off', !caps); } });
   const ccBtn = btn('CC', 'Captions on or off (C)', () => { capCk.checked = !capCk.checked; capCk.onchange(); }, 'wide'), testBtn = h('button', { class: 'pbtn wide', type: 'button', title: 'Play a short test sentence to check the sound', onclick: () => testVoice() }, '🔊 Test voice'), expBtn = btn('⤢', 'Expand the screen', () => host.classList.toggle('pwide') || fit(), 'pexp'), fsBtn = btn('⛶', 'Full screen, landscape (F)', () => fullscreen(), 'pfs');
-  const controls = h('div', { class: 'pctl' }, prevBtn, playBtn, nextBtn, ccBtn, count, h('span', { class: 'sp' }), TTS ? [h('label', { class: 'pck' }, autoCk, ' Auto-advance'), h('label', { class: 'pck' }, capCk, ' Captions'), voiceSel, rateSel, testBtn] : h('span', { class: 'muted' }, 'This browser has no speech voice; slides advance on a timer.'), expBtn, fsBtn);
+  const recBtn = h('button', { class: 'pbtn wide', type: 'button', hidden: true, title: 'Record your own voice comment for this slide (used when the slide has no written comment)', onclick: () => toggleRec() }, '🎙 Voice comment'), delBtn = h('button', { class: 'pbtn wide', type: 'button', hidden: true, title: 'Remove the voice comment of this slide', onclick: () => removeRec() }, '🗑 Remove voice');
+  const controls = h('div', { class: 'pctl' }, prevBtn, playBtn, nextBtn, ccBtn, count, h('span', { class: 'sp' }), (TTS || serviceOn()) ? [h('label', { class: 'pck' }, autoCk, ' Auto-advance'), h('label', { class: 'pck' }, capCk, ' Captions'), voiceSel, rateSel, testBtn, recBtn, delBtn] : h('span', { class: 'muted' }, 'This browser has no speech voice; slides advance on a timer.'), expBtn, fsBtn);
   const hint = h('div', { class: 'phint' }, 'Space: play or pause · ← → change slide · F: full screen · Esc: exit');
   host.append(h('div', { class: 'pwrap' }, h('div', { class: 'pmain' }, stage, bar, controls, hint), h('aside', { class: 'pside' }, h('h4', {}, 'Slides'), list)));
   cap.hidden = !caps; ccBtn.classList.toggle('off', !caps);
@@ -94,11 +96,11 @@ function player(deck, host) {
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null; ro?.observe(frame);
   function show() {
     const s = slides[idx]; slot.replaceChildren(s.node); fit(); animate(s.node);
-    fill.style.width = ((idx + 1) / n * 100) + '%'; count.textContent = `${idx + 1} / ${n}`; setCap(s.script[0]?.text || '', null);
+    updRec(); fill.style.width = ((idx + 1) / n * 100) + '%'; count.textContent = `${idx + 1} / ${n}`; setCap(s.script[0]?.text || '', null);
     [...list.children].forEach((b, i) => { b.classList.toggle('on', i === idx); if (i === idx) b.scrollIntoView?.({ block: 'nearest' }); });
   }
   function go(i, user) { if (i < 0 || i >= n) { if (i >= n) { setPlaying(false); } return; } cancelSpeech(); idx = i; lineNo = 0; show(); if (playing) speak(); else if (user) { /* stays paused */ } }
-  function cancelSpeech() { tok++; clearTimeout(timer); if (TTS) speechSynthesis.cancel(); }
+  function cancelSpeech() { tok++; clearTimeout(timer); try { curAudio?.pause(); } catch { } if (TTS) speechSynthesis.cancel(); }
   function setPlaying(on) { playing = on; if (!on) bullets.forEach(b => { b.classList.remove('phide'); b.classList.add('pin'); b.style.animationDelay = '0s'; }); playBtn.textContent = on ? '⏸' : '▶'; playBtn.title = on ? 'Pause narration (space)' : 'Play narration (space)'; if (!on) cancelSpeech(); }
   function toggle() { if (playing) { setPlaying(false); return; } if (idx >= n - 1 && lineNo >= slides[idx].script.length) { idx = 0; lineNo = 0; show(); } setPlaying(true); speak(); }
   function next() { if (idx < n - 1) { idx++; lineNo = 0; show(); if (auto) speak(); else setPlaying(false); } else setPlaying(false); }
@@ -111,6 +113,16 @@ function player(deck, host) {
       if (lineNo >= s.script.length) { lineNo = s.script.length; timer = setTimeout(() => { if (my === tok) next(); }, TTS ? 900 : 0); return; }
       const line = s.script[lineNo]; setCap(line.text, null); if (line.li != null) reveal(line.li);
       if (!TTS) { timer = setTimeout(() => { if (my !== tok) return; lineNo++; step(); }, Math.max(3500, line.text.length * 70)); return; }
+      const vc = s.key && !s.lines.length && lineNo === 1 && comments[s.key];   // a recorded voice comment replaces the filler line of a slide that has no written comment
+      const sv = vc || (voiceName.startsWith('srv:') && serviceOn());
+      if (sv) {
+        let moved0 = false; const next0 = () => { if (moved0 || my !== tok) return; moved0 = true; lineNo++; timer = setTimeout(step, line.lead ? 380 : 240); };
+        const fail = e => { if (my !== tok || moved0) return; console.warn('natural voice failed', e); if (vc) return next0(); if (!srvWarned) { srvWarned = true; toast('The natural voice could not play (' + (e?.message || 'blocked') + '). Using this device\'s voice instead.', true); } voiceName = ''; voiceSel.value = ''; speak(); };
+        if (vc) setCap('Voice comment', null); const src = vc ? vc.url : voiceUrl(line.say, voiceName.slice(4), rate * (line.lead ? 0.97 : 1));
+        Promise.resolve(src).then(url => { if (my !== tok) return; const a = new Audio(url); curAudio = a; a.onended = next0; a.onerror = () => fail(new Error('audio error')); const pr = a.play(); pr?.catch?.(fail); }).catch(fail);
+        const nl = s.script[lineNo + 1]; if (!vc && nl) voiceUrl(nl.say, voiceName.slice(4), rate).catch(() => { });   // fetch the next sentence while this one plays
+        timer = setTimeout(() => { if (my === tok && !moved0) { try { curAudio?.pause(); } catch { } next0(); } }, 90000); return;
+      }
       const u = new SpeechSynthesisUtterance(line.say); if (voice) { u.voice = voice; u.lang = voice.lang; }
       u.rate = Math.max(0.5, Math.min(2, rate * (line.lead ? 0.96 : 1))); u.pitch = line.lead ? 1.06 : 1; u.volume = 1;
       let moved = false, heard = false; if (!silentWarned) setTimeout(() => { if (my === tok && !heard && !moved && !silentWarned) { silentWarned = true; toast('The voice has not started. Use the Test voice button, check the volume and that the tab is not muted.', true); } }, 3500);
@@ -125,17 +137,30 @@ function player(deck, host) {
     if (TTS) { try { speechSynthesis.resume(); } catch { } timer = setTimeout(step, 150); } else step();   // Chrome drops a sentence spoken in the same tick as cancel()
   }
   function loadVoices() {
-    if (!TTS) return; voices = speechSynthesis.getVoices(); const en = voices.filter(v => /^en/i.test(v.lang)); const cur = pickVoice(voices, voiceName);
-    voiceSel.replaceChildren(...(en.length ? en : voices).map(v => h('option', { value: v.name, selected: cur && v.name === cur.name }, v.name.replace(/Microsoft |Google /, '') + ' (' + v.lang + ')')));
+    voices = TTS ? speechSynthesis.getVoices() : []; const en = voices.filter(v => /^en/i.test(v.lang)); const cur = pickVoice(voices, voiceName);
+    const srv = serviceOn() ? VOICES.map(([id, l]) => h('option', { value: 'srv:' + id, selected: voiceName === 'srv:' + id }, 'Natural: ' + l)) : [];
+    voiceSel.replaceChildren(...srv, ...(en.length ? en : voices).map(v => h('option', { value: v.name, selected: !voiceName.startsWith('srv:') && cur && v.name === cur.name }, 'Device: ' + v.name.replace(/Microsoft |Google /, '') + ' (' + v.lang + ')')));
   }
-  if (TTS) { loadVoices(); speechSynthesis.addEventListener?.('voiceschanged', loadVoices); }
+  loadVoices(); if (TTS) { speechSynthesis.addEventListener?.('voiceschanged', loadVoices); }
   function testVoice() {
+    if (voiceName.startsWith('srv:') && serviceOn()) { voiceUrl('Hello, this is the Victory Farms report voice. If you can hear me, the narration is working.', voiceName.slice(4), rate).then(u => { const a = new Audio(u); curAudio = a; return a.play(); }).catch(e => toast('The natural voice could not play: ' + (e.message || 'blocked') + '. Check the volume, or pick a Device voice.', true)); return; }
     if (!TTS) return toast('This browser cannot speak', true);
     speechSynthesis.cancel(); loadVoices(); const u = new SpeechSynthesisUtterance('Hello, this is the Victory Farms report voice. If you can hear me, the narration is working.'), v = pickVoice(voices, voiceName); if (v) { u.voice = v; u.lang = v.lang; } u.rate = rate;
     let started = false; u.onstart = () => { started = true; }; u.onerror = e => toast('The voice could not play: ' + (e.error || 'error') + '. Check the browser sound permission.', true);
     window.__bpmUtt = u; setTimeout(() => { speechSynthesis.resume(); speechSynthesis.speak(u); }, 120);
     setTimeout(() => { if (!started) toast('No sound started. Check the device volume and that this tab is not muted, or try Chrome or Edge.', true); }, 2500);
   }
+  // voice comments: record your own spoken comment on a slide that has no written comment (stored with the report, used in the presentation and the video)
+  const writer = ['admin', 'reviewer', 'auditor'].includes(db.user?.role); let recKey = null;
+  function updRec() { const s = slides[idx], ok = writer && canRecord() && !!s.key; recBtn.hidden = !ok && !rec; delBtn.hidden = !(ok && comments[s.key]) || !!rec; recBtn.textContent = rec ? '⏹ Stop and save' : comments[s.key] ? '🎙 Re-record voice' : '🎙 Voice comment'; recBtn.classList.toggle('rec', !!rec); }
+  async function toggleRec() {
+    if (rec) { const r = rec; rec = null; recBtn.disabled = true; try { const out = await r.stop(); await saveComment(y, w, recKey, out); comments = await loadComments(y, w); toast('Voice comment saved. It is played on this slide and used in the video.'); } catch (e) { toast('Could not save the voice comment: ' + e.message, true); } recBtn.disabled = false; updRec(); return; }
+    if (playing) setPlaying(false); recKey = slides[idx].key;
+    try { rec = await startRecording(); toast('Recording… speak your comment, then press Stop and save.'); } catch (e) { toast('The microphone is not available: ' + (e.message || 'permission denied'), true); }
+    updRec();
+  }
+  async function removeRec() { const s = slides[idx], c = comments[s.key]; if (!c || !confirm('Remove the voice comment of this slide?')) return; try { await db.audioDelete(c.path); delete comments[s.key]; toast('Voice comment removed'); } catch (e) { toast(e.message, true); } updRec(); }
+  loadComments(y, w).then(c => { comments = c; updRec(); });
   // full screen, landscape on phones and tablets
   async function fullscreen() {
     try {
@@ -154,14 +179,14 @@ function player(deck, host) {
   let idleC; const wake = () => { host.classList.add('pact'); clearTimeout(idleC); idleC = setTimeout(() => host.classList.remove('pact'), 2800); };
   host.addEventListener('mousemove', wake); host.addEventListener('touchstart', wake, { passive: true }); wake();
   document.addEventListener('keydown', key);
-  stopCurrent = () => { setPlaying(false); cancelSpeech(); ro?.disconnect(); document.removeEventListener('keydown', key); document.removeEventListener('fullscreenchange', fsChange); try { speechSynthesis.removeEventListener?.('voiceschanged', loadVoices); } catch { } if (document.fullscreenElement) document.exitFullscreen?.().catch(() => { }); stopCurrent = null; };
+  stopCurrent = () => { try { rec?.cancel(); } catch { } rec = null; setPlaying(false); cancelSpeech(); ro?.disconnect(); document.removeEventListener('keydown', key); document.removeEventListener('fullscreenchange', fsChange); try { speechSynthesis.removeEventListener?.('voiceschanged', loadVoices); } catch { } if (document.fullscreenElement) document.exitFullscreen?.().catch(() => { }); stopCurrent = null; };
   show();
   return { toggle };
 }
 
 export async function render({ view }) {
   stopCurrent?.();
-  const { deckFor } = await import('./reports.js?v=202612091900');
+  const { deckFor } = await import('./reports.js?v=202612091937');
   const body = h('div', {}); view.append(body);
   window.addEventListener('hashchange', function once() { if (!/#\/present/.test(location.hash)) { stopCurrent?.(); window.removeEventListener('hashchange', once); } });
   let list = []; try { list = await db.approvedReports(); } catch (e) { console.error(e); }

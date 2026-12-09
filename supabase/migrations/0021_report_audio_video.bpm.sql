@@ -1,0 +1,14 @@
+-- Voice comments on report slides and the MP4 videos made from approved reports (private buckets, same rules as the report images).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values
+  ('bpm-report-audio','bpm-report-audio', false, 10485760, array['audio/webm','audio/ogg','audio/mp4','audio/mpeg','audio/wav','audio/x-m4a','video/webm']),
+  ('bpm-report-videos','bpm-report-videos', false, 52428800, array['video/mp4'])
+on conflict (id) do nothing;
+
+create policy bpm_raud_read  on storage.objects for select to authenticated
+  using (bucket_id in ('bpm-report-audio','bpm-report-videos') and public.app_role() is not null and (auth.jwt()->>'aal')='aal2');
+create policy bpm_raud_write on storage.objects for insert to authenticated
+  with check (bucket_id in ('bpm-report-audio','bpm-report-videos') and public.can_write() and (auth.jwt()->>'aal')='aal2');
+create policy bpm_raud_upd   on storage.objects for update to authenticated
+  using (bucket_id in ('bpm-report-audio','bpm-report-videos') and public.can_write() and (auth.jwt()->>'aal')='aal2');
+create policy bpm_raud_del   on storage.objects for delete to authenticated
+  using (bucket_id in ('bpm-report-audio','bpm-report-videos') and public.is_admin() and (auth.jwt()->>'aal')='aal2');

@@ -37,6 +37,14 @@ class DemoDB {
   async syncFiles() { return { demo: true }; }
   async pushFile() { return { status: 'ok', message: 'demo' }; }
   async audit(action, entity, entity_id, meta) { this.auditL.push({ at: new Date().toISOString(), action, entity, entity_id, meta }); }
+  // voice comments on slides and the MP4 videos (demo mode keeps them in memory only)
+  async audioList(y, w) { return Object.keys(this._aud || {}).filter(k => k.startsWith(`${y}-${w}/`)).map(k => ({ key: k.split('/')[1].replace(/\.[^.]+$/, ''), path: k, name: k.split('/')[1] })); }
+  async audioPut(y, w, key, blob, ext) { this._aud = this._aud || {}; const path = `${y}-${w}/${key}.${ext}`; this._aud[path] = blob; return path; }
+  async audioBlob(path) { return (this._aud || {})[path]; }
+  async audioDelete(path) { delete (this._aud || {})[path]; }
+  async videosList() { return []; }
+  async videoBlob() { throw new Error('Videos are made by the report service; connect Supabase to use them.'); }
+  async videoDelete() { }
   async approvedReports() { return this.reports.filter(r => ['approved', 'exported'].includes(r.status)).sort((a, b) => b.iso_year - a.iso_year || b.iso_week - a.iso_week); }
   async report(y, w, create) {
     let r = this.reports.find(x => x.iso_year === y && x.iso_week === w);
@@ -191,6 +199,18 @@ class SupabaseDB {
     return j;
   }
   async audit(action, entity, entity_id, meta) { try { await this._f(`/rest/v1/${P}audit_log`, { method: 'POST', body: JSON.stringify({ action, entity, entity_id: String(entity_id ?? ''), meta: meta || {} }) }); } catch { } }
+  // voice comments on slides (bucket bpm-report-audio, one file per slide: <year>-<week>/<section>.<ext>) and MP4 videos (bucket bpm-report-videos, week-<year>-<week>.mp4)
+  async _list(bucket, prefix) { const r = await this._f(`/storage/v1/object/list/${bucket}`, { method: 'POST', body: JSON.stringify({ prefix, limit: 500, sortBy: { column: 'updated_at', order: 'desc' } }) }); return (await r.json()).filter(o => o.name && o.id); }
+  async audioList(y, w) { return (await this._list('bpm-report-audio', `${y}-${w}`)).map(o => ({ key: o.name.replace(/\.[^.]+$/, ''), path: `${y}-${w}/${o.name}`, name: o.name })); }
+  async audioPut(y, w, key, blob, ext) {
+    const old = await this.audioList(y, w); for (const o of old.filter(o => o.key === key)) await this.audioDelete(o.path).catch(() => { });
+    const path = `${y}-${w}/${key}.${ext}`; await this._f(`/storage/v1/object/bpm-report-audio/${path}`, { method: 'POST', headers: { 'Content-Type': blob.type.split(';')[0] || 'audio/webm', 'x-upsert': 'true' }, body: blob }); return path;
+  }
+  async audioBlob(path) { return await (await this._f(`/storage/v1/object/authenticated/bpm-report-audio/${path}`)).blob(); }
+  async audioDelete(path) { await this._f(`/storage/v1/object/bpm-report-audio/${path}`, { method: 'DELETE' }); }
+  async videosList() { return (await this._list('bpm-report-videos', '')).map(o => ({ path: o.name, name: o.name, size: o.metadata?.size, updated: o.updated_at })); }
+  async videoBlob(path) { return await (await this._f(`/storage/v1/object/authenticated/bpm-report-videos/${path}`)).blob(); }
+  async videoDelete(path) { await this._f(`/storage/v1/object/bpm-report-videos/${path}`, { method: 'DELETE' }); }
   async approvedReports() { return (await (await this._f(`/rest/v1/${P}reports?status=in.(approved,exported)&select=*&order=iso_year.desc,iso_week.desc`)).json()) || []; }
   async report(y, w, create) {
     let r = (await (await this._f(`/rest/v1/${P}reports?iso_year=eq.${y}&iso_week=eq.${w}&select=*`)).json())[0];

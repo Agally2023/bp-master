@@ -1,0 +1,90 @@
+// Videos tab: turn an approved weekly report into an MP4 (animated slides + a spoken walk-through, or your own recorded voice comment on a slide), then play or download it.
+import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612091937';
+import { db } from '../db.js?v=202612091937';
+import { script, say } from './presentation.js?v=202612091937';
+import { serviceOn, VOICES, startVideo, videoStatus, loadComments } from '../media.js?v=202612091937';
+import { rasterize, blobToB64 } from '../rasterize.js?v=202612091937';
+
+const LS = { get: k => { try { return localStorage.getItem('bpm.vid.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bpm.vid.' + k, v); } catch { } } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const mb = n => n ? (n / 1048576).toFixed(1) + ' MB' : '';
+const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const nameOf = p => { const m = /week-(\d{4})-(\d+)\.mp4/.exec(p); return m ? { y: +m[1], w: +m[2], file: `VF_BP_Week_${+m[2]}_${m[1]}.mp4`, title: `Week ${+m[2]}, ${m[1]}` } : { file: p, title: p }; };
+
+async function build(deck, opts, progress) {
+  const y = deck.report.iso_year, w = deck.report.iso_week, r = weekRange(y, w), dateTxt = `${fmtDate(r.monIso)} to ${fmtDate(r.sunIso)}`, content = deck.slides.length;
+  const cover = h('div', { class: 'slide cover pcover' }, h('img', { class: 'plogo', src: 'assets/victoryfarms-logo.png', alt: '' }), h('div', { class: 'ptag' }, 'Victory Farms · Hatchery'), h('div', { class: 'pbig' }, 'Aqua Best Practice weekly report'), h('div', { class: 'psub' }, `Week ${w}, ${y}`), h('div', { class: 'psub2' }, dateTxt));
+  const closing = h('div', { class: 'slide cover pcover' }, h('img', { class: 'plogo', src: 'assets/victoryfarms-logo.png', alt: '' }), h('div', { class: 'pbig' }, 'Thank you'), h('div', { class: 'psub' }, `End of the Week ${w} report`), h('div', { class: 'psub2' }, 'Questions and actions are welcome'));
+  const comments = await loadComments(y, w);
+  const items = [
+    { node: cover, lead: `Welcome. This is the Victory Farms Aqua Best Practice report for week ${w} of ${y}, covering ${dateTxt}.`, body: [`We will go through ${content} topic${content === 1 ? '' : 's'}, with the key points on each one.`] },
+    ...deck.slides.map((s, i) => {
+      const sc = script(s, i, content), lead = sc.find(o => o.lead)?.say || say(s.title), body = sc.filter(o => !o.lead).map(o => o.say);
+      return { node: s.node, key: s.key, lead, body, written: s.lines.length > 0 };
+    }),
+    { node: closing, lead: `That brings us to the end of the week ${w} report.`, body: ['Thank you for listening. Please raise any questions or follow up actions with the team.'] },
+  ];
+  const out = [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i]; progress(`Capturing slide ${i + 1} of ${items.length}`, i / items.length);
+    const hasBox = !!it.node.querySelector('.sbox li');
+    const full = await rasterize(it.node, 'full'), base = hasBox ? await rasterize(it.node, 'base') : null;
+    const o = { base: await blobToB64(base || full), full: base ? await blobToB64(full) : null, lead: it.lead, body: it.body };
+    const vc = it.key && !it.written && comments[it.key];   // a voice comment stands in for the written comment of a slide that has none
+    if (vc) { const b = await db.audioBlob(vc.path); o.audio = await blobToB64(b); o.audio_ext = vc.path.split('.').pop(); o.body = []; }
+    out.push(o);
+  }
+  return { year: y, week: w, voice: opts.voice, rate: opts.rate, slides: out };
+}
+
+export async function render({ view }) {
+  const body = h('div', {}); view.append(body);
+  const on = serviceOn();
+  let reports = [], videos = [];
+  try { reports = await db.approvedReports(); } catch (e) { console.error(e); }
+  const canMake = ['admin', 'reviewer', 'auditor'].includes(db.user?.role), isAdmin = db.user?.role === 'admin';
+  const list = h('div', { class: 'vlist' });
+  const showList = async () => {
+    clear(list); try { videos = await db.videosList(); } catch (e) { videos = []; list.append(h('div', { class: 'note stale' }, 'Could not list the videos: ' + e.message)); }
+    if (!videos.length) { list.append(h('div', { class: 'empty' }, 'No videos yet. Choose an approved report above and press Make video.')); return; }
+    for (const v of videos) {
+      const n = nameOf(v.path), box = h('div', {});
+      const play = h('button', { class: 'btn sec', onclick: async () => { if (box.firstChild) { clear(box); return; } play.disabled = true; try { const u = URL.createObjectURL(await db.videoBlob(v.path)); clear(box); box.append(h('video', { src: u, controls: true, autoplay: true, playsinline: true, style: 'width:100%;max-height:70vh;background:#000;border-radius:8px;margin-top:8px' })); } catch (e) { toast('Could not open the video: ' + e.message, true); } play.disabled = false; } }, '▶ Play');
+      const dl = h('button', { class: 'btn', onclick: async () => { dl.disabled = true; try { download(n.file, await db.videoBlob(v.path)); } catch (e) { toast('Download failed: ' + e.message, true); } dl.disabled = false; } }, '⬇ Download MP4');
+      const del = isAdmin ? h('button', { class: 'btn danger sm', onclick: async () => { if (!confirm(`Delete the ${n.title} video?`)) return; try { await db.videoDelete(v.path); showList(); } catch (e) { toast(e.message, true); } } }, 'Delete') : null;
+      list.append(h('div', { class: 'card vitem' }, h('div', { class: 'row' }, h('b', {}, n.title), h('span', { class: 'muted small' }, ' ' + [mb(v.size), v.updated ? 'made ' + new Date(v.updated).toLocaleString() : ''].filter(Boolean).join(' · ')), h('span', { class: 'sp' }), play, dl, del), box));
+    }
+  };
+  const sel = h('select', { 'aria-label': 'Approved report' }, reports.map((r, i) => h('option', { value: i }, `Week ${r.iso_week}, ${r.iso_year}`)));
+  const vsel = h('select', { 'aria-label': 'Voice' }, VOICES.map(([id, l]) => h('option', { value: id, selected: id === (LS.get('voice') || 'en-GB-SoniaNeural') }, l)));
+  const rsel = h('select', { 'aria-label': 'Speaking speed' }, [[0.9, 'Relaxed'], [1, 'Normal pace'], [1.12, 'Brisk']].map(([v, l]) => h('option', { value: v, selected: v === +(LS.get('rate') || 1) }, l)));
+  const bar = h('div', { class: 'pbar', style: 'margin:10px 0 4px;height:8px;border-radius:4px;background:#d9e3da;overflow:hidden' }, h('div', { class: 'pfill', style: 'height:100%;width:0;background:var(--vf-green);transition:width .4s' }));
+  const fill = bar.firstChild, msg = h('div', { class: 'muted' }), prog = h('div', { hidden: true }, bar, msg);
+  let busy = false;
+  const go = h('button', { class: 'btn', disabled: !on || !canMake || !reports.length, onclick: async () => {
+    if (busy) return; busy = true; go.disabled = true; prog.hidden = false; LS.set('voice', vsel.value); LS.set('rate', rsel.value);
+    const set = (t, f) => { msg.textContent = t; if (f != null) fill.style.width = Math.round(f * 100) + '%'; };
+    try {
+      const r = reports[+sel.value]; set('Preparing the slides…', 0.02);
+      const { deckFor } = await import('./reports.js?v=202612091937'); const deck = await deckFor(r.iso_year, r.iso_week); if (!deck) throw new Error('This report could not be opened.');
+      const payload = await build(deck, { voice: vsel.value, rate: +rsel.value }, (t, f) => set(t, 0.05 + f * 0.4));
+      set('Sending the slides to the video service…', 0.47);
+      const id = await startVideo(payload, (i, n) => set(`The video service is waking up, trying again (${i}/${n})… this can take up to 2 minutes.`));
+      for (;;) {
+        await sleep(2500); const s = await videoStatus(id);
+        if (s.state === 'error') throw new Error(s.message);
+        set(s.state === 'done' ? 'Ready' : `Making the video: ${s.message}`, 0.5 + 0.5 * (s.total ? s.done / s.total : 0));
+        if (s.state === 'done') { fill.style.width = '100%'; toast(`Video ready (${fmtTime(s.seconds || 0)}, ${mb(s.bytes)})` + (s.warnings?.length ? '. Note: ' + s.warnings.join('; ') + ', so it has no narration.' : ''), !!s.warnings?.length); break; }
+      }
+      await db.audit?.('create', 'report_video', `${r.iso_year}-${r.iso_week}`); await showList();
+    } catch (e) { console.error(e); toast('The video could not be made: ' + e.message, true); set('Failed: ' + e.message, 0); }
+    busy = false; go.disabled = false;
+  } }, '🎬 Make video');
+  body.append(h('div', { class: 'card' }, h('h2', {}, 'Videos'),
+    h('p', { class: 'muted' }, 'Turn an approved weekly report into an MP4 video: the slides move gently, each comment wipes in as it is spoken, and a natural voice reads the walk-through. If a slide has no written comment but you recorded a voice comment on the Presentation tab, your own voice is used for that slide.'),
+    !on ? h('div', { class: 'note stale' }, 'Videos are made by the report service, which is not connected in demo mode.') : null,
+    !canMake ? h('div', { class: 'note' }, 'Your role can watch and download videos but not make them.') : null,
+    reports.length ? h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, sel, vsel, rsel, go) : h('div', { class: 'empty' }, 'No approved report yet. Approve a weekly report on the Reports tab first.'), prog),
+    h('div', { class: 'row', style: 'margin-top:14px' }, h('h3', { style: 'margin:0' }, 'Made videos')), list);
+  await showList();
+}

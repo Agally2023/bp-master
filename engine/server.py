@@ -3,10 +3,12 @@
 The JWT is forwarded to Supabase, so row level security and MFA (aal2) apply exactly as in the app.
 Only an administrator can export, and only an APPROVED report.  Env: SUPABASE_URL SUPABASE_ANON_KEY ALLOWED_ORIGIN TEMPLATE PORT
 Local test mode (no auth, no Supabase):  python server.py --local ../web/demo-data.json"""
-import json, os, sys, shutil, tempfile, urllib.request, urllib.error, urllib.parse
+import re, json, os, sys, shutil, tempfile, urllib.request, urllib.error, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(__file__))
 from bpm import pipeline, pqc
+import video as vid
+import time, uuid, base64
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REG = json.load(open(os.path.join(HERE, '..', 'web', 'modules.json')))
@@ -76,6 +78,44 @@ def ledger_append(tok, kind, ref, subject):
         req = urllib.request.Request(SB + '/rest/v1/bpm_pqc_ledger', method='POST', data=json.dumps(e).encode(), headers={'apikey': KEY, 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json', 'Prefer': 'return=minimal'})
         urllib.request.urlopen(req, timeout=60).read(); return e
 
+# ---- narration (text to speech) and MP4 videos: any signed-in active user; these run outside the one-deck-at-a-time lock
+_AUTH = {}
+def user_token(h):
+    """Validate the caller's Supabase JWT and require an active user. Returns (token, user) or None after sending the error."""
+    tok = (h.headers.get('Authorization') or '')[7:]
+    if not tok: h._err(401, 'sign in required'); return None
+    hit = _AUTH.get(tok)
+    if hit and time.time() - hit[0] < 120: return tok, hit[1]
+    try:
+        me = sb('/auth/v1/user', tok); prof = sb(f"/rest/v1/bpm_profiles?id=eq.{me['id']}&select=role,active", tok)
+    except urllib.error.HTTPError: h._err(401, 'invalid or expired session'); return None
+    if not prof or not prof[0]['active']: h._err(403, 'account not active'); return None
+    me['role'] = prof[0]['role']
+    if len(_AUTH) > 200: _AUTH.clear()
+    _AUTH[tok] = (time.time(), me); return tok, me
+JOBS = {}; VIDEO_LOCK = threading.Lock()
+def video_job(jid, tok, me, spec):
+    j = JOBS[jid]
+    with VIDEO_LOCK:          # one video at a time: encoding is heavy on a small instance
+        out = os.path.join(tempfile.gettempdir(), f'bpm_{jid}.mp4')
+        try:
+            j.update(state='running', message='Starting')
+            def prog(i, n, msg): j.update(done=i, total=n, message=msg)
+            info = vid.make_video(spec['slides'], out, spec.get('voice'), spec.get('rate', 1.0), prog)
+            j.update(message='Saving the video')
+            path = spec['path']
+            if LOCAL is None:
+                size = os.path.getsize(out)
+                with open(out, 'rb') as f:
+                    req = urllib.request.Request(SB + '/storage/v1/object/bpm-report-videos/' + urllib.parse.quote(path), method='POST', data=f, headers={'apikey': KEY, 'Authorization': 'Bearer ' + tok, 'Content-Type': 'video/mp4', 'Content-Length': str(size), 'x-upsert': 'true'})
+                    urllib.request.urlopen(req, timeout=300).read()
+            j.update(state='done', message='Ready', path=path, **info)
+        except Exception as e:
+            import traceback; traceback.print_exc(file=sys.stderr); j.update(state='error', message=f'{type(e).__name__}: {e}'[:300])
+        finally:
+            try: os.remove(out)
+            except OSError: pass
+
 class H(BaseHTTPRequestHandler):
     def _cors(self):
         # ALLOWED_ORIGIN may list several addresses separated by commas (e.g. the workers.dev address and a custom domain)
@@ -86,10 +126,50 @@ class H(BaseHTTPRequestHandler):
         b = json.dumps({'error': msg}).encode(); self.send_response(code); self._cors(); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_OPTIONS(self): self.send_response(204); self._cors(); self.end_headers()
     def do_GET(self):
+        if self.path.split('?')[0] == '/video/status':
+            u = user_token(self) if LOCAL is None else (None, {'id': 'local'})
+            if not u: return
+            jid = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get('id', [''])[0]; j = JOBS.get(jid)
+            if not j or j.get('uid') != u[1]['id']: return self._err(404, 'unknown video job (the service may have restarted)')
+            return self._json({k: v for k, v in j.items() if k != 'uid'})
         if self.path.split('?')[0] == '/pqc/keys':
             b = json.dumps(pqc.public_info()).encode(); self.send_response(200); self._cors(); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b))); self.end_headers(); return self.wfile.write(b)
         b = b'ok'; self.send_response(200); self._cors(); self.send_header('Content-Length', '2'); self.end_headers(); self.wfile.write(b)
+    def _speak(self):
+        n = int(self.headers.get('Content-Length', 0))
+        if n > 20000: return self._err(413, 'too large')
+        u = user_token(self) if LOCAL is None else (None, {'id': 'local'})
+        if not u: return
+        try: b = json.loads(self.rfile.read(n) or '{}'); path = vid.tts(b.get('text'), b.get('voice'), float(b.get('rate', 1)))
+        except vid.Unavailable as e: return self._err(503, str(e))
+        except ValueError as e: return self._err(400, str(e))
+        except Exception as e: return self._err(500, f'speech failed: {type(e).__name__}: {e}'[:300])
+        data = open(path, 'rb').read(); os.remove(path)
+        self.send_response(200); self._cors(); self.send_header('Content-Type', 'audio/mpeg'); self.send_header('Content-Length', str(len(data))); self.send_header('Cache-Control', 'private, max-age=86400'); self.end_headers(); self.wfile.write(data)
+    def _video_start(self):
+        n = int(self.headers.get('Content-Length', 0))
+        if n > 45_000_000: return self._err(413, 'too large')
+        u = user_token(self) if LOCAL is None else (None, {'id': 'local', 'role': 'admin'})
+        if not u: return
+        if u[1]['role'] not in ('admin', 'reviewer', 'auditor'): return self._err(403, 'your role cannot make videos')
+        try:
+            b = json.loads(self.rfile.read(n) or '{}'); y, w = int(b['year']), int(b['week'])
+            if not (2020 <= y <= 2100 and 1 <= w <= 53) or not isinstance(b.get('slides'), list) or not 1 <= len(b['slides']) <= 60: return self._err(400, 'bad request')
+            dec = lambda x: base64.b64decode(x.split(',', 1)[-1]) if x else None
+            slides = []
+            for s in b['slides']:
+                vc = dec(s.get('audio')); slides.append({'base': dec(s['base']), 'full': dec(s.get('full')), 'lead': str(s.get('lead') or '')[:400], 'body': [str(x)[:500] for x in (s.get('body') or [])][:40], 'voice_comment': (vc, '.' + re.sub(r'\W', '', str(s.get('audio_ext') or 'webm'))[:5]) if vc else None})
+        except (KeyError, TypeError, ValueError): return self._err(400, 'bad request')
+        if any(JOBS[k]['state'] in ('queued', 'running') and JOBS[k].get('uid') == u[1]['id'] for k in JOBS): return self._err(409, 'a video is already being made; wait for it to finish')
+        for k in [k for k, v in JOBS.items() if time.time() - v['at'] > 7200]: JOBS.pop(k, None)
+        jid = uuid.uuid4().hex[:12]; JOBS[jid] = {'state': 'queued', 'message': 'Waiting', 'done': 0, 'total': len(slides), 'at': time.time(), 'uid': u[1]['id']}
+        threading.Thread(target=video_job, args=(jid, u[0], u[1], {'slides': slides, 'voice': b.get('voice'), 'rate': float(b.get('rate', 1)), 'path': f'week-{y}-{w:02d}.mp4'}), daemon=True).start()
+        return self._json({'id': jid})
     def do_POST(self):
+        op = self.path.split('?')[0]
+        if op in ('/tts', '/video/start'):
+            try: return self._speak() if op == '/tts' else self._video_start()
+            except Exception as e: import traceback; traceback.print_exc(file=sys.stderr); return self._err(500, f'{type(e).__name__}: {e}'[:300])
         with BUILD_LOCK:          # queue builds instead of running them in parallel
             try: self._post()
             finally: gc.collect()
