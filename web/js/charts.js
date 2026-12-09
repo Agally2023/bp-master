@@ -1,6 +1,6 @@
-import { download } from './util.js?v=202612090928';
-import { S } from './state.js?v=202612090928';
-import { periodWord } from './period.js?v=202612090928';
+import { download } from './util.js?v=202612090931';
+import { S } from './state.js?v=202612090931';
+import { periodWord } from './period.js?v=202612090931';
 // Dependency-free SVG charts in the Victory Farms palette.
 // Bars never use red (red is reserved for targets / non-compliance markers): their own palette, in order
 export const BARPAL = ['#0E812E', '#CB8306', '#00BDF0', '#3B6FD4', '#9B59D0', '#14A3A3'];
@@ -45,7 +45,7 @@ function frame(o) {
     const v = lo + (hi - lo) * i / nT;
     svg.append(el('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: 'gl' }), el('text', { x: m.l - 6, y: y(v) + 3, 'text-anchor': 'end', fill: '#555' }, f(v)));
   }
-  const step = Math.ceil(o.labels.length / (o.maxLabels || 14));
+  const step = o.labelStep || Math.ceil(o.labels.length / (o.maxLabels || 14));
   // axis titles (every chart carries both)
   if (o.xTitle) svg.append(el('text', { x: m.l + iw / 2, y: H - 6, 'text-anchor': 'middle', fill: '#222', 'font-weight': 700 }, o.xTitle === 'ISO week' ? periodWord[S.period] || o.xTitle : o.xTitle));
   if (o.yTitle) svg.append(el('text', { transform: `translate(13,${m.t + ih / 2}) rotate(-90)`, 'text-anchor': 'middle', fill: '#222', 'font-weight': 700 }, o.yTitle));
