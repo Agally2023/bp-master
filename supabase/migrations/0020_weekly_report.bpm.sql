@@ -1,0 +1,2 @@
+-- Weekly Production Report (hatch rate, egg efficiency, eggs, pieces stocked to ponds and to the lake). The table was created in the project as migration bpm_weekly_report; this file records it in the repo.
+-- Columns: week_end, egg_yield(+_target), egg_kg(+_target), hatch_rate, hatch_target, stocked_ponds(+_target), fingerling_survival(+_target), stock_lake(+_target), comments, iso_year, iso_week (+ id, batch_id, row_hash, created_by, created_at). RLS as for the other bpm_ tables.
