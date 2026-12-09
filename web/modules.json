@@ -4600,6 +4600,8 @@
       "comments": "From the Weekly report data, PPT sheet (VF KPI Pull)"
      }
     },
+    {"sheet": "Performance report summary", "header": "Period end date", "layout": "perf", "rows": {"egg_yield": "Broodstock-Egg Yield", "egg_kg": "Broodstock-Egg weight", "hatch_rate": "Incubation-Hatch Rate, (FIFO)", "stocked_ponds": "Incubation-Stocked to PNS1", "fingerling_survival": "Fingerling -Survival, %", "stock_lake": "Fingerling -Stock to lake"}}
+   ,
     {"sheetRe": "^VF Hatchery\\s+Output Summary$", "header": "Week of:", "layout": "summary", "labels": {"eggs collected (kg)": ["egg_kg", "egg_kg_target"], "pond_g/m2": ["egg_yield", "egg_yield_target"], "hatch rate": ["hatch_rate", "hatch_target"], "pns1 stocked (pcs)": ["stocked_ponds", "stocked_ponds_target"], "pns1 survival": ["fingerling_survival", "fingerling_survival_target"], "sent to lake (pcs)": ["stock_lake", "stock_lake_target"]}}
    
    ]

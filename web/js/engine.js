@@ -1,5 +1,5 @@
 // Registry-driven import/derive/validate engine. Same rules as the Python report engine.
-import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612090846';
+import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612090905';
 
 export const ERR = /^#(REF!|VALUE!|DIV\/0!|N\/A|NAME\?|NUM!|NULL!)$/;
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -196,6 +196,19 @@ export function parseSheet(m, spec, rows) {
 }
 // Weekly report data: the sheet is turned on its side (one column per week, one row per measure). Each week column becomes one record; a measure is found by its label in the first columns.
 function parseWeekly(m, spec, rows, hi) {
+  if (spec.layout === 'perf') {   // KPI Pull 'Performance report summary': one column per week (Period start / Period end date rows), measures found by their 'Data pull helper' label
+    const hr = rows[hi] || [], st = rows[hi - 1] || [], lab = rows[hi + 1] || [], c0 = hr.findIndex(v => norm(v) === 'period end date'), cols = [];
+    const num = v => (typeof v === 'number' && Number.isFinite(v)) ? v : null;
+    for (let j = c0 + 1; j < hr.length; j++) { const e = toIsoDate(hr[j]), b = toIsoDate(st[j]); if (e && b && Math.round((Date.parse(e) - Date.parse(b)) / 864e5) === 6) cols.push(j); }
+    const rowOf = {}; for (const [field, label] of Object.entries(spec.rows || {})) { const w = norm(label); for (let i = hi + 1; i < Math.min(rows.length, hi + 120); i++) if ((rows[i] || []).slice(0, c0).some(v => norm(v) === w)) { rowOf[field] = i; break; } }
+    const out = [], missing = Object.keys(spec.rows || {}).filter(k => !(k in rowOf));
+    for (const j of cols) {
+      const raw = { week_end: toIsoDate(hr[j]), comments: 'KPI Pull: Performance report summary' }; let any = false;
+      for (const [field, i] of Object.entries(rowOf)) { const v = num((rows[i] || [])[j]); if (v == null) continue; raw[field] = /^stock/.test(field) ? Math.round(v) : v; any = true; }
+      if (any) out.push({ rowNo: j + 1, raw });
+    }
+    return { rows: out, errs: {}, read: out.length, missing, reqMissing: c0 < 0 ? ['week_end'] : [], headerRow: hi + 1, hdr: hr };
+  }
   if (spec.layout === 'summary') {   // Hatchery masterfile 'VF Hatchery Output Summary': label | actual | target for the week starting on the Monday in 'Week of:'
     const num = v => { if (v == null || v === '' || (typeof v === 'string' && ERR.test(v.trim()))) return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
     const r0 = rows[hi] || [], wi = r0.findIndex(v => v != null && String(v).trim() !== ''), d0 = toIsoDate(r0[wi + 1]);
