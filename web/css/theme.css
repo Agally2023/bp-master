@@ -395,3 +395,5 @@ input.cell{width:100%;min-width:70px;border:1px solid transparent;background:tra
 .phost.pfull{background:#14181c;padding:2vh 2vw;display:flex;align-items:center;justify-content:center;margin:0;width:100vw;height:100vh;overflow:auto}
 .phost.pfull .pwrap{grid-template-columns:minmax(0,1fr);width:100%}.phost.pfull .pside{display:none}.phost.pfull .pmain{box-shadow:none;background:#14181c;max-width:min(100%,calc((100vh - 170px) * 16 / 9));margin:0 auto}
 @media (max-width:900px){.pwrap{grid-template-columns:minmax(0,1fr)}.pside{max-height:none}.pctl select{max-width:130px}}
+
+.pbtn.wide{width:auto;border-radius:18px;padding:0 12px;font-size:13px}
