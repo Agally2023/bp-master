@@ -1,5 +1,5 @@
-import { db } from './db.js?v=202612090341';
-import { isoWeek, weekRange } from './util.js?v=202612090341';
+import { db } from './db.js?v=202612090351';
+import { isoWeek, weekRange } from './util.js?v=202612090351';
 export const S = { reg: null, week: null, data: {}, loaded: new Set(), listeners: [] };
 export const modByKey = k => S.reg.modules.find(m => m.key === k);
 // Dashboard / report preview download only the columns they read (no row_hash, batch or audit-user ids): about a third less data.
@@ -38,7 +38,7 @@ const cacheDrop = k => idbOp('readwrite', st => { st.delete(ckey(k, true)); st.d
 const sig = rows => rows.length + ':' + JSON.stringify(rows).length;
 S.dataListeners = new Set();   // views that redraw when a background refresh changed a table
 // ensure(keys, sinceYear): sinceYear limits the download to iso_year >= sinceYear (the dashboard only needs the recent trend window).
-const ALL_YEARS = new Set(['pond_flips']);   // progressive exercises: a pond can start in one year and finish in the next
+const ALL_YEARS = new Set(['pond_flips', 'weekly_report']);   // progressive exercises: a pond can start in one year and finish in the next
 export async function ensure(keys, since0 = -Infinity, slim = false) {
   await Promise.all(keys.filter(k => { const since = ALL_YEARS.has(k) ? -Infinity : since0; return !S.loaded.has(k) || (S.since[k] ?? -Infinity) > since || (!slim && S.slim.has(k)); }).map(async k => {
     const since = ALL_YEARS.has(k) ? -Infinity : since0;

@@ -1,8 +1,8 @@
 // How much the Best Practice audits contribute to the company targets: compliance and target progress for any day, week, month or year.
-import { S, ensure } from './state.js?v=202612090341';
-import { loadCfg, load as kload, WEIGHTS, plannedOn } from './kpi.js?v=202612090341';
-import { WEEKLY } from './weekly-data.js?v=202612090341';
-import { PCS, RATE } from './targets-data.js?v=202612090341';
+import { S, ensure } from './state.js?v=202612090351';
+import { loadCfg, load as kload, WEIGHTS, plannedOn } from './kpi.js?v=202612090351';
+import { weekly } from './weekly.js?v=202612090351';
+import { PCS, RATE } from './targets-data.js?v=202612090351';
 const D = s => new Date(s + 'T00:00:00Z'), I = d => d.toISOString().slice(0, 10), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return I(d); };
 export const mondayOf = s => { const d = D(s), n = d.getUTCDay() || 7; return add(s, 1 - n); };
 export const weekNo = s => { const d = D(add(mondayOf(s), 3)), y = d.getUTCFullYear(); return { y, w: Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7) }; };
@@ -21,7 +21,7 @@ export function periods(mode, T = today()) {
   else for (let y = +T.slice(0, 4) - 1; y <= +T.slice(0, 4); y++) out.push({ key: String(y), label: String(y), s: y + '-01-01', e: y + '-12-31' });
   return out;
 }
-export async function loadAll(cfg) { await kload(cfg); await ensure(['transfer_to_lake'], -Infinity, true); }
+export async function loadAll(cfg) { await kload(cfg); await ensure(['transfer_to_lake', 'weekly_report'], -Infinity, true); }
 export function model(cfg, T = today()) {
   const act = Object.entries(cfg.active).filter(([, v]) => v).map(([k]) => k), day = {}, wk = {};
   for (const k of act) { const f = S.reg.modules.find(m => m.key === k)?.dateField; day[k] = new Set(); wk[k] = new Set(); if (!f) continue; for (const r of (k === 'day3_recounts' ? S.data[k] : S.kpiDates?.[k]?.rows) || S.data[k] || []) { const s = String(r[f] || '').slice(0, 10); if (s.length === 10) { day[k].add(s); wk[k].add(mondayOf(s)); } } }
@@ -43,9 +43,9 @@ export function model(cfg, T = today()) {
   const actual = p => { const r = lake.filter(x => x.d >= p.s && x.d <= p.e), a = r.reduce((s, x) => s + (x.a || 0), 0), pairs = r.filter(x => x.a > 0 && x.b > 0 && x.a <= x.b * 1.05), sb = pairs.reduce((s, x) => s + x.b, 0), hr = r.filter(x => x.h > 0).map(x => x.h <= 1.5 ? x.h : x.h / 100);
     const q = d3.filter(x => x.d >= p.s && x.d <= p.e && x.a > 0 && x.b > 0), qb = q.reduce((t, x) => t + x.b, 0);
     // hatch rate, egg efficiency and egg weight come from the Weekly report data (weeks whose Thursday falls in the period); records fill in the hatch rate when no week applies
-    const ws = WEEKLY.filter(w => { const th = new Date(Date.parse(w.end) - 3 * 864e5).toISOString().slice(0, 10); return th >= p.s && th <= p.e; }), mn = l => l.length ? l.reduce((x, y) => x + y, 0) / l.length : null,
-      wh = mn(ws.filter(w => w.hatch != null).map(w => w.hatch)), we = mn(ws.filter(w => w.yield != null).map(w => w.yield)), kw = ws.filter(w => w.kg != null && w.kgT);
-    return { eff: we, effT: 1.7, eggs: kw.length ? kw.reduce((x, w) => x + w.kg, 0) : null, eggsT: kw.length ? kw.reduce((x, w) => x + w.kgT, 0) : null, d3: qb ? q.reduce((t, x) => t + x.a, 0) / qb : null, lake: r.length ? a : null, surv: sb ? pairs.reduce((s, x) => s + x.a, 0) / sb : null, hatch: wh ?? (hr.length ? hr.reduce((s, x) => s + x, 0) / hr.length : null), stocked: sb }; };
+    const ws = weekly().filter(w => { const th = new Date(Date.parse(w.end) - 3 * 864e5).toISOString().slice(0, 10); return th >= p.s && th <= p.e; }), mn = l => l.length ? l.reduce((x, y) => x + y, 0) / l.length : null,
+      wh = mn(ws.filter(w => w.hatch != null).map(w => w.hatch)), we = mn(ws.filter(w => w.yield != null).map(w => w.yield)), kw = ws.filter(w => w.kg != null && w.kgT), pw = ws.filter(w => w.pond != null && w.pondT), lw = ws.filter(w => w.lake != null && w.lakeT), sm = (l, k) => l.reduce((x, w) => x + w[k], 0);
+    return { pond: pw.length ? sm(pw, 'pond') : null, pondT: pw.length ? sm(pw, 'pondT') : null, lakeW: lw.length ? sm(lw, 'lake') : null, lakeWT: lw.length ? sm(lw, 'lakeT') : null, eff: we, effT: 1.7, eggs: kw.length ? kw.reduce((x, w) => x + w.kg, 0) : null, eggsT: kw.length ? kw.reduce((x, w) => x + w.kgT, 0) : null, d3: qb ? q.reduce((t, x) => t + x.a, 0) / qb : null, lake: lw.length ? sm(lw, 'lake') : r.length ? a : null, lakeT: lw.length ? sm(lw, 'lakeT') : null, surv: sb ? pairs.reduce((s, x) => s + x.a, 0) / sb : null, hatch: wh ?? (hr.length ? hr.reduce((s, x) => s + x, 0) / hr.length : null), stocked: sb }; };
   const rate = (p, key) => fb(RATE, p.e.slice(0, 7), key) ?? fb(RATE, p.s.slice(0, 7), key);
   // weekly relationship between compliance and survival over the last completed weeks
   const rel = (() => { const rows = []; for (let m = add(mondayOf(T), -7); rows.length < 40 && m >= '2025-01-01'; m = add(m, -7)) { const p = { s: m, e: add(m, 6), key: m }, c = compliance(p), a = actual(p); if (c.pct != null && a.surv != null && a.stocked > 0) rows.push({ m, c: c.pct, s: a.surv * 100, b: a.stocked }); }

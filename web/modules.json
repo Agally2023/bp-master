@@ -4454,6 +4454,153 @@
      }
     }
    ]
+  },
+  {
+   "key": "weekly_report",
+   "label": "Weekly Production Report (hatch, egg yield, stocking)",
+   "group": "Production",
+   "special": "weekly",
+   "dateField": "week_end",
+   "natural": [
+    "week_end"
+   ],
+   "fields": [
+    {
+     "name": "week_end",
+     "label": "Week ending (Sunday)",
+     "type": "date",
+     "req": true
+    },
+    {
+     "name": "egg_yield",
+     "label": "Egg efficiency (g eggs/m²)",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "egg_yield_target",
+     "label": "Egg efficiency target",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "egg_kg",
+     "label": "Eggs collected (kg)",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "egg_kg_target",
+     "label": "Eggs target (kg)",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "hatch_rate",
+     "label": "Hatch rate (0-1)",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "hatch_target",
+     "label": "Hatch rate target (0-1)",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "stocked_ponds",
+     "label": "Pieces stocked to ponds",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "stocked_ponds_target",
+     "label": "Stock to ponds target (pcs)",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "fingerling_survival",
+     "label": "Fingerling survival (0-1)",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "fingerling_survival_target",
+     "label": "Fingerling survival target (0-1)",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "stock_lake",
+     "label": "Pieces stocked to lake",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "stock_lake_target",
+     "label": "Stock to lake target (pcs)",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "comments",
+     "label": "Comments",
+     "type": "text",
+     "req": false
+    },
+    {
+     "name": "iso_year",
+     "label": "ISO year",
+     "type": "int",
+     "derived": true
+    },
+    {
+     "name": "iso_week",
+     "label": "ISO week",
+     "type": "int",
+     "derived": true
+    }
+   ],
+   "derive": [
+    {
+     "fn": "isoweek",
+     "date": "week_end"
+    }
+   ],
+   "imports": [
+    {
+     "sheet": "Weekly report data, PPT",
+     "header": "Period",
+     "rows": {
+      "egg_yield": "Broodstock-Egg Yield",
+      "egg_yield_target": "Broodstock-Egg Yield-Target",
+      "egg_kg": "Broodstock-Egg weight",
+      "egg_kg_target": "Broodstock-Egg weight -Target",
+      "hatch_rate": "Incubation-Hatch Rate, (FIFO)",
+      "hatch_target": "Incubation-Hatch Rate, (FIFO)-Target",
+      "stocked_ponds": "Incubation-Stocked to PNS1",
+      "stocked_ponds_target": "Incubation-Stocked to PNS1-Target",
+      "fingerling_survival": "Fingerling -Survival, %",
+      "fingerling_survival_target": "Fingerling -Survival, %-Target",
+      "stock_lake": "Fingerling -Stock to lake",
+      "stock_lake_target": "Fingerling -Stock to lake-Target"
+     },
+     "scale": {
+      "stocked_ponds": 1000000.0,
+      "stocked_ponds_target": 1000000.0,
+      "stock_lake": 1000000.0,
+      "stock_lake_target": 1000000.0
+     },
+     "zeroEmpty": [
+      "hatch_rate",
+      "fingerling_survival"
+     ],
+     "const": {
+      "comments": "From the Weekly report data, PPT sheet (VF KPI Pull)"
+     }
+    }
+   ]
   }
  ],
  "islands": [

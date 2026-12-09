@@ -1,5 +1,5 @@
 // Registry-driven import/derive/validate engine. Same rules as the Python report engine.
-import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612090341';
+import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612090351';
 
 export const ERR = /^#(REF!|VALUE!|DIV\/0!|N\/A|NAME\?|NUM!|NULL!)$/;
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -173,6 +173,7 @@ export async function rowHash(m, row, occ) {
 export function parseSheet(m, spec, rows) {
   const hi = findHeaderRow(rows, spec.header, spec.headerFrom || 0); if (hi < 0) return null;
   if (m.special === 'flip') return parseFlip(m, spec, rows, hi);
+  if (m.special === 'weekly') return parseWeekly(m, spec, rows, hi);
   const { idx, missing } = mapColumns(rows[hi], spec);
   const reqMissing = missing.filter(k => m.fields.find(f => f.name === k && f.req));
   const errs = {}; const out = []; let read = 0;
@@ -192,6 +193,19 @@ export function parseSheet(m, spec, rows) {
     out.push({ rowNo: i + 1, raw: rawVals });
   }
   return { rows: out, errs, read, missing, reqMissing, headerRow: hi + 1, hdr };
+}
+// Weekly report data: the sheet is turned on its side (one column per week, one row per measure). Each week column becomes one record; a measure is found by its label in the first columns.
+function parseWeekly(m, spec, rows, hi) {
+  const hr = rows[hi] || [], c0 = hr.findIndex(v => norm(v) === 'week end date'), dayOk = v => v instanceof Date || (typeof v === 'string' && /^\d{4}-\d\d-\d\d/.test(v.trim())) || (typeof v === 'number' && v > 30000 && v < 80000);
+  const reqMissing = c0 < 0 ? ['week_end'] : [], cols = []; if (c0 >= 0) for (let j = c0 + 1; j < hr.length; j++) { if (dayOk(hr[j])) cols.push(j); else if (cols.length) break; }
+  const rowOf = {}; for (const [field, label] of Object.entries(spec.rows || {})) { const w = norm(label); for (let i = hi + 1; i < Math.min(rows.length, hi + 80); i++) if ((rows[i] || []).slice(0, c0 + 1).some(v => norm(v) === w)) { rowOf[field] = i; break; } }
+  const out = [], missing = Object.keys(spec.rows || {}).filter(k => !(k in rowOf));
+  for (const j of cols) {
+    const raw = { week_end: hr[j] }; let any = false;
+    for (const [field, i] of Object.entries(rowOf)) { const v = rows[i][j]; if (typeof v !== 'number' || !Number.isFinite(v)) continue; if (v === 0 && (spec.zeroEmpty || []).includes(field)) continue; raw[field] = v * (spec.scale?.[field] ?? 1); any = true; }
+    if (any) out.push({ rowNo: j + 1, raw });
+  }
+  return { rows: out, errs: {}, read: out.length, missing, reqMissing, headerRow: hi + 1, hdr: hr };
 }
 function parseFlip(m, spec, rows, hi) {
   const hdr = Array.from(rows[hi], x => String(x ?? '').replace(/\s+/g, ' ').trim()); const col = p => hdr.findIndex(h => h.toLowerCase().startsWith(p));
@@ -343,7 +357,7 @@ export async function detectModules(wb, registry) {
     const sp = { ...spec, sheet: name };
     const rows = await wb.rows(name, { maxRows: 100 }); if (!rows) continue;
     const hi = findHeaderRow(rows, spec.header, spec.headerFrom || 0); if (hi < 0) continue;
-    if (m.special !== 'flip') {
+    if (m.special !== 'flip' && m.special !== 'weekly') {
       const { missing } = mapColumns(rows[hi], sp); const need = Object.keys(spec.map).length;
       if (missing.length > Math.max(1, need * 0.4) || missing.some(k => m.fields.find(f => f.name === k && f.req))) continue;
     }

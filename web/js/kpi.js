@@ -1,9 +1,9 @@
 // Best Practice KPIs, calculated monthly for departmental scorecards.
 // Audit compliance 40% | Pond survival 20% | Hatch rate 20% | Pond/egg efficiency 20%. Each KPI is turned into 1 to 5 stars with the bands below.
-import { db } from './db.js?v=202612090341';
-import { WEEKLY } from './weekly-data.js?v=202612090341';
-import { RATE } from './targets-data.js?v=202612090341';
-import { S, ensure } from './state.js?v=202612090341';
+import { db } from './db.js?v=202612090351';
+import { weekly } from './weekly.js?v=202612090351';
+import { RATE } from './targets-data.js?v=202612090351';
+import { S, ensure } from './state.js?v=202612090351';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 export const WEIGHTS = { audit: 40, survival: 20, hatch: 20, eff: 20 };
@@ -47,7 +47,7 @@ const mon = v => v ? String(v).slice(0, 7) : null;
 const dfield = k => S.reg.modules.find(m => m.key === k)?.dateField;
 
 export async function load(cfg) {
-  await ensure(['day3_recounts', 'transfer_to_lake'], -Infinity, true);
+  await ensure(['day3_recounts', 'transfer_to_lake', 'weekly_report'], -Infinity, true);
   // the other audits only need their date column for the last 14 months, so they are not downloaded in full
   const from = new Date(Date.now() - 430 * 864e5).toISOString().slice(0, 10); S.kpiDates ||= {};
   await Promise.all(AUDITS.filter(([k]) => cfg.active[k] && k !== 'day3_recounts' && dfield(k)).map(async ([k]) => {
@@ -72,7 +72,7 @@ export function compute(cfg) {
   for (const [m, l] of Object.entries(hr)) { hatch[m] = mean(l); months.add(m); }
   // Egg efficiency and the FIFO hatch rate come from the weekly report data (VF KPI Pull workbook); a week belongs to the month of its Thursday
   const wh = {}, we = {}, src = { hatch: {}, eff: {} };
-  for (const w of WEEKLY) { const m = new Date(Date.parse(w.end) - 3 * 864e5).toISOString().slice(0, 7); if (w.hatch != null) (wh[m] ||= []).push(w.hatch * 100); if (w.yield != null) (we[m] ||= []).push(w.yield); }
+  for (const w of weekly()) { const m = new Date(Date.parse(w.end) - 3 * 864e5).toISOString().slice(0, 7); if (w.hatch != null) (wh[m] ||= []).push(w.hatch * 100); if (w.yield != null) (we[m] ||= []).push(w.yield); }
   for (const [m, l] of Object.entries(wh)) { hatch[m] = mean(l); src.hatch[m] = 'weekly'; months.add(m); }
   for (const [m, l] of Object.entries(we)) { eff[m] = mean(l); src.eff[m] = 'weekly'; months.add(m); }
   return { months: [...months].sort(), aud, surv, hatch, eff, src };

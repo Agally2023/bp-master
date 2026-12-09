@@ -1,7 +1,8 @@
 // 3D analyses in the style of MATLAB: quadratic response surfaces (fitlm 'quadratic'), a two-way mesh with ANOVA shares, and descriptive meshes.
 // Pure maths + the .m script writer; the drawing is in views/matlab.js.
-import { holt } from './forecast.js?v=202612090341';
-import { S, ensure } from './state.js?v=202612090341';
+import { holt } from './forecast.js?v=202612090351';
+import { weekly } from './weekly.js?v=202612090351';
+import { S, ensure } from './state.js?v=202612090351';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 const sdv = a => { const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / Math.max(1, a.length - 1)); };
@@ -62,6 +63,14 @@ export const ANALYSES = [
     objective: 'Find the fish sizes and batch sizes where the stocking count estimate drifts furthest from the target, so those batches get a recount.',
     use: 'Flat near zero is good. Raised or sunken parts of the surface are the size and number combinations where counts are over or under the target: focus audits and recounts there.',
     get: d => { const o = { x: [], y: [], z: [], t: [] }; for (const r of d.stocking_audits || []) { const x = num(r.abw), y = num(r.req), v = num(r.variance); if (x > 0 && y > 0 && v != null && Math.abs(v) < 1) { o.x.push(x); o.y.push(y); o.z.push(v * 100); o.t.push(r.iso_year * 100 + r.iso_week); } } return o; } }),
+  RSM({ id: 'prodchain', title: 'Production chain: hatch rate and egg efficiency against pieces stocked to ponds', short: 'Hatch, eggs and stocking', tables: ['weekly_report'], xl: 'Hatch rate (%)', yl: 'Egg efficiency (g eggs/m²)', zl: 'Pieces stocked to ponds (millions a week)', goal: 'max', unit: 'M pcs',
+    objective: 'Show how the hatch rate and the egg efficiency together decide how many pieces reach the ponds each week, which is what the stock-to-ponds target is built on.',
+    use: 'Read the surface along both axes. If it rises mainly with hatch rate, protect incubation (biosecurity, parasites, oxygen). If it rises mainly with egg efficiency, protect the broodstock side (hapa exchange, bottom rope, egg collection). A flat surface means other things (sorting, culling) decide the weekly stocking.',
+    get: d => { const o = { x: [], y: [], z: [], t: [] }; for (const w of weekly()) { const x = w.hatch * 100, y = w.yield, z = w.pond / 1e6; if (x > 0 && y > 0 && z > 0) { o.x.push(x); o.y.push(y); o.z.push(z); o.t.push(yrwk(w)); } } return o; } }),
+  RSM({ id: 'lakechain', title: 'Nursery output: pieces stocked and fingerling survival against pieces stocked to the lake', short: 'Stocking, survival and lake', tables: ['weekly_report'], xl: 'Pieces stocked to ponds (millions a week)', yl: 'Fingerling survival (%)', zl: 'Pieces stocked to lake (millions a week)', goal: 'max', unit: 'M pcs',
+    objective: 'Show how the number stocked and the survival of the fingerlings together decide the pieces that reach the lake, which is the stock-to-lake target.',
+    use: 'Where the surface rises with survival, each extra survival point is worth the pieces shown on the vertical axis; where it rises with stocking only, extra fry are being stocked to make up for losses. The target lines on the Contribution tab show what the lake needs.',
+    get: d => { const o = { x: [], y: [], z: [], t: [] }; for (const w of weekly()) { const x = w.pond / 1e6, y = w.surv * 100, z = w.lake / 1e6; if (x > 0 && y > 5 && z > 0) { o.x.push(x); o.y.push(y); o.z.push(z); o.t.push(yrwk(w)); } } return o; } }),
   { id: 'pondweek', type: 'anova', title: 'Terminal survival by pond and week (mesh)', short: 'Pond by week mesh', tables: ['transfer_to_lake'], xl: 'ISO week (year-week)', yl: 'Pond', zl: 'Mean survival (%)', unit: '%',
     objective: 'Separate how much of the variation in terminal survival comes from which pond the fish were in, and how much from the week they were transferred.',
     use: 'If pond explains most of the variation, fix or study the weak ponds. If week explains most, look for farm-wide causes such as weather, feed or water in the weak weeks.',
@@ -71,6 +80,7 @@ export const ANALYSES = [
     use: 'Peaks show the weeks to staff and budget for. A size that is high every week is the standing workload; a size with isolated spikes follows batch cycles.',
     get: d => (d.hapa_wash_dispatch || []).map(r => ({ y: r.iso_year, w: r.iso_week, s: canon(r.hapa_size), z: num(r.washed), c: num(r.cost) })).filter(r => r.y && r.w && r.s && r.z > 0) },
 ];
+const yrwk = w => Number(w.end.slice(0, 4)) * 100 + (w.week || 0);
 const canon = v => { const s = String(v ?? '').toLowerCase().replace(/\s+/g, ''); const m = /(\d{1,3})/.exec(s); return m ? m[1] + 's' : ''; };
 export const byId = id => ANALYSES.find(a => a.id === id);
 
@@ -142,6 +152,18 @@ export function business(r, as = {}) {
       row('Decision', `For the most surviving fish, target ${fmt(best.x)}${lake ? ' days in pond' : ' g stocking weight'} and about ${Math.round(best.y).toLocaleString()} fish per ${unit} (predicted ${fmt(best.z)}% survival).${edge ? ' This is at the edge of what has been tried: test a step towards it before going all the way.' : ''}`),
       row('Management', `${below.toFixed(0)}% of ${unit}s ended more than 10 points below average (under ${fmt(s0 - 10)}%). Review those first.`),
       row('Projection', bpy ? `At ${Math.round(bpy).toLocaleString()} ${lake ? 'batches' : 'hapas'} a year, moving all to the most-fish point: ${sg(dSurv * bpy)} surviving fish a year${v || c ? ', margin ' + KES(margin * bpy) : ''}.${lowConf}` : 'Needs dated records to project a year.')];
+  }
+  if (a.id === 'prodchain' || a.id === 'lakechain') {
+    const d = r.d, g = r.g, n = d.x.length, mx = mean(d.x), my = mean(d.y), mz = mean(d.z), best = g.best, gain = Math.max(0, best.z - mz), chain = a.id === 'prodchain', zu = chain ? 'pieces to ponds' : 'pieces to the lake';
+    const below = d.z.filter(z => z < mz * 0.9).length / n * 100, sgn = x => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(2), edge = [best.x <= g.x0 * 1.001 || best.x >= g.x1 * 0.999, best.y <= g.y0 * 1.001 || best.y >= g.y1 * 0.999].some(Boolean);
+    return [
+      row('Input', `${n} weeks: average ${fmt(mx)}${chain ? '% hatch rate' : ' million stocked to ponds'} and ${fmt(my)}${chain ? ' g eggs/m²' : '% fingerling survival'}.`),
+      row('Output', `Average ${fmt(mz)} million ${zu} a week.`),
+      row('Profitability', v ? `Each extra million ${zu} is worth ${KES(1e6 * v)} at your value per fry.` : need),
+      row('Production', `The fitted surface peaks at ${fmt(best.z)} million a week (${sgn(gain)} million against the average)${edge ? ', at the edge of the data, so treat it as a direction, not a target' : ''}.${lowConf}`),
+      row('Decision', `For the most ${zu}, aim for about ${fmt(best.x)}${chain ? '% hatch rate' : ' million stocked'} and ${fmt(best.y)}${chain ? ' g eggs/m²' : '% survival'}.`),
+      row('Management', `${below.toFixed(0)}% of weeks were more than 10% below the average (${fmt(mz * 0.9)} million). Review those weeks first.`),
+      row('Projection', `Moving every week to the peak: about ${sgn(gain * 52)} million ${zu} a year.`)];
   }
   if (a.id === 'salt') {
     const d = r.d, g = r.g, n = d.x.length, sw = spanWeeks(d.t), s0 = mean(d.z), best = g.best, gainPts = Math.max(0, best.z - s0);
