@@ -1,5 +1,5 @@
 // Registry-driven import/derive/validate engine. Same rules as the Python report engine.
-import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612090543';
+import { isoWeek, sha256, todayIso, iso } from './util.js?v=202612090846';
 
 export const ERR = /^#(REF!|VALUE!|DIV\/0!|N\/A|NAME\?|NUM!|NULL!)$/;
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -196,6 +196,14 @@ export function parseSheet(m, spec, rows) {
 }
 // Weekly report data: the sheet is turned on its side (one column per week, one row per measure). Each week column becomes one record; a measure is found by its label in the first columns.
 function parseWeekly(m, spec, rows, hi) {
+  if (spec.layout === 'summary') {   // Hatchery masterfile 'VF Hatchery Output Summary': label | actual | target for the week starting on the Monday in 'Week of:'
+    const num = v => { if (v == null || v === '' || (typeof v === 'string' && ERR.test(v.trim()))) return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
+    const r0 = rows[hi] || [], wi = r0.findIndex(v => v != null && String(v).trim() !== ''), d0 = toIsoDate(r0[wi + 1]);
+    if (!d0) return { rows: [], errs: {}, read: 0, missing: [], reqMissing: ['week_end'], headerRow: hi + 1, hdr: r0 };
+    const we = new Date(Date.parse(d0 + 'T00:00:00Z') + 6 * 864e5).toISOString().slice(0, 10), raw = { week_end: we, comments: 'Hatchery Masterfile: VF Hatchery Output Summary' };
+    for (let i = hi + 1; i < Math.min(rows.length, hi + 40); i++) { const r = rows[i] || [], k = (spec.labels || {})[String(r[wi] ?? '').replace(/\s+/g, ' ').trim().toLowerCase()]; if (!k) continue; const a = num(r[wi + 1]), t = num(r[wi + 2]); const pc = /^stock/.test(k[0]); if (a != null) raw[k[0]] = pc ? Math.round(a) : a; if (t != null) raw[k[1]] = pc ? Math.round(t) : t; }
+    return { rows: [{ rowNo: hi + 1, raw }], errs: {}, read: 1, missing: [], reqMissing: [], headerRow: hi + 1, hdr: r0 };
+  }
   const hr = rows[hi] || [], c0 = hr.findIndex(v => norm(v) === 'week end date'), dayOk = v => v instanceof Date || (typeof v === 'string' && /^\d{4}-\d\d-\d\d/.test(v.trim())) || (typeof v === 'number' && v > 30000 && v < 80000);
   const reqMissing = c0 < 0 ? ['week_end'] : [], cols = []; if (c0 >= 0) for (let j = c0 + 1; j < hr.length; j++) { if (dayOk(hr[j])) cols.push(j); else if (cols.length) break; }
   const rowOf = {}; for (const [field, label] of Object.entries(spec.rows || {})) { const w = norm(label); for (let i = hi + 1; i < Math.min(rows.length, hi + 80); i++) if ((rows[i] || []).slice(0, c0 + 1).some(v => norm(v) === w)) { rowOf[field] = i; break; } }

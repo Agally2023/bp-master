@@ -4599,7 +4599,9 @@
      "const": {
       "comments": "From the Weekly report data, PPT sheet (VF KPI Pull)"
      }
-    }
+    },
+    {"sheetRe": "^VF Hatchery\\s+Output Summary$", "header": "Week of:", "layout": "summary", "labels": {"eggs collected (kg)": ["egg_kg", "egg_kg_target"], "pond_g/m2": ["egg_yield", "egg_yield_target"], "hatch rate": ["hatch_rate", "hatch_target"], "pns1 stocked (pcs)": ["stocked_ponds", "stocked_ponds_target"], "pns1 survival": ["fingerling_survival", "fingerling_survival_target"], "sent to lake (pcs)": ["stock_lake", "stock_lake_target"]}}
+   
    ]
   }
  ],
