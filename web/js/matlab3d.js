@@ -1,8 +1,8 @@
 // 3D analyses in the style of MATLAB: quadratic response surfaces (fitlm 'quadratic'), a two-way mesh with ANOVA shares, and descriptive meshes.
 // Pure maths + the .m script writer; the drawing is in views/matlab.js.
-import { holt } from './forecast.js?v=202612090351';
-import { weekly } from './weekly.js?v=202612090351';
-import { S, ensure } from './state.js?v=202612090351';
+import { holt } from './forecast.js?v=202612090543';
+import { weekly } from './weekly.js?v=202612090543';
+import { S, ensure } from './state.js?v=202612090543';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 const sdv = a => { const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / Math.max(1, a.length - 1)); };
@@ -134,7 +134,10 @@ const KES = v => 'KES ' + Math.round(v).toLocaleString();
 const spanWeeks = t => { const k = v => Math.floor(v / 100) * 52 + v % 100, a = (t || []).filter(Number.isFinite).map(k); return a.length ? Math.max(1, Math.max(...a) - Math.min(...a) + 1) : 0; };
 const yr = (sw, n) => sw ? n / sw * 52 : 0;   // records per year at the current pace; 0 when the records have no dates
 export const LENSES = ['Input', 'Output', 'Profitability', 'Production', 'Decision', 'Management', 'Projection'];
-export function business(r, as = {}) {
+// Decision figures can be shown per day, week, month or year: f = share of a year, w = weeks, a = wording
+export const PERIODS = { day: { f: 1 / 365, w: 1 / 7, a: 'a day', t: 'Day' }, week: { f: 7 / 365, w: 1, a: 'a week', t: 'Week' }, month: { f: 1 / 12, w: 52 / 12, a: 'a month', t: 'Month' }, year: { f: 1, w: 52, a: 'a year', t: 'Year' } };
+export function business(r, as = {}, period = 'year') {
+  const PP = PERIODS[period] || PERIODS.year, Pf = PP.f, Pw = PP.w, Pa = PP.a, num0 = x => Math.round(x * 100) / 100;
   const a = r.a, v = Number(as.v) > 0 ? Number(as.v) : 0, c = Number(as.c) > 0 ? Number(as.c) : 0, need = 'Enter a value per fry above to see KES.';
   const money = (x, per) => v ? `${KES(x)}${per || ''}` : need;
   const lowConf = r.fit && r.fit.r2 < 0.05 ? ' Low confidence: the model is weak.' : '';
@@ -151,19 +154,19 @@ export function business(r, as = {}) {
       row('Production', `Survivors per ${unit}: ${Math.round(now).toLocaleString()} now, ${Math.round(atBest).toLocaleString()} at the most-fish point (${sg(dSurv)}), stocking ${sg(dStock)} fish.${lowConf}`),
       row('Decision', `For the most surviving fish, target ${fmt(best.x)}${lake ? ' days in pond' : ' g stocking weight'} and about ${Math.round(best.y).toLocaleString()} fish per ${unit} (predicted ${fmt(best.z)}% survival).${edge ? ' This is at the edge of what has been tried: test a step towards it before going all the way.' : ''}`),
       row('Management', `${below.toFixed(0)}% of ${unit}s ended more than 10 points below average (under ${fmt(s0 - 10)}%). Review those first.`),
-      row('Projection', bpy ? `At ${Math.round(bpy).toLocaleString()} ${lake ? 'batches' : 'hapas'} a year, moving all to the most-fish point: ${sg(dSurv * bpy)} surviving fish a year${v || c ? ', margin ' + KES(margin * bpy) : ''}.${lowConf}` : 'Needs dated records to project a year.')];
+      row('Projection', bpy ? `At ${num0(bpy * Pf).toLocaleString()} ${lake ? 'batches' : 'hapas'} ${Pa}, moving all to the most-fish point: ${sg(dSurv * bpy * Pf)} surviving fish ${Pa}${v || c ? ', margin ' + KES(margin * bpy * Pf) : ''}.${lowConf}` : 'Needs dated records to project.')];
   }
   if (a.id === 'prodchain' || a.id === 'lakechain') {
     const d = r.d, g = r.g, n = d.x.length, mx = mean(d.x), my = mean(d.y), mz = mean(d.z), best = g.best, gain = Math.max(0, best.z - mz), chain = a.id === 'prodchain', zu = chain ? 'pieces to ponds' : 'pieces to the lake';
     const below = d.z.filter(z => z < mz * 0.9).length / n * 100, sgn = x => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(2), edge = [best.x <= g.x0 * 1.001 || best.x >= g.x1 * 0.999, best.y <= g.y0 * 1.001 || best.y >= g.y1 * 0.999].some(Boolean);
     return [
       row('Input', `${n} weeks: average ${fmt(mx)}${chain ? '% hatch rate' : ' million stocked to ponds'} and ${fmt(my)}${chain ? ' g eggs/m²' : '% fingerling survival'}.`),
-      row('Output', `Average ${fmt(mz)} million ${zu} a week.`),
+      row('Output', `Average ${fmt(mz * Pw)} million ${zu} ${Pa}.`),
       row('Profitability', v ? `Each extra million ${zu} is worth ${KES(1e6 * v)} at your value per fry.` : need),
-      row('Production', `The fitted surface peaks at ${fmt(best.z)} million a week (${sgn(gain)} million against the average)${edge ? ', at the edge of the data, so treat it as a direction, not a target' : ''}.${lowConf}`),
+      row('Production', `The fitted surface peaks at ${fmt(best.z * Pw)} million ${Pa} (${sgn(gain * Pw)} million against the average ${Pa})${edge ? ', at the edge of the data, so treat it as a direction, not a target' : ''}.${lowConf}`),
       row('Decision', `For the most ${zu}, aim for about ${fmt(best.x)}${chain ? '% hatch rate' : ' million stocked'} and ${fmt(best.y)}${chain ? ' g eggs/m²' : '% survival'}.`),
-      row('Management', `${below.toFixed(0)}% of weeks were more than 10% below the average (${fmt(mz * 0.9)} million). Review those weeks first.`),
-      row('Projection', `Moving every week to the peak: about ${sgn(gain * 52)} million ${zu} a year.`)];
+      row('Management', `${below.toFixed(0)}% of weeks were more than 10% below the average (${fmt(mz * 0.9 * Pw)} million ${Pa}). Review those weeks first.`),
+      row('Projection', `Moving every week to the peak: about ${sgn(gain * Pw)} million ${zu} ${Pa}.`)];
   }
   if (a.id === 'salt') {
     const d = r.d, g = r.g, n = d.x.length, sw = spanWeeks(d.t), s0 = mean(d.z), best = g.best, gainPts = Math.max(0, best.z - s0);
@@ -174,7 +177,7 @@ export function business(r, as = {}) {
       row('Production', `Best bath in the data range: salinity ${fmt(best.x)}, ${fmt(best.y)} min, predicted ${fmt(best.z)}%: +${fmt(gainPts)} points per fry bathed.${lowConf}`),
       row('Decision', `Standardise the bath near salinity ${fmt(best.x)} and ${fmt(best.y)} minutes, then confirm with a trial.`),
       row('Management', `${(d.z.filter(z => z < s0 - 10).length / n * 100).toFixed(0)}% of baths ended 10+ points under average. Check who ran them and the bath settings.`),
-      row('Projection', `Per 100,000 fry bathed a year: +${Math.round(gainPts * 1000).toLocaleString()} fish${v ? ', about ' + KES(gainPts * 1000 * v) : ''}. ${sw ? n + ' baths over ' + sw + ' weeks.' : ''}${lowConf}`)];
+      row('Projection', `Per 100,000 fry bathed: +${Math.round(gainPts * 1000).toLocaleString()} fish${v ? ', about ' + KES(gainPts * 1000 * v) : ''}. ${sw ? `At the current pace (${num0(n / sw * Pw)} baths ${Pa}): +${Math.round(gainPts * 1000 * n / sw * Pw).toLocaleString()} fish ${Pa}${v ? ', about ' + KES(gainPts * 1000 * n / sw * Pw * v) : ''}.` : ''}${lowConf}`)];
   }
   if (a.id === 'audit') {
     const d = r.d, g = r.g, n = d.x.length, sw = spanWeeks(d.t), req = mean(d.y), absv = mean(d.z.map(Math.abs)), outside = d.z.filter(z => Math.abs(z) > 5).length / n * 100, miss = absv / 100 * req, apy = yr(sw, n);
@@ -185,7 +188,7 @@ export function business(r, as = {}) {
       row('Production', `About ${Math.round(miss).toLocaleString()} fish per audit are over or under counted.`),
       row('Decision', `Recount batches near ${fmt(g.best.x)} g with ~${fmt(g.best.y)} fish (counts run high) and near ${fmt(g.low.x)} g with ~${fmt(g.low.y)} fish (counts run low).${lowConf}`),
       row('Management', `${outside.toFixed(0)}% of audits are outside ±5%. Make this the audit pass mark.`),
-      row('Projection', apy ? `At the current pace (${Math.round(apy)} audits a year): ${Math.round(miss * apy).toLocaleString()} fish miscounted${c ? ', about ' + KES(miss * apy * c) : ''}.` : 'Needs dated records to project a year.')];
+      row('Projection', apy ? `At the current pace (${num0(apy * Pf)} audits ${Pa}): ${Math.round(miss * apy * Pf).toLocaleString()} fish miscounted${c ? ', about ' + KES(miss * apy * Pf * c) : ''}.` : 'Needs dated records to project.')];
   }
   if (a.id === 'pondweek') {
     const R = r.R, n = R.length, mz = mean(R.map(x => x.z)), sw = spanWeeks(R.map(x => x.y * 100 + x.w)), pm = r.pm, st = mean(R.map(x => x.k).filter(k => k > 0)) || 0;
@@ -197,7 +200,7 @@ export function business(r, as = {}) {
       row('Production', `If weak ponds reached the average: +${Math.round(lostFish).toLocaleString()} fish over ${sw} weeks.`),
       row('Decision', r.extra.rp > r.extra.rw * 1.5 ? `Act on the ponds: ${weak.map(x => x[0]).join(', ') || 'none clearly weak'}.` : r.extra.rw > r.extra.rp * 1.5 ? 'Act on the weeks: survival moves together across ponds, so look for farm-wide causes.' : `Both matter: fix ${weak.map(x => x[0]).join(', ') || 'weak ponds'} and check the weak weeks.`),
       row('Management', `Pond explains ${(r.extra.rp * 100).toFixed(0)}% of the variation, week ${(r.extra.rw * 100).toFixed(0)}%. Review ${weak.map(x => x[0]).join(', ') || 'no pond'} monthly.`),
-      row('Projection', sw ? `Closing the gap in weak ponds: about +${Math.round(lostFish * 52 / sw).toLocaleString()} fish a year${v ? ', ' + KES(lostFish * 52 / sw * v) : ''}.` : 'Needs dated records to project a year.')];
+      row('Projection', sw ? `Closing the gap in weak ponds: about +${Math.round(lostFish * 52 / sw * Pf).toLocaleString()} fish ${Pa}${v ? ', ' + KES(lostFish * 52 / sw * Pf * v) : ''}.` : 'Needs dated records to project.')];
   }
   if (a.id === 'hapas') {
     const per = r.all / r.weeks.length, hap = r.cost && r.all ? r.cost / r.all : 0, wk = r.wk.map(x => x[1]), h = holt(wk.length >= 8 ? wk : [...wk, ...wk, ...wk], 4), next = h.fc.map(x => Math.max(0, x.f)), nsum = next.reduce((x, y) => x + y, 0), pk = Math.max(...wk);
@@ -208,7 +211,7 @@ export function business(r, as = {}) {
       row('Production', `${r.top[0]} is the biggest workload: ${(r.top[1] / r.all * 100).toFixed(0)}% of all hapas washed.`),
       row('Decision', `Staff and budget the wash line for ${pk.toLocaleString()} hapas in a peak week, not the ${Math.round(per).toLocaleString()} average.`),
       row('Management', `Peak weeks run ${(pk / per).toFixed(1)}× the average. Plan washing ahead of batch cycles.`),
-      row('Projection', `Next 4 weeks: about ${Math.round(nsum).toLocaleString()} hapas${hap ? ', ' + KES(nsum * hap) : ''} (trend forecast).`)];
+      row('Projection', `Trend forecast: about ${Math.round(nsum / 4 * Pw).toLocaleString()} hapas ${Pa}${hap ? ', ' + KES(nsum / 4 * Pw * hap) : ''} (from the next 4 forecast weeks).`)];
   }
   return [];
 }

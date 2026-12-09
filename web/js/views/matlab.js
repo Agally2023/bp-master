@@ -1,6 +1,6 @@
 // MATLAB tab: interactive 3D surfaces and meshes (rotate, zoom, hover), each with objective, method with formulas, and results. A .m script reproduces each one in desktop MATLAB.
-import { h, clear } from '../util.js?v=202612090351';
-import { ANALYSES, byId, run, equation, matlabScript, business } from '../matlab3d.js?v=202612090351';
+import { h, clear } from '../util.js?v=202612090543';
+import { ANALYSES, byId, run, equation, matlabScript, business, PERIODS } from '../matlab3d.js?v=202612090543';
 
 let loading = null;
 const loadPlotly = () => window.Plotly ? Promise.resolve() : (loading ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/plotly-gl3d.min.js'; s.onload = ok; s.onerror = () => { loading = null; no(new Error('3D library could not be loaded')); }; document.head.append(s); }));
@@ -45,11 +45,11 @@ const AS_KEY = 'bpm_matlab_assumptions';
 const loadAs = () => { try { return JSON.parse(localStorage.getItem(AS_KEY) || '{}'); } catch { return {}; } };
 const saveAs = a => { try { localStorage.setItem(AS_KEY, JSON.stringify(a)); } catch { } };
 export async function render({ view }) {
-  let cur = ANALYSES[0].id, mode = 'surface', res = null; const as = loadAs();
+  let cur = ANALYSES[0].id, mode = 'surface', res = null, per = (() => { try { return localStorage.getItem('bpm_matlab_period') || 'year'; } catch { return 'year'; } })(); const as = loadAs();
   const list = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }), body = h('div', {}), score = h('div', {});
   const pick = id => { cur = id; mode = 'surface'; draw(); };
   const money = (key, label, hint) => { const i = h('input', { type: 'number', min: 0, step: 'any', value: as[key] ?? '', placeholder: 'KES', 'aria-label': label, style: 'width:7em', oninput: () => { as[key] = i.value === '' ? '' : Number(i.value); saveAs(as); drawScore(); } }); return h('label', { class: 'row', title: hint }, h('span', { class: 'muted' }, label + ' '), i); };
-  const drawScore = () => { if (!res || res.short) return; clear(score); score.append(h('div', { class: 'lens-grid' }, ...business(res, as).map(r => h('div', { class: 'lens' }, h('div', { class: 'lens-h' }, r.lens), h('div', { class: 'lens-t' }, r.text))))); };
+  const drawScore = () => { if (!res || res.short) return; clear(score); score.append(h('div', { class: 'lens-grid' }, ...business(res, as, per).map(r => h('div', { class: 'lens' }, h('div', { class: 'lens-h' }, r.lens), h('div', { class: 'lens-t' }, r.text))))); };
   const draw = async () => {
     clear(list); ANALYSES.forEach(a => list.append(h('button', { class: 'btn ' + (a.id === cur ? '' : 'sec'), type: 'button', onclick: () => pick(a.id) }, a.short)));
     const a = byId(cur); clear(body); body.append(h('div', { class: 'empty' }, 'Calculating…'));
@@ -60,7 +60,8 @@ export async function render({ view }) {
     const box = h('div', { style: 'width:100%;height:600px' }), modes = h('div', { class: 'row', style: 'gap:6px' });
     const setModes = () => { clear(modes); [['surface', 'Surface'], ['mesh', 'Mesh'], ...(res.pts ? [['plain', 'Surface only']] : [])].forEach(([k, l]) => modes.append(h('button', { class: 'btn ' + (mode === k ? '' : 'sec'), type: 'button', onclick: () => { mode = k; setModes(); plot(box, res, mode).catch(() => { }); } }, l))); modes.append(h('span', { class: 'sp' }), h('button', { class: 'btn sec', type: 'button', onclick: () => download(`bp-master-${a.id}.m`, matlabScript(res)) }, 'Download MATLAB script (.m)')); };
     setModes(); drawScore();
-    body.append(h('div', { class: 'card' }, h('h3', {}, 'What it means for the business'), score));
+    const pb = h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }), setPer = () => { clear(pb); pb.append(h('span', { class: 'muted' }, 'Show the decision figures per: ')); Object.entries(PERIODS).forEach(([k, o]) => pb.append(h('button', { class: 'btn ' + (per === k ? '' : 'sec'), type: 'button', onclick: () => { per = k; try { localStorage.setItem('bpm_matlab_period', k); } catch { } setPer(); drawScore(); } }, o.t))); };
+    setPer(); body.append(h('div', { class: 'card' }, h('h3', {}, 'What it means for the business'), pb, h('p', { class: 'muted small' }, 'Averages per record and the best point do not change; the projection, output and gains are scaled to the period you choose.'), score));
     body.append(h('div', { class: 'card' }, h('h3', {}, '3D plot'), h('p', { class: 'muted' }, 'Drag to rotate, scroll to zoom, hover for values. Dots are real records.'), modes, box));
     body.append(h('div', { class: 'card' }, h('h3', {}, 'Statistics'), h('ul', {}, ...res.results.map(t => h('li', {}, t)))));
     body.append(h('details', { class: 'card' }, h('summary', {}, 'Method and formulas'), formulas(res)));
