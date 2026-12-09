@@ -1,8 +1,8 @@
 // KPIs tab: Best Practice monthly scorecard (audit compliance 40%, pond survival 20%, hatch rate 20%, pond/egg efficiency 20%), stars 1 to 5.
-import { h, clear } from '../util.js?v=202612090932';
-import { weekly } from '../weekly.js?v=202612090932';
-import { lineChart } from '../charts.js?v=202612090932';
-import { WEIGHTS, BANDS, SAFETY, targetFor, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail } from '../kpi.js?v=202612090932';
+import { h, clear } from '../util.js?v=202612090947';
+import { weekly } from '../weekly.js?v=202612090947';
+import { lineChart } from '../charts.js?v=202612090947';
+import { WEIGHTS, BANDS, SAFETY, targetFor, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail } from '../kpi.js?v=202612090947';
 const NAMES = { audit: 'Audit compliance', survival: 'Pond survival', hatch: 'Hatch rate', eff: 'Pond / egg efficiency' };
 const WHY = { audit: 'Audits conducted ÷ audits planned (active audits only)', survival: 'Fish recounted ÷ fish stocked', hatch: 'Weekly hatch rate (FIFO) from the Weekly report data, averaged over the weeks of the month', eff: 'Weekly egg efficiency (g eggs per m²) from the Weekly report data, averaged over the weeks of the month' };
 const mlabel = m => new Date(m + '-01T00:00:00Z').toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -37,8 +37,8 @@ export async function render({ view }) {
       body.append(h('div', { class: 'card' }, h('h3', {}, `Weekly trend: hatch rate and egg efficiency (weeks ${WEEKLY[0].week} to ${WEEKLY.at(-1).week})`), h('p', { class: 'muted' }, 'From the Weekly report data sheet of the KPI Pull file. Each week is rated on its result as a % of target, with the same star bands as the scorecard.'),
         h('div', { class: 'plain' }, `Hatch rate is ${dir(sh, '%')}${sh == null ? '' : ` (${sh >= 0 ? '+' : ''}${sh.toFixed(2)} points a week)`}; egg efficiency is ${dir(se, 'g')}${se == null ? '' : ` (${se >= 0 ? '+' : ''}${se.toFixed(3)} g/m² a week)`}.`),
         h('div', { class: 'grid2' },
-          lineChart({ title: 'Hatch rate by week (%)', labelStep: 1, xFont: 8, labels: wl, series: [{ name: 'Hatch rate', values: WEEKLY.map(w => w.hatch == null ? null : +(w.hatch * 100).toFixed(1)) }, { name: 'Target', values: WEEKLY.map(w => w.hatchT == null ? null : +(w.hatchT * 100).toFixed(1)) }], yTitle: '%' }),
-          lineChart({ title: 'Egg efficiency by week (g eggs/m²)', labelStep: 1, xFont: 8, labels: wl, series: [{ name: 'Egg efficiency', values: WEEKLY.map(w => w.yield == null ? null : +w.yield.toFixed(2)) }, { name: 'Target', values: WEEKLY.map(w => w.yieldT) }], yTitle: 'g/m²' })),
+          lineChart({ title: 'Hatch rate by week (%)', labelStep: 2, dashSkipped: true, labels: wl, series: [{ name: 'Hatch rate', values: WEEKLY.map(w => w.hatch == null ? null : +(w.hatch * 100).toFixed(1)) }, { name: 'Target', values: WEEKLY.map(w => w.hatchT == null ? null : +(w.hatchT * 100).toFixed(1)) }], yTitle: '%' }),
+          lineChart({ title: 'Egg efficiency by week (g eggs/m²)', labelStep: 2, dashSkipped: true, labels: wl, series: [{ name: 'Egg efficiency', values: WEEKLY.map(w => w.yield == null ? null : +w.yield.toFixed(2)) }, { name: 'Target', values: WEEKLY.map(w => w.yieldT) }], yTitle: 'g/m²' })),
         h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Week', 'Week ends', 'Egg efficiency (g/m²)', 'Target', '% of target', 'Rating', 'Hatch rate', 'Target', '% of target', 'Rating'].map(x => h('th', {}, x)))),
           h('tbody', {}, ...WEEKLY.slice().reverse().map(w => h('tr', {}, h('th', {}, String(w.week)), h('td', {}, w.end.slice(5)), h('td', {}, f(w.yield, 2)), h('td', {}, f(w.yieldT, 2)), h('td', {}, pe(w) == null ? '–' : pe(w).toFixed(0) + '%'), h('td', {}, starText(stars('eff', pe(w)))), h('td', {}, w.hatch == null ? (w.hatchT != null && w.end >= new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10) ? 'Ongoing' : '–') : (w.hatch * 100).toFixed(1) + '%'), h('td', {}, w.hatchT == null ? '–' : (w.hatchT * 100).toFixed(1) + '%'), h('td', {}, ph(w) == null ? '–' : ph(w).toFixed(0) + '%'), h('td', {}, starText(stars('hatch', ph(w)))))))))));
       const lbl = months.map(m => mlabel(m).slice(0, 3)), tot = months.map(m => scoreMonth(cfg, c, m).total);

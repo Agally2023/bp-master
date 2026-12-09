@@ -1,6 +1,6 @@
-import { download } from './util.js?v=202612090932';
-import { S } from './state.js?v=202612090932';
-import { periodWord } from './period.js?v=202612090932';
+import { download } from './util.js?v=202612090947';
+import { S } from './state.js?v=202612090947';
+import { periodWord } from './period.js?v=202612090947';
 // Dependency-free SVG charts in the Victory Farms palette.
 // Bars never use red (red is reserved for targets / non-compliance markers): their own palette, in order
 export const BARPAL = ['#0E812E', '#CB8306', '#00BDF0', '#3B6FD4', '#9B59D0', '#14A3A3'];
@@ -64,6 +64,7 @@ function finish(c, o) {
 }
 export function lineChart(o0) {
   const o = norm(o0), c = frame(o), { svg, m, iw, y, f } = c, n = o.labels.length, x = i => m.l + (n === 1 ? iw / 2 : i * iw / (n - 1));
+  if (o.dashSkipped) o.labels.forEach((l, i) => { if ((n - 1 - i) % c.step !== 0) svg.append(el('line', { x1: x(i), x2: x(i), y1: m.t, y2: c.H - m.b, stroke: '#999', 'stroke-width': 0.8, 'stroke-dasharray': '3 3', opacity: 0.6 })); });
   o.labels.forEach((l, i) => { if ((n - 1 - i) % c.step === 0) svg.append(el('text', { x: x(i), y: c.H - m.b + 15, 'text-anchor': 'middle', fill: '#444', ...(o.xFont ? { 'font-size': o.xFont } : {}) }, l)); });
   o.series.forEach((s, k) => {
     const col = o.series.length === 1 ? PAL[0] : (s.color || PAL[k % PAL.length]); let d = '', pen = false;   // a single line is always Victory Farms green
@@ -82,6 +83,7 @@ export function barChart(o0) {
   const o = norm(o0), c = frame(o), { svg, m, iw, y, f } = c, n = o.labels.length, gw = iw / n, k = o.stacked ? 1 : o.series.length, bw = Math.min(34, gw * 0.76 / k);
   o.labels.forEach((l, i) => {
     const cx = m.l + gw * (i + 0.5);
+    if (o.dashSkipped && (o.labels.length - 1 - i) % c.step !== 0) svg.append(el('line', { x1: cx, x2: cx, y1: m.t, y2: c.H - m.b, stroke: '#999', 'stroke-width': 0.8, 'stroke-dasharray': '3 3', opacity: 0.6 }));
     if ((o.labels.length - 1 - i) % c.step === 0) svg.append(el('text', { x: cx, y: c.H - m.b + 15, 'text-anchor': 'middle', fill: '#444', ...(o.xFont ? { 'font-size': o.xFont } : {}) }, String(l).slice(0, o.labelLen || 10)));
     let acc = 0;
     o.series.forEach((s, j) => {

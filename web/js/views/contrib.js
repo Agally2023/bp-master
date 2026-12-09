@@ -1,11 +1,11 @@
 // Contribution tab: how much the weekly Best Practice audits add to the company targets, for a day, week, month or year.
-import { h, clear } from '../util.js?v=202612090932';
-import { barChart } from '../charts.js?v=202612090932';
-import { WEIGHTS, AUDITS, stars, loadCfg, saveCfg } from '../kpi.js?v=202612090932';
-import { S } from '../state.js?v=202612090932';
-import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612090932';
-import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612090932';
-import { SOPS } from '../sops-data.js?v=202612090932';
+import { h, clear } from '../util.js?v=202612090947';
+import { barChart } from '../charts.js?v=202612090947';
+import { WEIGHTS, AUDITS, stars, loadCfg, saveCfg } from '../kpi.js?v=202612090947';
+import { S } from '../state.js?v=202612090947';
+import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612090947';
+import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612090947';
+import { SOPS } from '../sops-data.js?v=202612090947';
 const N = v => v == null ? '–' : Math.round(v).toLocaleString('en-GB'), P = (v, d = 0) => v == null ? '–' : v.toFixed(d) + '%';
 // Audits that have no SOP in the SOPs list yet but are on the weekly plan: the target each one protects (set from what the audit checks; edit here if the team sees it differently).
 const EXTRA = { workstation_audits: ['hatch'], bottom_rope_audits: ['eggs', 'pond'], hapa_exchanges: ['eggs'], hapa_cov_unaerated: ['eggs'], hapa_cov_aerated: ['eggs'], hapa_stocked: ['eggs'], salt_bath: ['lake', 'nursery'], pond_feeding: ['nursery', 'lake'], egg_separation_ratings: ['hatch'], egg_volumetric_jars: ['hatch', 'eggs'], day3_recounts: ['pond', 'nursery'], hapa_wash_dispatch: ['eggs'], dirty_hapas: ['hatch'] };
@@ -83,7 +83,7 @@ export async function render({ view }) {
       h('div', { class: 'kpis' }, tile(fac == null ? '–' : fac.toFixed(2), 'Audit factor, ' + p.label, fac == null ? 'needs audits and results in this period' : fac >= 1 ? 'results at or above the audit effort' : 'results below the audit effort', fcls),
         tile(P(R0.all, 0), 'Targets reached (average)', `${R0.n} target${R0.n === 1 ? '' : 's'} with data`), tile(P(cp0, man != null ? 1 : 0), 'Audit compliance', man != null ? 'entered by management' : '')),
       h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ['Target', 'Reached', 'Audit compliance', 'Factor'].map(x => h('th', {}, x)))), h('tbody', {}, ...Object.keys(fl).map(k => { const r = R0[k], f = r != null && cp0 ? r / cp0 : null; return h('tr', {}, h('th', {}, fl[k]), h('td', {}, P(r, 0)), h('td', {}, P(cp0, 0)), h('td', { class: f == null ? '' : f >= 1 ? 'good' : f >= 0.8 ? '' : 'poor' }, f == null ? '–' : f.toFixed(2))); })))),
-      barChart({ title: 'Audit factor by period (1.0 = results match audit effort)', labels: ps.map(x => x.short || x.label), labelStep: mode === 'week' ? 1 : undefined, xFont: mode === 'week' ? 8 : undefined, series: [{ name: 'Audit factor', values: ps.map(x => { const f = factorOf(x); return f == null ? null : +f.toFixed(2); }) }], target: 1, targetLabel: '1.0', min: 0, valueLabels: true }),
+      barChart({ title: 'Audit factor by period (1.0 = results match audit effort)', labels: ps.map(x => x.short || x.label), labelStep: mode === 'week' ? 2 : undefined, dashSkipped: mode === 'week', series: [{ name: 'Audit factor', values: ps.map(x => { const f = factorOf(x); return f == null ? null : +f.toFixed(2); }) }], target: 1, targetLabel: '1.0', min: 0, valueLabels: true }),
       h('p', { class: 'muted' }, 'Targets reached = the average of: stock to lake (pieces ÷ target), pond survival, nursery survival, hatch rate and egg efficiency (these last two from the Weekly report data) (each result ÷ its target rate), using the targets that have data in the period (each capped at 150% so one target cannot dominate). Rates in a period with no records are left out. Audit compliance includes the figures entered by management.')));
     // week grid heatmap of the last 12 weeks
     const wks = periods('week', T), cell = (r, fut) => h('td', { class: fut || r == null ? '' : r >= 1 ? 'good' : 'poor', style: 'text-align:center;min-width:2.2em;font-size:11px' }, fut || r == null ? '' : r >= 1 ? '✔' : Math.round(r * 100) + '%');
@@ -93,8 +93,8 @@ export async function render({ view }) {
     // trend charts for the selected mode
     const cs = ps.map(x => M.compliance(x)), ts = ps.map(x => { const t = M.target(x, 'lake'), ac = M.actual(x).lake; return t && ac != null ? ac / t * 100 : null; });
     body.append(h('div', { class: 'card' }, h('h3', {}, 'Trend'), h('div', { class: 'grid2' },
-      barChart({ title: 'Audit compliance (%), 100% earns the full KPI part', labels: ps.map(x => x.short || x.label), labelStep: mode === 'week' ? 1 : undefined, xFont: mode === 'week' ? 8 : undefined, series: [{ name: 'Compliance %', values: cs.map((x, i) => { const m = manualFor(M, ps[i]); return m != null ? Math.round(m) : x.pct == null ? null : Math.round(x.pct); }) }], target: 100, max: 110, min: 0, valueLabels: true, unit: '%' }),
-      barChart({ title: 'Stock to lake: share of the target reached (%)', labels: ps.map(x => x.short || x.label), labelStep: mode === 'week' ? 1 : undefined, xFont: mode === 'week' ? 8 : undefined, series: [{ name: 'Target reached %', values: ts.map(v => v == null ? null : Math.round(v)) }], target: 100, min: 0, valueLabels: true, unit: '%' }))));
+      barChart({ title: 'Audit compliance (%), 100% earns the full KPI part', labels: ps.map(x => x.short || x.label), labelStep: mode === 'week' ? 2 : undefined, dashSkipped: mode === 'week', series: [{ name: 'Compliance %', values: cs.map((x, i) => { const m = manualFor(M, ps[i]); return m != null ? Math.round(m) : x.pct == null ? null : Math.round(x.pct); }) }], target: 100, max: 110, min: 0, valueLabels: true, unit: '%' }),
+      barChart({ title: 'Stock to lake: share of the target reached (%)', labels: ps.map(x => x.short || x.label), labelStep: mode === 'week' ? 2 : undefined, dashSkipped: mode === 'week', series: [{ name: 'Target reached %', values: ts.map(v => v == null ? null : Math.round(v)) }], target: 100, min: 0, valueLabels: true, unit: '%' }))));
     // relationship
     const R = M.rel, d = R.fAvg != null && R.pAvg != null ? R.fAvg - R.pAvg : null, enough = R.full.length >= 3 && R.part.length >= 3;
     body.append(h('div', { class: 'card' }, h('h3', {}, 'Do weeks with every audit done do better?'),
