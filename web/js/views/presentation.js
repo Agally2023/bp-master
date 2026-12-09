@@ -1,0 +1,148 @@
+// Presentation tab: the approved weekly reports shown as a slide show on screen, with a spoken (text-to-speech) walk-through in the style of a NotebookLM overview.
+import { h, clear, toast, weekRange, fmtDate } from '../util.js?v=202612091843';
+import { db } from '../db.js?v=202612091843';
+
+const LS = { get: k => { try { return localStorage.getItem('bpm.pres.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bpm.pres.' + k, v); } catch { } } };
+const TTS = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+let stopCurrent = null;   // tears down the player that is open (speech, listeners) when the tab or report changes
+
+// ---- speaking text: abbreviations and symbols read the way a person would say them
+export function say(t) {
+  return String(t || '')
+    .replace(/\bRAS\s?(\d)/g, 'R A S $1').replace(/\bPNS\s?(\d)/g, 'P N S $1').replace(/\bABW\b/g, 'A B W').replace(/\bABP\b/g, 'A B P').replace(/\bSOPs?\b/g, 'S O Ps').replace(/\bGPD\b/g, 'G P D')
+    .replace(/(\d)\s*%/g, '$1 percent').replace(/%/g, ' percent').replace(/\bpcs\b/gi, 'pieces').replace(/\bkgs?\b/gi, 'kilograms').replace(/g\s*\/\s*m(²|2)/gi, 'grams per square metre').replace(/\bg\b(?=\s*\))/g, 'grams')
+    .replace(/(\d)\s*°\s*C/g, '$1 degrees Celsius').replace(/°C/g, ' degrees Celsius').replace(/\bvs\.?\s/gi, 'versus ').replace(/\be\.g\.\s?/gi, 'for example, ').replace(/\bi\.e\.\s?/gi, 'that is, ')
+    .replace(/≥/g, ' at least ').replace(/≤/g, ' at most ').replace(/\s[–—-]\s/g, ', ').replace(/(\d)\s*[–—]\s*(\d)/g, '$1 to $2').replace(/\bwk\s?(\d+)/gi, 'week $1').replace(/\bM\s?pcs\b/g, 'million pieces')
+    .replace(/[•·▪]/g, ',').replace(/[()]/g, ',').replace(/\s*,\s*,/g, ',').replace(/\s+/g, ' ').trim();
+}
+const splitSentences = t => (String(t).match(/[^.!?;]+[.!?;]?/g) || []).map(s => s.trim()).filter(Boolean).flatMap(s => s.length < 220 ? [s] : s.split(/,\s+(?=\w)/).reduce((a, p) => { const l = a[a.length - 1]; if (l && l.length + p.length < 160) a[a.length - 1] = l + ', ' + p; else a.push(p); return a; }, []));
+const OPEN = ['Let\'s start with', 'Next, we have', 'Moving on to', 'Now let\'s look at', 'Turning to', 'Then there is', 'Let\'s take a look at', 'After that, we have'];
+// Spoken script of a slide: a short lead-in with the title, then the comment lines.
+export function script(slide, i, n) {
+  const open = i === 0 ? 'Let\'s start with' : i === n - 1 && n > 2 ? 'And finally,' : OPEN[(i * 3 + 1) % OPEN.length];
+  const out = [{ text: `${open} ${slide.title.replace(/\s*\(.*?\)\s*/g, ' ').replace(/:\s*/g, ', ')}.`, lead: true }];
+  if (slide.photos) out.push({ text: 'These are the photos taken during this week\'s audits. Take a moment to look at what the team captured.' });
+  else if (!slide.lines.length) out.push({ text: 'There are no written comments on this slide. The charts and tables show how the numbers have moved over recent weeks.' });
+  else for (const l of slide.lines) for (const s of splitSentences(l)) out.push({ text: s });
+  return out.map(o => ({ ...o, say: say(o.text) })).filter(o => o.say);
+}
+
+// ---- voice
+function pickVoice(voices, name) {
+  const en = voices.filter(v => /^en/i.test(v.lang)); if (!en.length) return voices[0] || null;
+  const byName = name && en.find(v => v.name === name); if (byName) return byName;
+  const score = v => (/natural|neural|online/i.test(v.name) ? 50 : 0) + (/google uk english female|google us english/i.test(v.name) ? 30 : 0) + (/samantha|serena|karen|moira|ava|allison|daniel|libby|sonia|aria|jenny/i.test(v.name) ? 25 : 0) + (/en-(GB|US|KE|ZA|AU)/i.test(v.lang) ? 5 : 0) + (v.localService ? 0 : 3) - (/espeak|compact/i.test(v.name) ? 40 : 0);
+  return en.slice().sort((a, b) => score(b) - score(a))[0];
+}
+
+function player(deck, host) {
+  const slides = [{ cover: true, title: 'Aqua Best Practice weekly report', lines: [], photos: false }, ...deck.slides, { closing: true, title: 'Thank you', lines: [], photos: false }];
+  const y = deck.report.iso_year, w = deck.report.iso_week, r = weekRange(y, w);
+  const dateTxt = `${fmtDate(r.monIso)} to ${fmtDate(r.sunIso)}`;
+  const coverNode = () => h('div', { class: 'slide cover pcover' }, h('img', { class: 'plogo', src: 'assets/victoryfarms-logo.png', alt: '' }), h('div', { class: 'ptag' }, 'Victory Farms · Hatchery'), h('div', { class: 'pbig' }, 'Aqua Best Practice weekly report'), h('div', { class: 'psub' }, `Week ${w}, ${y}`), h('div', { class: 'psub2' }, dateTxt));
+  const closeNode = () => h('div', { class: 'slide cover pcover' }, h('img', { class: 'plogo', src: 'assets/victoryfarms-logo.png', alt: '' }), h('div', { class: 'pbig' }, 'Thank you'), h('div', { class: 'psub' }, `End of the Week ${w} report`), h('div', { class: 'psub2' }, 'Questions and actions are welcome'));
+  slides[0].node = coverNode(); slides[slides.length - 1].node = closeNode();
+  const n = slides.length, content = deck.slides.length;
+  slides.forEach((s, i) => {
+    if (s.cover) s.script = [{ text: `Welcome. This is the Victory Farms Aqua Best Practice report for week ${w} of ${y}, covering ${dateTxt}.`, lead: true }, { text: `We will go through ${content} topic${content === 1 ? '' : 's'}, with the key points on each one.` }];
+    else if (s.closing) s.script = [{ text: `That brings us to the end of the week ${w} report.`, lead: true }, { text: 'Thank you for listening. Please raise any questions or follow up actions with the team.' }];
+    else s.script = script(s, i - 1, content);
+    s.script = s.script.map(o => ({ ...o, say: o.say || say(o.text) }));
+  });
+
+  let idx = 0, playing = false, auto = LS.get('auto') !== '0', caps = LS.get('caps') !== '0', rate = +(LS.get('rate') || 1), voices = [], voiceName = LS.get('voice') || '', tok = 0, lineNo = 0, timer = null;
+  const frame = h('div', { class: 'pframe' }), slot = h('div', { class: 'pslot' }); frame.append(slot);
+  const cap = h('div', { class: 'pcap2' }), bar = h('div', { class: 'pbar' }), fill = h('div', { class: 'pfill' }); bar.append(fill);
+  const stage = h('div', { class: 'pstage' }, frame, cap);
+  const list = h('div', { class: 'pchap' });
+  const count = h('span', { class: 'pcount' });
+  const btn = (txt, title, fn, cls = '') => h('button', { class: 'pbtn ' + cls, type: 'button', title, 'aria-label': title, onclick: fn }, txt);
+  const playBtn = btn('▶', 'Play narration (space)', () => toggle(), 'pplay'), prevBtn = btn('⏮', 'Previous slide (←)', () => go(idx - 1, true)), nextBtn = btn('⏭', 'Next slide (→)', () => go(idx + 1, true));
+  const rateSel = h('select', { 'aria-label': 'Speaking speed', title: 'Speaking speed', onchange: () => { rate = +rateSel.value; LS.set('rate', rate); if (playing) speak(); } }, [[0.85, 'Slower'], [1, 'Normal pace'], [1.15, 'Brisk'], [1.3, 'Fast']].map(([v, l]) => h('option', { value: v, selected: v === rate }, l)));
+  const voiceSel = h('select', { 'aria-label': 'Voice', title: 'Voice', onchange: () => { voiceName = voiceSel.value; LS.set('voice', voiceName); if (playing) speak(); } });
+  const autoCk = h('input', { type: 'checkbox', checked: auto, onchange: () => { auto = autoCk.checked; LS.set('auto', auto ? '1' : '0'); } });
+  const capCk = h('input', { type: 'checkbox', checked: caps, onchange: () => { caps = capCk.checked; LS.set('caps', caps ? '1' : '0'); cap.hidden = !caps; } });
+  const expBtn = btn('⤢', 'Expand the screen', () => host.classList.toggle('pwide') || fit(), 'pexp'), fsBtn = btn('⛶', 'Full screen, landscape (F)', () => fullscreen(), 'pfs');
+  const controls = h('div', { class: 'pctl' }, prevBtn, playBtn, nextBtn, count, h('span', { class: 'sp' }), TTS ? [h('label', { class: 'pck' }, autoCk, ' Auto-advance'), h('label', { class: 'pck' }, capCk, ' Captions'), voiceSel, rateSel] : h('span', { class: 'muted' }, 'This browser has no speech voice; slides advance on a timer.'), expBtn, fsBtn);
+  const hint = h('div', { class: 'phint' }, 'Space: play or pause · ← → change slide · F: full screen · Esc: exit');
+  host.append(h('div', { class: 'pwrap' }, h('div', { class: 'pmain' }, stage, bar, controls, hint), h('aside', { class: 'pside' }, h('h4', {}, 'Slides'), list)));
+  cap.hidden = !caps;
+
+  slides.forEach((s, i) => list.append(h('button', { class: 'pch', type: 'button', onclick: () => go(i, true) }, h('span', { class: 'pn' }, i + 1), h('span', {}, s.cover ? `Week ${w} overview` : s.title))));
+
+  function fit() { const k = frame.clientWidth / 1280; slot.style.transform = `scale(${k})`; frame.style.height = (720 * k) + 'px'; }
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null; ro?.observe(frame);
+  function show() {
+    const s = slides[idx]; slot.replaceChildren(s.node); fit();
+    fill.style.width = ((idx + 1) / n * 100) + '%'; count.textContent = `${idx + 1} / ${n}`; cap.textContent = '';
+    [...list.children].forEach((b, i) => { b.classList.toggle('on', i === idx); if (i === idx) b.scrollIntoView?.({ block: 'nearest' }); });
+  }
+  function go(i, user) { if (i < 0 || i >= n) { if (i >= n) { setPlaying(false); } return; } cancelSpeech(); idx = i; lineNo = 0; show(); if (playing) speak(); else if (user) { /* stays paused */ } }
+  function cancelSpeech() { tok++; clearTimeout(timer); if (TTS) speechSynthesis.cancel(); }
+  function setPlaying(on) { playing = on; playBtn.textContent = on ? '⏸' : '▶'; playBtn.title = on ? 'Pause narration (space)' : 'Play narration (space)'; if (!on) cancelSpeech(); }
+  function toggle() { if (playing) { setPlaying(false); return; } if (idx >= n - 1 && lineNo >= slides[idx].script.length) { idx = 0; lineNo = 0; show(); } setPlaying(true); speak(); }
+  function next() { if (idx < n - 1) { idx++; lineNo = 0; show(); if (auto) speak(); else setPlaying(false); } else setPlaying(false); }
+  function speak() {
+    const my = ++tok; clearTimeout(timer); if (TTS) speechSynthesis.cancel();
+    const s = slides[idx], voice = TTS ? pickVoice(voices, voiceName) : null;
+    const step = () => {
+      if (my !== tok) return;
+      if (lineNo >= s.script.length) { lineNo = s.script.length; timer = setTimeout(() => { if (my === tok) next(); }, TTS ? 900 : 0); return; }
+      const line = s.script[lineNo]; cap.textContent = line.text;
+      if (!TTS) { timer = setTimeout(() => { if (my !== tok) return; lineNo++; step(); }, Math.max(3500, line.text.length * 70)); return; }
+      const u = new SpeechSynthesisUtterance(line.say); if (voice) { u.voice = voice; u.lang = voice.lang; }
+      u.rate = Math.max(0.5, Math.min(2, rate * (line.lead ? 0.96 : 1))); u.pitch = line.lead ? 1.06 : 1; u.volume = 1;
+      let moved = false; const done = () => { if (moved || my !== tok) return; moved = true; lineNo++; timer = setTimeout(step, line.lead ? 380 : 240); };   // short breath between sentences
+      u.onend = done; u.onerror = e => { if (e.error === 'canceled' || e.error === 'interrupted') return; done(); };
+      speechSynthesis.speak(u);
+      // some browsers drop the end event; a watchdog moves on when the sentence should long have finished
+      const guard = Math.max(8000, line.say.length * 140 / rate); timer = setTimeout(() => { if (my === tok && !moved) { speechSynthesis.cancel(); done(); } }, guard);
+    };
+    step();
+  }
+  function loadVoices() {
+    if (!TTS) return; voices = speechSynthesis.getVoices(); const en = voices.filter(v => /^en/i.test(v.lang)); const cur = pickVoice(voices, voiceName);
+    voiceSel.replaceChildren(...(en.length ? en : voices).map(v => h('option', { value: v.name, selected: cur && v.name === cur.name }, v.name.replace(/Microsoft |Google /, '') + ' (' + v.lang + ')')));
+  }
+  if (TTS) { loadVoices(); speechSynthesis.addEventListener?.('voiceschanged', loadVoices); }
+  // full screen, landscape on phones and tablets
+  async function fullscreen() {
+    try {
+      if (document.fullscreenElement) { await document.exitFullscreen(); return; }
+      await (host.requestFullscreen?.call(host) || host.webkitRequestFullscreen?.call(host));
+      try { await screen.orientation?.lock?.('landscape'); } catch { }
+    } catch { toast('Full screen is not available in this browser', true); }
+  }
+  const fsChange = () => { host.classList.toggle('pfull', document.fullscreenElement === host); if (!document.fullscreenElement) try { screen.orientation?.unlock?.(); } catch { } setTimeout(fit, 60); };
+  document.addEventListener('fullscreenchange', fsChange);
+  const key = e => {
+    if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(idx + 1, true); } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(idx - 1, true); }
+    else if (e.key === ' ') { e.preventDefault(); toggle(); } else if (e.key === 'f' || e.key === 'F') fullscreen(); else if (e.key === 'c' || e.key === 'C') { capCk.checked = !capCk.checked; capCk.onchange(); }
+  };
+  document.addEventListener('keydown', key);
+  stopCurrent = () => { setPlaying(false); cancelSpeech(); ro?.disconnect(); document.removeEventListener('keydown', key); document.removeEventListener('fullscreenchange', fsChange); try { speechSynthesis.removeEventListener?.('voiceschanged', loadVoices); } catch { } if (document.fullscreenElement) document.exitFullscreen?.().catch(() => { }); stopCurrent = null; };
+  show();
+  return { toggle };
+}
+
+export async function render({ view }) {
+  stopCurrent?.();
+  const { deckFor } = await import('./reports.js?v=202612091843');
+  const body = h('div', {}); view.append(body);
+  window.addEventListener('hashchange', function once() { if (!/#\/present/.test(location.hash)) { stopCurrent?.(); window.removeEventListener('hashchange', once); } });
+  let list = []; try { list = await db.approvedReports(); } catch (e) { console.error(e); }
+  if (!list.length) { body.append(h('div', { class: 'card' }, h('h2', {}, 'Presentation'), h('p', { class: 'muted' }, 'No approved report yet. When an administrator approves a weekly report on the Reports tab, it appears here and can be presented on screen with a spoken walk-through.'))); return; }
+  const sel = h('select', { 'aria-label': 'Approved report' }, list.map((r, i) => h('option', { value: i }, `Week ${r.iso_week}, ${r.iso_year}  (${r.status === 'exported' ? 'exported' : 'approved'})`)));
+  const stageHost = h('div', { class: 'phost' });
+  const status = h('span', { class: 'muted' });
+  const open = async () => {
+    stopCurrent?.(); clear(stageHost); const r = list[+sel.value]; status.textContent = 'Preparing the slides…';
+    try { const deck = await deckFor(r.iso_year, r.iso_week); if (!deck) { status.textContent = ''; stageHost.append(h('div', { class: 'note stale' }, 'This report could not be opened.')); return; } status.textContent = `${deck.slides.length} slides, with narration`; player(deck, stageHost); }
+    catch (e) { console.error(e); status.textContent = ''; stageHost.append(h('div', { class: 'note stale' }, 'The presentation could not be built: ' + e.message)); }
+  };
+  sel.onchange = open;
+  body.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, 'Presentation'), h('span', { class: 'sp' }), sel, status),
+    h('p', { class: 'muted' }, 'Approved weekly reports, shown slide by slide with a spoken walk-through. Press play for the narration, use Expand for a larger screen or Full screen for landscape presenting.')), stageHost);
+  await open();
+}

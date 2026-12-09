@@ -37,6 +37,7 @@ class DemoDB {
   async syncFiles() { return { demo: true }; }
   async pushFile() { return { status: 'ok', message: 'demo' }; }
   async audit(action, entity, entity_id, meta) { this.auditL.push({ at: new Date().toISOString(), action, entity, entity_id, meta }); }
+  async approvedReports() { return this.reports.filter(r => ['approved', 'exported'].includes(r.status)).sort((a, b) => b.iso_year - a.iso_year || b.iso_week - a.iso_week); }
   async report(y, w, create) {
     let r = this.reports.find(x => x.iso_year === y && x.iso_week === w);
     if (!r && create) { r = { id: uuid(), iso_year: y, iso_week: w, status: 'draft' }; this.reports.push(r); }
@@ -190,6 +191,7 @@ class SupabaseDB {
     return j;
   }
   async audit(action, entity, entity_id, meta) { try { await this._f(`/rest/v1/${P}audit_log`, { method: 'POST', body: JSON.stringify({ action, entity, entity_id: String(entity_id ?? ''), meta: meta || {} }) }); } catch { } }
+  async approvedReports() { return (await (await this._f(`/rest/v1/${P}reports?status=in.(approved,exported)&select=*&order=iso_year.desc,iso_week.desc`)).json()) || []; }
   async report(y, w, create) {
     let r = (await (await this._f(`/rest/v1/${P}reports?iso_year=eq.${y}&iso_week=eq.${w}&select=*`)).json())[0];
     if (!r && create) r = (await (await this._f(`/rest/v1/${P}reports`, { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ iso_year: y, iso_week: w }) })).json())[0];

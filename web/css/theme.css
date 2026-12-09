@@ -365,3 +365,33 @@ input.cell{width:100%;min-width:70px;border:1px solid transparent;background:tra
 .cbar{height:8px;background:#e6ece8;border-radius:4px;overflow:hidden}.cbar i{display:block;height:100%}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
 .stars{color:#f5a800;letter-spacing:2px;white-space:nowrap;text-shadow:0 0 1px #b87400}.stars i{font-style:normal;color:#e4dcc4;text-shadow:none}
+
+/* ---- Presentation tab: dark stage, slide scaled from 1280x720, chapters list, caption bar */
+.phost{margin-top:12px;background:var(--bg,#f4f7f4)}
+.pwrap{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px;align-items:start}
+.phost.pwide .pwrap{grid-template-columns:minmax(0,1fr)}.phost.pwide .pside{display:none}
+.pmain{background:#14181c;border-radius:14px;padding:14px;color:#e8eef0;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.pframe{position:relative;width:100%;overflow:hidden;border-radius:8px;background:#fff;aspect-ratio:16/9}
+.pslot{width:1280px;height:720px;transform-origin:top left;position:absolute;left:0;top:0}
+.pslot .slide{width:1280px;height:720px;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;padding:34px 44px 56px;gap:10px}
+.pframe{color:#1c2a21}.pslot .slide>h3{font-size:34px}
+.pslot .slide .sbody{gap:18px}.pslot .slide .sbox{font-size:20px;padding:12px 16px}.pslot .slide .sbox ul{padding-left:22px}.pslot .slide .sbox li{margin-bottom:6px}
+.pslot .slide table.t{font-size:15px}.pslot .slide table.t th,.pslot .slide table.t td{padding:4px 8px}.pslot .slide .chart text{font-size:11px}
+.pslot .slide .slogo{height:38px}.pslot .slide .sfoot{font-size:13px}.pslot .slide .sno{font-size:14px}
+.pslot .slide .note{font-size:15px}
+.pcover{align-items:flex-start;justify-content:center;padding-left:90px!important;gap:14px!important}.pcover .plogo{height:70px;width:auto;align-self:flex-start;background:#fff;padding:8px 14px;border-radius:8px}
+.pcover .pbig{font-size:64px;font-weight:700;color:#fff;line-height:1.1}.pcover .psub{font-size:34px;font-weight:600}.pcover .psub2{font-size:22px;opacity:.85}.pcover .ptag{font-size:20px;letter-spacing:.14em;text-transform:uppercase;opacity:.8}
+.pcap2{min-height:54px;margin-top:10px;padding:10px 14px;background:#20262c;border-radius:8px;font-size:clamp(14px,1.5vw,19px);line-height:1.4;text-align:center;color:#f3f7f8}
+.pbar{height:5px;background:#2b333a;border-radius:3px;margin:12px 0 8px;overflow:hidden}.pfill{height:100%;background:linear-gradient(90deg,#3fbf6b,#8fdcff);transition:width .3s}
+.pctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pctl .sp{flex:1}
+.pctl select{background:#20262c;color:#e8eef0;border:1px solid #39434b;border-radius:6px;padding:6px 8px;max-width:180px}
+.pbtn{background:#20262c;color:#fff;border:1px solid #39434b;border-radius:50%;width:38px;height:38px;font-size:16px;cursor:pointer;display:grid;place-items:center}.pbtn:hover{background:#2c353d}
+.pbtn.pplay{width:48px;height:48px;background:#fff;color:#14181c;font-size:19px}
+.pcount{font-size:13px;opacity:.75;min-width:54px}.pck{font-size:13px;display:flex;gap:4px;align-items:center;cursor:pointer}
+.phint{font-size:12px;opacity:.55;margin-top:8px}
+.pside{background:#fff;border:1px solid #d5dfd6;border-radius:12px;padding:10px;max-height:78vh;overflow:auto}.pside h4{margin:2px 4px 8px;font-size:13px;color:#5b6b60;text-transform:uppercase;letter-spacing:.06em}
+.pch{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:0;background:none;padding:8px;border-radius:8px;cursor:pointer;font-size:13px;color:inherit}.pch:hover{background:#eef4ef}.pch.on{background:#dff3e5;font-weight:600}
+.pch .pn{flex:none;width:22px;height:22px;border-radius:50%;background:#e4ece6;display:grid;place-items:center;font-size:11px}.pch.on .pn{background:var(--vf-green,#0e812e);color:#fff}
+.phost.pfull{background:#14181c;padding:2vh 2vw;display:flex;align-items:center;justify-content:center;margin:0;width:100vw;height:100vh;overflow:auto}
+.phost.pfull .pwrap{grid-template-columns:minmax(0,1fr);width:100%}.phost.pfull .pside{display:none}.phost.pfull .pmain{box-shadow:none;background:#14181c;max-width:min(100%,calc((100vh - 170px) * 16 / 9));margin:0 auto}
+@media (max-width:900px){.pwrap{grid-template-columns:minmax(0,1fr)}.pside{max-height:none}.pctl select{max-width:130px}}
