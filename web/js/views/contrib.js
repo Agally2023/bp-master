@@ -1,11 +1,11 @@
 // Contribution tab: how much the weekly Best Practice audits add to the company targets, for a day, week, month or year.
-import { h, clear } from '../util.js?v=202612090913';
-import { barChart } from '../charts.js?v=202612090913';
-import { WEIGHTS, AUDITS, stars, loadCfg, saveCfg } from '../kpi.js?v=202612090913';
-import { S } from '../state.js?v=202612090913';
-import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612090913';
-import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612090913';
-import { SOPS } from '../sops-data.js?v=202612090913';
+import { h, clear } from '../util.js?v=202612090928';
+import { barChart } from '../charts.js?v=202612090928';
+import { WEIGHTS, AUDITS, stars, loadCfg, saveCfg } from '../kpi.js?v=202612090928';
+import { S } from '../state.js?v=202612090928';
+import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612090928';
+import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612090928';
+import { SOPS } from '../sops-data.js?v=202612090928';
 const N = v => v == null ? '–' : Math.round(v).toLocaleString('en-GB'), P = (v, d = 0) => v == null ? '–' : v.toFixed(d) + '%';
 // Audits that have no SOP in the SOPs list yet but are on the weekly plan: the target each one protects (set from what the audit checks; edit here if the team sees it differently).
 const EXTRA = { workstation_audits: ['hatch'], bottom_rope_audits: ['eggs', 'pond'], hapa_exchanges: ['eggs'], hapa_cov_unaerated: ['eggs'], hapa_cov_aerated: ['eggs'], hapa_stocked: ['eggs'], salt_bath: ['lake', 'nursery'], pond_feeding: ['nursery', 'lake'], egg_separation_ratings: ['hatch'], egg_volumetric_jars: ['hatch', 'eggs'], day3_recounts: ['pond', 'nursery'], hapa_wash_dispatch: ['eggs'], dirty_hapas: ['hatch'] };
@@ -88,7 +88,7 @@ export async function render({ view }) {
     // week grid heatmap of the last 12 weeks
     const wks = periods('week', T), cell = (r, fut) => h('td', { class: fut || r == null ? '' : r >= 1 ? 'good' : 'poor', style: 'text-align:center;min-width:2.2em;font-size:11px' }, fut || r == null ? '' : r >= 1 ? '✔' : Math.round(r * 100) + '%');
     body.append(h('div', { class: 'card' }, h('h3', {}, 'Planned audit days done each week (last 12 weeks)'), h('p', { class: 'muted' }, '✔ = every planned day done. A percentage = share of the planned days that were done. A column that is all ✔ is a week of 100% compliance.'),
-      h('div', { class: 'tw', style: 'max-height:none' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, h('th', {}, 'Audit'), ...wks.map(w => h('th', { style: 'font-size:11px' }, w.label.slice(-3))))),
+      h('div', { class: 'tw', style: 'max-height:none' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, h('th', {}, 'Audit'), ...wks.map(w => h('th', { style: 'font-size:11px' }, w.short)))),
         h('tbody', {}, ...M.act.map(k => h('tr', {}, h('th', {}, M.label(k)), ...wks.map(w => { const cc = M.compliance(w); return cell(cc.pe[k] ? cc.per[k] / cc.pe[k] : null, w.s > T); }))), h('tr', {}, h('th', {}, 'Compliance'), ...wks.map(w => { const cc = M.compliance(w); return h('td', { style: 'text-align:center;font-weight:700' }, cc.pct == null ? '' : cc.pct.toFixed(0) + '%'); })))))));
     // trend charts for the selected mode
     const cs = ps.map(x => M.compliance(x)), ts = ps.map(x => { const t = M.target(x, 'lake'), ac = M.actual(x).lake; return t && ac != null ? ac / t * 100 : null; });

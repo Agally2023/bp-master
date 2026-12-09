@@ -1,8 +1,8 @@
 // 3D analyses in the style of MATLAB: quadratic response surfaces (fitlm 'quadratic'), a two-way mesh with ANOVA shares, and descriptive meshes.
 // Pure maths + the .m script writer; the drawing is in views/matlab.js.
-import { holt } from './forecast.js?v=202612090913';
-import { weekly } from './weekly.js?v=202612090913';
-import { S, ensure } from './state.js?v=202612090913';
+import { holt } from './forecast.js?v=202612090928';
+import { weekly } from './weekly.js?v=202612090928';
+import { S, ensure } from './state.js?v=202612090928';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 const sdv = a => { const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / Math.max(1, a.length - 1)); };
@@ -106,7 +106,7 @@ export async function run(a) {
     for (let it = 0; it < 25; it++) { for (const p of ponds) { const c = R.filter(r => r.p === p); A[p] = mean(c.map(r => r.z - mu - B[r.y * 100 + r.w])); } for (const w of weeks) { const c = R.filter(r => r.y * 100 + r.w === w); B[w] = mean(c.map(r => r.z - mu - A[r.p])); } }
     let sse = 0; R.forEach(r => { sse += (r.z - mu - A[r.p] - B[r.y * 100 + r.w]) ** 2; }); const rt = 1 - sse / sst;
     const pm = ponds.map(p => [p, mean(R.filter(r => r.p === p).map(r => r.z))]).sort((x, y) => y[1] - x[1]), wm = weeks.map(w => [w, mean(R.filter(r => r.y * 100 + r.w === w).map(r => r.z))]).sort((x, y) => y[1] - x[1]);
-    const lab = w => `${Math.floor(w / 100)}-W${w % 100}`, out = [], gzFill = gz.map((row, j) => row.map((v, i) => v ?? Math.max(0, Math.min(100, mu + A[ponds[j]] + B[weeks[i]])))), pts = { x: [], y: [], z: [] };
+    const lab = w => String(w % 100), out = [], gzFill = gz.map((row, j) => row.map((v, i) => v ?? Math.max(0, Math.min(100, mu + A[ponds[j]] + B[weeks[i]])))), pts = { x: [], y: [], z: [] };
     gz.forEach((row, j) => row.forEach((v, i) => { if (v != null) { pts.x.push(i); pts.y.push(j); pts.z.push(v); } }));
     out.push(`${R.length.toLocaleString()} transfers, ${ponds.length} ponds, ${weeks.length} weeks. Average survival ${fmt(mz)}%.`);
     out.push(`Pond alone explains ${(rp * 100).toFixed(0)}% of the variation, week alone ${(rw * 100).toFixed(0)}%, and pond plus week together ${(rt * 100).toFixed(0)}%.`);
@@ -118,7 +118,7 @@ export async function run(a) {
   const rows = a.get(S.data); if (rows.length < 5) return { a, n: rows.length, short: true };
   const weeks = [...new Set(rows.map(r => r.y * 100 + r.w))].sort((x, y) => x - y).slice(-40), W = rows.filter(r => weeks.includes(r.y * 100 + r.w));
   const sizes = [...new Set(W.map(r => r.s))].sort((x, y) => parseInt(x) - parseInt(y)), gz = sizes.map(s => weeks.map(w => W.filter(r => r.s === s && r.y * 100 + r.w === w).reduce((t, r) => t + r.z, 0)));
-  const tot = gz.map(r => r.reduce((x, y) => x + y, 0)), all = tot.reduce((x, y) => x + y, 0), wk = weeks.map((w, i) => [w, gz.reduce((t, r) => t + r[i], 0)]), pk = [...wk].sort((x, y) => y[1] - x[1])[0], lab = w => `${Math.floor(w / 100)}-W${w % 100}`, cost = W.reduce((t, r) => t + (r.c || 0), 0), top = sizes.map((s, i) => [s, tot[i]]).sort((x, y) => y[1] - x[1])[0];
+  const tot = gz.map(r => r.reduce((x, y) => x + y, 0)), all = tot.reduce((x, y) => x + y, 0), wk = weeks.map((w, i) => [w, gz.reduce((t, r) => t + r[i], 0)]), pk = [...wk].sort((x, y) => y[1] - x[1])[0], lab = w => String(w % 100), cost = W.reduce((t, r) => t + (r.c || 0), 0), top = sizes.map((s, i) => [s, tot[i]]).sort((x, y) => y[1] - x[1])[0];
   const out = [`${all.toLocaleString()} hapas washed over ${weeks.length} weeks, about ${fmt(all / weeks.length)} per week.`, `Busiest week: ${lab(pk[0])} with ${pk[1].toLocaleString()} hapas.`, `Largest workload by size: ${top[0]} (${top[1].toLocaleString()} hapas, ${(top[1] / all * 100).toFixed(0)}% of all washed).`, `Amount paid for washing in this period: KES ${Math.round(cost).toLocaleString()}.`];
   return { a, n: W.length, sizes, weeks, gz, xlab: weeks.map(lab), results: out, W, tot, all, wk, cost, top };
 }
