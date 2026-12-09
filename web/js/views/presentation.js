@@ -202,5 +202,7 @@ export async function render({ view }) {
   sel.onchange = open;
   body.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, 'Presentation'), h('span', { class: 'sp' }), sel, status),
     h('p', { class: 'muted' }, 'Approved weekly reports, shown slide by slide with a spoken walk-through. Press play for the narration, use Expand for a larger screen or Full screen for landscape presenting.')), stageHost);
+  const vids = h('div', { style: 'margin-top:16px' }); body.append(vids);   // the MP4 maker and the made videos live on this tab too
+  import('./videos.js?v=202612091943').then(m => m.render({ view: vids })).catch(e => { console.error(e); vids.append(h('div', { class: 'note stale' }, 'Videos could not be loaded: ' + e.message)); });
   await open();
 }
