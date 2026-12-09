@@ -1,7 +1,7 @@
-import { h, pct } from '../util.js?v=202612090947';
-import { lineChart, barChart } from '../charts.js?v=202612090947';
-import { table, kpi, card, noData } from './common.js?v=202612090947';
-import * as A from '../analytics.js?v=202612090947';
+import { h, pct } from '../util.js?v=202612091020';
+import { lineChart, barChart } from '../charts.js?v=202612091020';
+import { table, kpi, card, noData } from './common.js?v=202612091020';
+import * as A from '../analytics.js?v=202612091020';
 // Blocks shared by the dashboard and the report preview.
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const has = a => (a || []).some(v => v != null);
