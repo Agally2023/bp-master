@@ -1,7 +1,7 @@
 // Presentation tab: the approved weekly reports shown as a slide show on screen, with a spoken (text-to-speech) walk-through in the style of a NotebookLM overview.
-import { h, clear, toast, weekRange, fmtDate } from '../util.js?v=202612091943';
-import { db } from '../db.js?v=202612091943';
-import { serviceOn, VOICES, voiceUrl, canRecord, startRecording, saveComment, loadComments } from '../media.js?v=202612091943';
+import { h, clear, toast, weekRange, fmtDate } from '../util.js?v=202612091948';
+import { db } from '../db.js?v=202612091948';
+import { serviceOn, VOICES, voiceUrl, canRecord, startRecording, saveComment, loadComments } from '../media.js?v=202612091948';
 
 const LS = { get: k => { try { return localStorage.getItem('bpm.pres.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bpm.pres.' + k, v); } catch { } } };
 const TTS = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
@@ -143,7 +143,7 @@ function player(deck, host) {
   }
   loadVoices(); if (TTS) { speechSynthesis.addEventListener?.('voiceschanged', loadVoices); }
   function testVoice() {
-    if (voiceName.startsWith('srv:') && serviceOn()) { voiceUrl('Hello, this is the Victory Farms report voice. If you can hear me, the narration is working.', voiceName.slice(4), rate).then(u => { const a = new Audio(u); curAudio = a; return a.play(); }).catch(e => toast('The natural voice could not play: ' + (e.message || 'blocked') + '. Check the volume, or pick a Device voice.', true)); return; }
+    if (voiceName.startsWith('srv:') && serviceOn()) { voiceUrl('Hello, this is the Victory Farms report voice. If you can hear me, the narration is working.', voiceName.slice(4), rate).then(u => { const a = new Audio(u); curAudio = a; return a.play(); }).catch(e => { toast('The natural voice could not play (' + (e.message || 'blocked') + '). Playing the device voice instead.', true); voiceName = ''; loadVoices(); if (TTS) { const u = new SpeechSynthesisUtterance('Hello, this is the device voice.'); const v = pickVoice(voices, ''); if (v) { u.voice = v; u.lang = v.lang; } speechSynthesis.speak(u); } }); return; }
     if (!TTS) return toast('This browser cannot speak', true);
     speechSynthesis.cancel(); loadVoices(); const u = new SpeechSynthesisUtterance('Hello, this is the Victory Farms report voice. If you can hear me, the narration is working.'), v = pickVoice(voices, voiceName); if (v) { u.voice = v; u.lang = v.lang; } u.rate = rate;
     let started = false; u.onstart = () => { started = true; }; u.onerror = e => toast('The voice could not play: ' + (e.error || 'error') + '. Check the browser sound permission.', true);
@@ -186,7 +186,7 @@ function player(deck, host) {
 
 export async function render({ view }) {
   stopCurrent?.();
-  const { deckFor } = await import('./reports.js?v=202612091943');
+  const { deckFor } = await import('./reports.js?v=202612091948');
   const body = h('div', {}); view.append(body);
   window.addEventListener('hashchange', function once() { if (!/#\/present/.test(location.hash)) { stopCurrent?.(); window.removeEventListener('hashchange', once); } });
   let list = []; try { list = await db.approvedReports(); } catch (e) { console.error(e); }
@@ -203,6 +203,6 @@ export async function render({ view }) {
   body.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, 'Presentation'), h('span', { class: 'sp' }), sel, status),
     h('p', { class: 'muted' }, 'Approved weekly reports, shown slide by slide with a spoken walk-through. Press play for the narration, use Expand for a larger screen or Full screen for landscape presenting.')), stageHost);
   const vids = h('div', { style: 'margin-top:16px' }); body.append(vids);   // the MP4 maker and the made videos live on this tab too
-  import('./videos.js?v=202612091943').then(m => m.render({ view: vids })).catch(e => { console.error(e); vids.append(h('div', { class: 'note stale' }, 'Videos could not be loaded: ' + e.message)); });
+  import('./videos.js?v=202612091948').then(m => m.render({ view: vids })).catch(e => { console.error(e); vids.append(h('div', { class: 'note stale' }, 'Videos could not be loaded: ' + e.message)); });
   await open();
 }

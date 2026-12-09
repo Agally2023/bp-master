@@ -30,7 +30,10 @@ def tts(text, voice=None, rate=1.0, out=None):
         import edge_tts
         async def go(): await edge_tts.Communicate(text, voice, rate=f'{pct:+d}%').save(out)
         asyncio.run(asyncio.wait_for(go(), 45))
-        if os.path.getsize(out) > 500: return out
+        if os.path.getsize(out) > 500:
+            head = open(out, 'rb').read(3)
+            if head[:3] == b'ID3' or (head[0] == 0xFF and head[1] & 0xE0 == 0xE0): return out
+            fixed = out + '.fix.mp3'; run(['ffmpeg', '-y', '-i', out, '-codec:a', 'libmp3lame', '-q:a', '4', fixed]); os.replace(fixed, out); return out   # whatever the voice service sent, hand back a real MP3
     except ImportError: pass
     except Exception as e: print('edge-tts failed:', repr(e)[:200])
     if shutil.which('espeak-ng'):       # robotic, but the video still has a voice if the online voices cannot be reached

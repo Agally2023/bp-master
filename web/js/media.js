@@ -1,6 +1,6 @@
 // Voice for the Presentation tab (natural voices from the report service), voice comments recorded on a slide, and the MP4 video service.
-import { db } from './db.js?v=202612091943';
-import { toast } from './util.js?v=202612091943';
+import { db } from './db.js?v=202612091948';
+import { toast } from './util.js?v=202612091948';
 
 const CFG = window.BPM_CONFIG || {};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -31,7 +31,9 @@ export async function voiceUrl(text, voice, rate) {
   const p = (async () => {
     const r = await svc('/tts', { body: { text, voice, rate }, tries: [0, 5000, 12000, 20000, 30000] });
     if (!r.ok) { let m = r.statusText; try { m = (await r.json()).error || m; } catch { } throw new Error(m); }
-    return URL.createObjectURL(await r.blob());
+    const buf = await r.arrayBuffer(), u8 = new Uint8Array(buf), mp3 = (u8[0] === 0x49 && u8[1] === 0x44 && u8[2] === 0x33) || (u8[0] === 0xFF && (u8[1] & 0xE0) === 0xE0);
+    if (!mp3) throw new Error(`the service sent ${buf.byteLength} bytes of "${r.headers.get('content-type') || 'unknown'}", not speech audio`);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/mpeg' }));   // always typed audio/mpeg: some phones refuse an untyped blob
   })();
   cache.set(k, p); p.catch(() => cache.delete(k)); return p;
 }
