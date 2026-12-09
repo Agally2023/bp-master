@@ -61,20 +61,27 @@ function player(deck, host) {
   const rateSel = h('select', { 'aria-label': 'Speaking speed', title: 'Speaking speed', onchange: () => { rate = +rateSel.value; LS.set('rate', rate); if (playing) speak(); } }, [[0.85, 'Slower'], [1, 'Normal pace'], [1.15, 'Brisk'], [1.3, 'Fast']].map(([v, l]) => h('option', { value: v, selected: v === rate }, l)));
   const voiceSel = h('select', { 'aria-label': 'Voice', title: 'Voice', onchange: () => { voiceName = voiceSel.value; LS.set('voice', voiceName); if (playing) speak(); } });
   const autoCk = h('input', { type: 'checkbox', checked: auto, onchange: () => { auto = autoCk.checked; LS.set('auto', auto ? '1' : '0'); } });
-  const capCk = h('input', { type: 'checkbox', checked: caps, onchange: () => { caps = capCk.checked; LS.set('caps', caps ? '1' : '0'); cap.hidden = !caps; } });
-  const testBtn = h('button', { class: 'pbtn wide', type: 'button', title: 'Play a short test sentence to check the sound', onclick: () => testVoice() }, '🔊 Test voice'), expBtn = btn('⤢', 'Expand the screen', () => host.classList.toggle('pwide') || fit(), 'pexp'), fsBtn = btn('⛶', 'Full screen, landscape (F)', () => fullscreen(), 'pfs');
-  const controls = h('div', { class: 'pctl' }, prevBtn, playBtn, nextBtn, count, h('span', { class: 'sp' }), TTS ? [h('label', { class: 'pck' }, autoCk, ' Auto-advance'), h('label', { class: 'pck' }, capCk, ' Captions'), voiceSel, rateSel, testBtn] : h('span', { class: 'muted' }, 'This browser has no speech voice; slides advance on a timer.'), expBtn, fsBtn);
+  const capCk = h('input', { type: 'checkbox', checked: caps, onchange: () => { caps = capCk.checked; LS.set('caps', caps ? '1' : '0'); cap.hidden = !caps; ccBtn.classList.toggle('off', !caps); } });
+  const ccBtn = btn('CC', 'Captions on or off (C)', () => { capCk.checked = !capCk.checked; capCk.onchange(); }, 'wide'), testBtn = h('button', { class: 'pbtn wide', type: 'button', title: 'Play a short test sentence to check the sound', onclick: () => testVoice() }, '🔊 Test voice'), expBtn = btn('⤢', 'Expand the screen', () => host.classList.toggle('pwide') || fit(), 'pexp'), fsBtn = btn('⛶', 'Full screen, landscape (F)', () => fullscreen(), 'pfs');
+  const controls = h('div', { class: 'pctl' }, prevBtn, playBtn, nextBtn, ccBtn, count, h('span', { class: 'sp' }), TTS ? [h('label', { class: 'pck' }, autoCk, ' Auto-advance'), h('label', { class: 'pck' }, capCk, ' Captions'), voiceSel, rateSel, testBtn] : h('span', { class: 'muted' }, 'This browser has no speech voice; slides advance on a timer.'), expBtn, fsBtn);
   const hint = h('div', { class: 'phint' }, 'Space: play or pause · ← → change slide · F: full screen · Esc: exit');
   host.append(h('div', { class: 'pwrap' }, h('div', { class: 'pmain' }, stage, bar, controls, hint), h('aside', { class: 'pside' }, h('h4', {}, 'Slides'), list)));
-  cap.hidden = !caps;
+  cap.hidden = !caps; ccBtn.classList.toggle('off', !caps);
 
   slides.forEach((s, i) => list.append(h('button', { class: 'pch', type: 'button', onclick: () => go(i, true) }, h('span', { class: 'pn' }, i + 1), h('span', {}, s.cover ? `Week ${w} overview` : s.title))));
 
+  function setCap(text, charIdx) {   // caption strip: the sentence being spoken, with the current word highlighted
+    cap.textContent = '';
+    if (charIdx == null || charIdx < 0) { cap.textContent = text; return; }
+    const m = /\S+/g; let hit = null, x; while ((x = m.exec(text))) { if (charIdx >= x.index && charIdx < x.index + x[0].length) { hit = x; break; } }
+    if (!hit) { cap.textContent = text; return; }
+    cap.append(text.slice(0, hit.index), h('mark', {}, hit[0]), text.slice(hit.index + hit[0].length));
+  }
   function fit() { const k = frame.clientWidth / 1280; slot.style.transform = `scale(${k})`; frame.style.height = (720 * k) + 'px'; }
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null; ro?.observe(frame);
   function show() {
     const s = slides[idx]; slot.replaceChildren(s.node); fit();
-    fill.style.width = ((idx + 1) / n * 100) + '%'; count.textContent = `${idx + 1} / ${n}`; cap.textContent = '';
+    fill.style.width = ((idx + 1) / n * 100) + '%'; count.textContent = `${idx + 1} / ${n}`; setCap(s.script[0]?.text || '', null);
     [...list.children].forEach((b, i) => { b.classList.toggle('on', i === idx); if (i === idx) b.scrollIntoView?.({ block: 'nearest' }); });
   }
   function go(i, user) { if (i < 0 || i >= n) { if (i >= n) { setPlaying(false); } return; } cancelSpeech(); idx = i; lineNo = 0; show(); if (playing) speak(); else if (user) { /* stays paused */ } }
@@ -88,13 +95,14 @@ function player(deck, host) {
     const step = () => {
       if (my !== tok) return;
       if (lineNo >= s.script.length) { lineNo = s.script.length; timer = setTimeout(() => { if (my === tok) next(); }, TTS ? 900 : 0); return; }
-      const line = s.script[lineNo]; cap.textContent = line.text;
+      const line = s.script[lineNo]; setCap(line.text, null);
       if (!TTS) { timer = setTimeout(() => { if (my !== tok) return; lineNo++; step(); }, Math.max(3500, line.text.length * 70)); return; }
       const u = new SpeechSynthesisUtterance(line.say); if (voice) { u.voice = voice; u.lang = voice.lang; }
       u.rate = Math.max(0.5, Math.min(2, rate * (line.lead ? 0.96 : 1))); u.pitch = line.lead ? 1.06 : 1; u.volume = 1;
       let moved = false, heard = false; if (!silentWarned) setTimeout(() => { if (my === tok && !heard && !moved && !silentWarned) { silentWarned = true; toast('The voice has not started. Use the Test voice button, check the volume and that the tab is not muted.', true); } }, 3500);
       const done = () => { if (moved || my !== tok) return; moved = true; lineNo++; timer = setTimeout(step, line.lead ? 380 : 240); };   // short breath between sentences
       u.onstart = () => { heard = true; };
+      u.onboundary = e => { if (e.name && e.name !== 'word') return; const spoken = line.say.slice(0, e.charIndex).split(/\s+/).filter(Boolean).length, ws = line.text.split(/\s+/).filter(Boolean).length, tot = line.say.split(/\s+/).filter(Boolean).length || 1, k = Math.min(ws - 1, Math.round(spoken * ws / tot)); let pos = 0; line.text.split(/(\s+)/).some((t, i) => { if (!t.trim()) { pos += t.length; return false; } if (k-- <= 0) return true; pos += t.length; return false; }); setCap(line.text, pos); };
       u.onend = done; u.onerror = e => { if (e.error === 'canceled' || e.error === 'interrupted') return; done(); };
       window.__bpmUtt = u; speechSynthesis.resume(); speechSynthesis.speak(u);   // keep a reference: a garbage-collected utterance never ends
       // some browsers drop the end event; a watchdog moves on when the sentence should long have finished
