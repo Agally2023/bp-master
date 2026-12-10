@@ -1,7 +1,7 @@
 // Automatic SharePoint sync from the browser. The person signs in with their own Microsoft account once (OAuth code + PKCE, read-only Files.Read.All);
 // afterwards the app renews its access silently, lists the Quality Control folder in SharePoint, downloads the workbooks that changed and loads their new rows
 // with the module markers of the registry. No folder to pick, no file to upload. Needs the one-time Entra app registration (see supabase/SYNC_SETUP.md, Option C).
-import { ingest, sha256Hex } from './folder-sync.js?v=202612100831';
+import { ingest, sha256Hex, wanted, alreadyLoaded, logAdd } from './folder-sync.js?v=202612100833';
 export const DEFAULT_FOLDER = 'https://victoryfarmsltd.sharepoint.com/sites/AquaData/Shared%20Documents/Aqua%20Quality%20Control';
 const SCOPE = 'Files.Read.All offline_access';
 const k = n => 'bpm-ms-' + n, get = n => { try { return localStorage.getItem(k(n)); } catch { return null; } }, set = (n, v) => { try { v == null ? localStorage.removeItem(k(n)) : localStorage.setItem(k(n), v); } catch { } };
@@ -58,6 +58,7 @@ export async function syncSharePoint(onProgress = () => { }, interactive = false
   const token = await accessToken(interactive), seen = seenGet(), out = { files: 0, imported: [], problems: [], unchanged: 0 };
   const root = await g('/shares/u!' + b64u(new TextEncoder().encode(cfg().folder)) + '/driveItem', token);
   for await (const it of walk(root.parentReference?.driveId || root.id, root.id, token)) {
+    if (!wanted(it.name)) continue;
     if (it.size > 60e6) { out.problems.push(`${it.name}: over 60 MB, import it from Data entry`); continue; }
     const sig = it.lastModifiedDateTime + ':' + it.size; if (seen[it.id]?.sig === sig) { out.unchanged++; continue; }
     out.files++; onProgress(`Reading ${it.name}…`);
@@ -65,8 +66,9 @@ export async function syncSharePoint(onProgress = () => { }, interactive = false
       const url = it['@microsoft.graph.downloadUrl']; const r = await fetch(url || `https://graph.microsoft.com/v1.0/drives/${it.parentReference.driveId}/items/${it.id}/content`, url ? {} : { headers: { Authorization: 'Bearer ' + token } });
       if (!r.ok) throw new Error('download blocked (' + r.status + '); a sensitivity label may stop app access');
       const buf = await r.arrayBuffer(), hash = await sha256Hex(buf);
-      if (seen[it.id]?.hash !== hash) await ingest(it.name, buf, hash, out, onProgress);
-      else out.unchanged++;
+      if (seen[it.id]?.hash === hash) out.unchanged++;
+      else if (await alreadyLoaded(hash)) { out.unchanged++; logAdd(it.name, 'other-device', 0, 'Already loaded'); }
+      else { const n0 = out.imported.length; await ingest(it.name, buf, hash, out, onProgress); logAdd(it.name, 'loaded', out.imported.slice(n0).reduce((a, x) => a + x.rows, 0)); }
       seen[it.id] = { sig, hash }; localStorage.setItem('bpm-ms-seen', JSON.stringify(seen));
     } catch (e) { out.problems.push(`${it.name}: ${e.message}`); }
   }

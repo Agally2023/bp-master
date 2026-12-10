@@ -1,14 +1,14 @@
-import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612100831';
-import { S, ensure, invalidate, modByKey } from '../state.js?v=202612100831';
-import { db } from '../db.js?v=202612100831';
-import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612100831';
-import { importPanel, batchesPanel } from './import.js?v=202612100831';
-import { table } from './common.js?v=202612100831';
-import { zipLib } from '../xlsx.js?v=202612100831';
-import * as FS from '../folder-sync.js?v=202612100831';
-import * as GS from '../graph-sync.js?v=202612100831';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612100831';
-import { download } from '../util.js?v=202612100831';
+import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612100833';
+import { S, ensure, invalidate, modByKey } from '../state.js?v=202612100833';
+import { db } from '../db.js?v=202612100833';
+import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612100833';
+import { importPanel, batchesPanel } from './import.js?v=202612100833';
+import { table } from './common.js?v=202612100833';
+import { zipLib } from '../xlsx.js?v=202612100833';
+import * as FS from '../folder-sync.js?v=202612100833';
+import * as GS from '../graph-sync.js?v=202612100833';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612100833';
+import { download } from '../util.js?v=202612100833';
 
 const GROUPS = ['Incubation', 'Eggs', 'Fry', 'Nursery', 'Broodstock', 'Production'];
 let current = 'ALL', tab = 'form';
@@ -184,8 +184,17 @@ async function pickAndPush(onProgress = () => { }) {
   const out = { files: 0, imported: [], problems: [], unchanged: 0 };
   for (const f of files) {
     if (f.size > 60e6) { out.problems.push(`${f.name}: over 60 MB`); continue; }
-    try { onProgress(`Reading ${f.name}…`); const buf = await f.arrayBuffer(), hash = await FS.sha256Hex(buf); out.files++; const n = out.imported.length; await FS.ingest(f.name, buf, hash, out, onProgress); if (out.imported.length === n) out.problems.push(`${f.name}: no sheet in it matched a known audit format (or the file is protected by a sensitivity label: save a copy without the label)`); }
-    catch (e) { out.problems.push(`${f.name}: ${e.message}`); }
+    if (!FS.wanted(f.name)) { out.unchanged++; continue; }   // "marked files only" is on and this file has no BPM_ marker
+    const sig = f.name + ':' + f.size + ':' + f.lastModified, seenK = 'bpm.sync.seen'; let seen = {}; try { seen = JSON.parse(localStorage.getItem(seenK) || '{}'); } catch { }
+    if (seen[sig] && !S.syncForce) { out.unchanged++; continue; }   // same file picked again from the phone folder: already read
+    try {
+      onProgress(`Reading ${f.name}…`); const buf = await f.arrayBuffer(), hash = await FS.sha256Hex(buf); out.files++;
+      if (await FS.alreadyLoaded(hash)) { out.unchanged++; FS.logAdd(f.name, 'other-device', 0, 'Already loaded (this or another device)'); seen[sig] = 1; try { localStorage.setItem(seenK, JSON.stringify(seen)); } catch { } continue; }
+      const n = out.imported.length; await FS.ingest(f.name, buf, hash, out, onProgress);
+      if (out.imported.length === n) { out.problems.push(`${f.name}: no sheet in it matched a known audit format (or the file is protected by a sensitivity label: save a copy without the label)`); FS.logAdd(f.name, 'review', 0, 'No known sheet format'); }
+      else { FS.logAdd(f.name, 'loaded', out.imported.slice(n).reduce((a, x) => a + x.rows, 0)); seen[sig] = 1; try { localStorage.setItem(seenK, JSON.stringify(seen)); } catch { } }
+    }
+    catch (e) { out.problems.push(`${f.name}: ${e.message}`); FS.logAdd(f.name, 'failed', 0, e.message); }
   }
   return out;
 }
@@ -225,6 +234,7 @@ function syncSetup(done) {
       h('li', {}, 'Redirect URI: platform "Single-page application", value: ', h('b', {}, GS.redirectUri())),
       h('li', {}, 'API permissions > Add > Microsoft Graph > Delegated > Files.Read.All. Press Grant consent if offered.'),
       h('li', {}, 'Copy the Application (client) ID and Directory (tenant) ID below.')),
+    markPanel(),
     h('label', {}, 'Client ID'), client, h('label', {}, 'Tenant ID'), tenant, h('label', {}, 'SharePoint folder to read'), folder,
     h('div', { class: 'row', style: 'margin-top:14px;gap:8px' },
       h('button', { class: 'btn', type: 'button', onclick: () => { GS.saveCfg({ client: client.value, tenant: tenant.value, folder: folder.value }); toast(client.value.trim() ? 'Saved. Press Sync: a Microsoft sign-in opens once.' : 'Microsoft sync turned off'); d.close(); done?.(); } }, 'Save'),
@@ -232,6 +242,18 @@ function syncSetup(done) {
       GS.signedIn() ? h('button', { class: 'btn sec', type: 'button', onclick: () => { GS.signOut(); toast('Signed out of Microsoft'); d.close(); } }, 'Sign out') : null,
       h('button', { class: 'btn sec', type: 'button', onclick: () => d.close() }, 'Close')));
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal();
+}
+// Markers and sync log: the same rules on the PC (folder) and the phone (file chooser).
+function markPanel() {
+  const ST = { loaded: '✓ loaded', unchanged: '= unchanged', 'other-device': '✓ done on another device', review: '⚠ needs review', failed: '✗ failed', skipped: '– skipped' };
+  const ck = h('input', { type: 'checkbox', checked: FS.markedOnly(), onchange: () => { FS.setMarkedOnly(ck.checked); toast(ck.checked ? 'Only files named BPM_… will sync' : 'All Excel files will sync'); } });
+  const log = FS.syncLog(), ex = FS.markName('hatchery', new Date().getFullYear(), 1);
+  return h('details', { open: true, style: 'margin:10px 0;padding:8px 10px;background:#F3F8F3;border-radius:8px' },
+    h('summary', { style: 'font-weight:700;cursor:pointer' }, 'File markers and sync log (phone and PC)'),
+    h('p', { class: 'muted', style: 'margin:.4rem 0' }, 'Name a file with the marker ', h('b', {}, 'BPM_'), ' at the start, e.g. ', h('b', {}, ex), '. Phone and PC then recognise it the same way. Each file also carries a content fingerprint: once one device has loaded it, the other skips it.'),
+    h('label', { class: 'row', style: 'gap:.4rem;align-items:center' }, ck, 'Only sync files that carry the BPM_ marker'),
+    log.length ? h('div', { style: 'max-height:180px;overflow:auto;margin-top:8px;font-size:.85em' }, log.map(x => h('div', { style: 'display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid #e3ece3;padding:2px 0' },
+      h('span', {}, (x.marked ? '🏷 ' : '') + x.name), h('span', { class: 'muted' }, `${ST[x.state] || x.state}${x.rows ? ' · ' + x.rows.toLocaleString() + ' rows' : ''} · ${new Date(x.t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`)))) : h('p', { class: 'muted', style: 'margin:.4rem 0' }, 'No files synced yet.'));
 }
 function drawAfterSync() { document.dispatchEvent(new CustomEvent('bpm-data-changed')); }
 
@@ -246,7 +268,7 @@ function exportBtn(mods, name, label) {
     try {
       const JSZip = await zipLib(); const logo = await fetch('assets/vf-xlsx-logo.jpg').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
       if (mods[0].key === 'egg_volumetric_jars' && mods[1]?._tab) {     // laid out exactly like the parent workbook (VF Egg Collection Monitoring Data)
-        const { buildEggParentXlsx } = await import('../eggparent.js?v=202612100831');
+        const { buildEggParentXlsx } = await import('../eggparent.js?v=202612100833');
         const blob = await buildEggParentXlsx(JSZip, mods[0], await db.load(mods[0].key), mods[1], await db.load(mods[1].key), logo);
         download(`Egg_Volumetric_Data_${todayIso()}.xlsx`, blob); await db.audit('export', 'excel', name); return;
       }

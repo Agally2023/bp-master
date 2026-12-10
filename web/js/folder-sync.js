@@ -1,10 +1,10 @@
 // Folder sync: the person picks the OneDrive-synced SharePoint folder once. Sync then reads every Excel workbook in it (sub-folders included),
 // recognises each sheet by the markers in the module registry (sheet name + header row, the same detection as Data entry > Import) and loads the
 // new rows with the app's own importer. A workbook is only re-read when its content changed; re-importing is safe because stored rows are skipped.
-import { openWorkbook } from './xlsx.js?v=202612100831';
-import { detectModules, parseSheet, validate, withHashes, canAcceptHeld, releaseHeld } from './engine.js?v=202612100831';
-import { S, invalidate } from './state.js?v=202612100831';
-import { db } from './db.js?v=202612100831';
+import { openWorkbook } from './xlsx.js?v=202612100833';
+import { detectModules, parseSheet, validate, withHashes, canAcceptHeld, releaseHeld } from './engine.js?v=202612100833';
+import { S, invalidate } from './state.js?v=202612100833';
+import { db } from './db.js?v=202612100833';
 
 // Phones and the Android app have no usable folder picker (and a half-working one hides the file chooser), so they always use the file chooser instead.
 export const supported = () => typeof window.showDirectoryPicker === 'function' && !/Android|iPhone|iPad|BPMasterApp/i.test(navigator.userAgent);
@@ -27,7 +27,7 @@ async function* walk(dir, depth = 0) {
   for await (const [name, h] of dir.entries()) {
     if (name.startsWith('~$') || name.startsWith('.')) continue;
     if (h.kind === 'directory') { if (depth < 3) yield* walk(h, depth + 1); }
-    else if (/\.(xls[xmb]?|csv)$/i.test(name)) yield { name, h };
+    else if (/\.(xls[xmb]?|csv)$/i.test(name) && wanted(name)) yield { name, h };
   }
 }
 
@@ -48,6 +48,24 @@ export async function ingest(name, buf, hash, out, onProgress = () => { }) {
 }
 export const sha256Hex = sha;
 
+// ---- Sync markers. A file is recognised by (1) its name marker and (2) its content fingerprint (SHA-256), which is stored with every import,
+// so the phone and the PC never load the same file twice, whichever device syncs first.
+//   Name marker:  BPM_<module>_<year>-W<week>.xlsx   e.g.  BPM_hatchery_2026-W49.xlsx   (BPM_ alone is enough; the sheets are still recognised from their headers)
+const LSK = { get: k => { try { return localStorage.getItem('bpm.sync.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bpm.sync.' + k, v); } catch { } } };
+export function markOf(name) {
+  const m = /^(?:\[?bpm\]?)[\s_.-]+(?:([A-Za-z][A-Za-z0-9-]*?)[\s_.-]+)?(?:(\d{4})[\s_.-]*W?(\d{1,2}))?/i.exec(String(name).replace(/\.[^.]+$/, '')) || /\.bpm\.[^.]+$/i.exec(name) && [];
+  return m ? { marked: true, module: m[1] || null, year: m[2] ? +m[2] : null, week: m[3] ? +m[3] : null } : { marked: false };
+}
+export const markName = (module, y, w, ext = 'xlsx') => `BPM_${module}_${y}-W${String(w).padStart(2, '0')}.${ext}`;
+export const markedOnly = () => LSK.get('marked') === '1';
+export const setMarkedOnly = on => LSK.set('marked', on ? '1' : '0');
+export const wanted = name => !markedOnly() || markOf(name).marked;
+// log of the last files seen by a sync: { t, name, state: 'loaded'|'unchanged'|'other-device'|'review'|'failed'|'skipped', rows, marked, note }
+export const syncLog = () => { try { return JSON.parse(LSK.get('log') || '[]'); } catch { return []; } };
+export function logAdd(name, state, rows = 0, note = '') { const l = syncLog().filter(x => x.name !== name); l.unshift({ t: Date.now(), name, state, rows, marked: markOf(name).marked, note }); LSK.set('log', JSON.stringify(l.slice(0, 40))); }
+// true when another device (or an earlier sync) already loaded exactly this content
+export async function alreadyLoaded(hash) { try { return !S.syncForce && await db.hashKnown(hash); } catch { return false; } }
+
 // Returns { files, imported:[{module,rows,file}], problems:[], skipped }
 export async function syncFolder(onProgress = () => { }) {
   const dir = await kv('get', 'dir'); if (!dir) throw new Error('No folder chosen yet');
@@ -61,10 +79,12 @@ export async function syncFolder(onProgress = () => { }) {
     try {
       const buf = await f.arrayBuffer(), hash = await sha(buf);
       if (seen[name]?.hash === hash) { seen[name] = { sig, hash }; out.unchanged++; continue; }   // touched but identical
-      await ingest(name, buf, hash, out, onProgress);
+      if (await alreadyLoaded(hash)) { seen[name] = { sig, hash }; out.unchanged++; logAdd(name, 'other-device', 0, 'Already loaded (this or another device)'); continue; }
+      const n0 = out.imported.length, p0 = out.problems.length; await ingest(name, buf, hash, out, onProgress);
+      logAdd(name, out.problems.length > p0 ? 'review' : 'loaded', out.imported.slice(n0).reduce((a, x) => a + x.rows, 0), out.problems[p0] || '');
       await db.audit('sync', 'folder', hash.slice(0, 12), { file: name });
       seen[name] = { sig, hash };
-    } catch (e) { out.problems.push(`${name}: ${e.message}`); }
+    } catch (e) { out.problems.push(`${name}: ${e.message}`); logAdd(name, 'failed', 0, e.message); }
   }
   await kv('put', 'seen', seen); return out;
 }
