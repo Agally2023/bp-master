@@ -45,6 +45,7 @@ class DemoDB {
   async videosList() { return []; }
   async videoBlob() { throw new Error('Videos are made by the report service; connect Supabase to use them.'); }
   async videoDelete() { }
+  async videoPut() { throw new Error('Connect Supabase to keep videos.'); }
   async approvedReports() { return this.reports.filter(r => ['approved', 'exported'].includes(r.status)).sort((a, b) => b.iso_year - a.iso_year || b.iso_week - a.iso_week); }
   async report(y, w, create) {
     let r = this.reports.find(x => x.iso_year === y && x.iso_week === w);
@@ -210,6 +211,7 @@ class SupabaseDB {
   async audioDelete(path) { await this._f(`/storage/v1/object/bpm-report-audio/${path}`, { method: 'DELETE' }); }
   async videosList() { return (await this._list('bpm-report-videos', '')).map(o => ({ path: o.name, name: o.name, size: o.metadata?.size, updated: o.updated_at })); }
   async videoBlob(path) { return await (await this._f(`/storage/v1/object/authenticated/bpm-report-videos/${path}`)).blob(); }
+  async videoPut(path, blob) { await this._f(`/storage/v1/object/bpm-report-videos/${path}`, { method: 'POST', headers: { 'Content-Type': 'video/mp4', 'x-upsert': 'true' }, body: blob }); }
   async videoDelete(path) { await this._f(`/storage/v1/object/bpm-report-videos/${path}`, { method: 'DELETE' }); }
   async approvedReports() { return (await (await this._f(`/rest/v1/${P}reports?status=in.(approved,exported)&select=*&order=iso_year.desc,iso_week.desc`)).json()) || []; }
   async report(y, w, create) {
