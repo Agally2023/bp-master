@@ -4,4 +4,6 @@ contextBridge.exposeInMainWorld('bpmNative', {
   platform: 'windows',
   scan: opts => ipcRenderer.invoke('bpm:scan', opts),
   read: p => ipcRenderer.invoke('bpm:read', p),
+  save: (name, bytes) => ipcRenderer.invoke('bpm:save', name, bytes),
+  reveal: p => ipcRenderer.invoke('bpm:reveal', p),
 });

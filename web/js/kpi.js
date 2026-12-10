@@ -1,9 +1,9 @@
 // Best Practice KPIs, calculated monthly for departmental scorecards.
 // Audit compliance 40% | Pond survival 20% | Hatch rate 20% | Pond/egg efficiency 20%. Each KPI is turned into 1 to 5 stars with the bands below.
-import { db } from './db.js?v=202612101407';
-import { weekly } from './weekly.js?v=202612101407';
-import { RATE } from './targets-data.js?v=202612101407';
-import { S, ensure } from './state.js?v=202612101407';
+import { db } from './db.js?v=202612101408';
+import { weekly } from './weekly.js?v=202612101408';
+import { RATE } from './targets-data.js?v=202612101408';
+import { S, ensure } from './state.js?v=202612101408';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 export const WEIGHTS = { audit: 40, survival: 20, hatch: 20, eff: 20 };

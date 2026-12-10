@@ -52,6 +52,11 @@ export async function sha256(text) {
 }
 // Saves a file. Browser and Windows app: normal download. Android app (Capacitor WebView ignores blob downloads): write the file to the app cache and open the share sheet (Save to Files / Drive / WhatsApp / Open).
 export function download(name, blob) {
+  const N = window.bpmNative;
+  if (N?.save) {   // Windows app: straight into Documents\BP-Master, no dialog
+    blob.arrayBuffer().then(b => N.save(name, new Uint8Array(b))).then(p => { try { toast(name + ' saved in Documents\\BP-Master'); } catch { alert(name + ' saved: ' + p); } }).catch(() => { const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); });
+    return;
+  }
   const C = window.Capacitor;
   if (C?.isNativePlatform?.()) {
     (async () => {

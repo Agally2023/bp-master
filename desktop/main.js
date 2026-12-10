@@ -50,6 +50,17 @@ ipcMain.handle('bpm:scan', (e, opts) => {
   };
   roots().forEach(r => walk(r, 0)); return { files: out, roots: roots().map(r => path.basename(r)) };
 });
+// PNG graphs, MP4 videos, PDFs and other files made in the app are saved straight into Documents\BP-Master on this PC
+ipcMain.handle('bpm:save', async (e, name, data) => {
+  if (!trusted(e)) throw new Error('not allowed');
+  const clean = path.basename(String(name || 'file')).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').slice(0, 150) || 'file', dir = path.join(app.getPath('documents'), 'BP-Master');
+  const buf = Buffer.from(data); if (!buf.length || buf.length > 600e6) throw new Error('Nothing to save or file too large');
+  await fs.promises.mkdir(dir, { recursive: true });
+  let out = path.join(dir, clean), k = 1; const ext = path.extname(clean), base = path.basename(clean, ext);
+  while (fs.existsSync(out)) out = path.join(dir, `${base} (${k++})${ext}`);   // never overwrite an earlier file
+  await fs.promises.writeFile(out, buf); return out;
+});
+ipcMain.handle('bpm:reveal', (e, p) => { if (trusted(e) && inRoots(p)) shell.showItemInFolder(String(p)); });
 ipcMain.handle('bpm:read', async (e, p) => {
   if (!trusted(e)) throw new Error('not allowed'); p = String(p || '');
   if (!EXT.test(p) || !inRoots(p)) throw new Error('Not an allowed file'); const st = await fs.promises.stat(p); if (st.size > MAXF) throw new Error('File is over 60 MB');
