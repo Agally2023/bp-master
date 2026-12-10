@@ -1,7 +1,9 @@
 // Presentation tab: the approved weekly reports shown as a slide show on screen, with a spoken (text-to-speech) walk-through in the style of a NotebookLM overview.
-import { h, clear, toast, weekRange, fmtDate } from '../util.js?v=202612100348';
-import { db } from '../db.js?v=202612100348';
-import { serviceOn, VOICES, voiceUrl, canRecord, startRecording, saveComment, loadComments } from '../media.js?v=202612100348';
+import { db } from '../db.js?v=202612100729';
+import { pdfOf, markdownPack } from './nlm.js?v=202612100729';
+import { rasterize } from '../rasterize.js?v=202612100729';
+import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612100729';
+import { serviceOn, VOICES, voiceUrl, canRecord, startRecording, saveComment, loadComments } from '../media.js?v=202612100729';
 
 const LS = { get: k => { try { return localStorage.getItem('bpm.pres.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bpm.pres.' + k, v); } catch { } } };
 const TTS = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
@@ -10,13 +12,14 @@ let stopCurrent = null;   // tears down the player that is open (speech, listene
 // ---- speaking text: abbreviations and symbols read the way a person would say them
 export function say(t) {
   return String(t || '')
+    .replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/(\d)\s*\/\s*(\d)/g, '$1 out of $2').replace(/(^|[\s(])-(?=\d)/g, '$1minus ').replace(/(^|[\s(])\+(?=\d)/g, '$1plus ').replace(/\bpts?\b/gi, 'points').replace(/→/g, ' to ').replace(/~/g, 'about ').replace(/×/g, ' times ').replace(/\(([^()]{1,28})\)/g, ' $1 ').replace(/;/g, ',')
     .replace(/\bRAS\s?(\d)/g, 'R A S $1').replace(/\bPNS\s?(\d)/g, 'P N S $1').replace(/\bABW\b/g, 'A B W').replace(/\bABP\b/g, 'A B P').replace(/\bSOPs?\b/g, 'S O Ps').replace(/\bGPD\b/g, 'G P D')
     .replace(/(\d)\s*%/g, '$1 percent').replace(/%/g, ' percent').replace(/\bpcs\b/gi, 'pieces').replace(/\bkgs?\b/gi, 'kilograms').replace(/g\s*\/\s*m(²|2)/gi, 'grams per square metre').replace(/\bg\b(?=\s*\))/g, 'grams')
     .replace(/(\d)\s*°\s*C/g, '$1 degrees Celsius').replace(/°C/g, ' degrees Celsius').replace(/\bvs\.?\s/gi, 'versus ').replace(/\be\.g\.\s?/gi, 'for example, ').replace(/\bi\.e\.\s?/gi, 'that is, ')
     .replace(/≥/g, ' at least ').replace(/≤/g, ' at most ').replace(/\s[–—-]\s/g, ', ').replace(/(\d)\s*[–—]\s*(\d)/g, '$1 to $2').replace(/\bwk\s?(\d+)/gi, 'week $1').replace(/\bM\s?pcs\b/g, 'million pieces')
-    .replace(/[•·▪]/g, ',').replace(/[()]/g, ',').replace(/\s*,\s*,/g, ',').replace(/\s+/g, ' ').trim();
+    .replace(/[•·▪]/g, ',').replace(/[()]/g, ' ').replace(/\s+,/g, ',').replace(/\s*,\s*,/g, ',').replace(/\s+/g, ' ').trim();
 }
-const splitSentences = t => (String(t).match(/[^.!?;]+[.!?;]?/g) || []).map(s => s.trim()).filter(Boolean).flatMap(s => s.length < 220 ? [s] : s.split(/,\s+(?=\w)/).reduce((a, p) => { const l = a[a.length - 1]; if (l && l.length + p.length < 160) a[a.length - 1] = l + ', ' + p; else a.push(p); return a; }, []));
+const splitSentences = t => { const parts = String(t).split(/(?<=[.!?])\s+(?=[A-Z])/).map(x => x.trim()).filter(Boolean), out = []; for (const p of parts) { const l = out[out.length - 1]; if (l && l.length + p.length < 300) out[out.length - 1] = l + ' ' + p; else out.push(p); } return out.flatMap(x => x.length < 420 ? [x] : x.split(/,\s+(?=\w)/).reduce((a, q) => { const l = a[a.length - 1]; if (l && l.length + q.length < 300) a[a.length - 1] = l + ', ' + q; else a.push(q); return a; }, [])); };   // whole sentences stay in one breath, so numbers and percentages are not cut up
 const OPEN = ['Let\'s start with', 'Next, we have', 'Moving on to', 'Now let\'s look at', 'Turning to', 'Then there is', 'Let\'s take a look at', 'After that, we have'];
 // Spoken script of a slide: a short lead-in with the title, then the comment lines.
 export function script(slide, i, n) {
@@ -25,7 +28,28 @@ export function script(slide, i, n) {
   if (slide.photos) out.push({ text: 'These are the photos taken during this week\'s audits. Take a moment to look at what the team captured.' });
   else if (!slide.lines.length) out.push({ text: 'There are no written comments on this slide. The charts and tables show how the numbers have moved over recent weeks.' });
   else slide.lines.forEach((l, li) => splitSentences(l).forEach((t, k) => out.push({ text: t, li, first: k === 0 })));
-  return out.map(o => ({ ...o, say: say(o.text) })).filter(o => o.say);
+  if (!slide.photos && slide.node) { const ins = insights(slide.node); if (ins.length) { out.push({ text: ins.length > 1 || slide.lines.length ? 'Looking at the data itself.' : 'Looking at the data.', lead: true }); out.push(...ins); } }
+  return out.map(o => ({ ...o, say: o.say || say(o.text) })).filter(o => o.say);
+}
+
+// ---- insights: read the slide's own charts and tables, say what the data shows (latest, change, best and worst) and point at the bars or points
+const numOf = t => { const m = String(t).replace(/,/g, '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : null; };
+export function insights(node) {
+  const out = [];
+  [...node.querySelectorAll('svg.chart')].slice(0, 2).forEach(svg => {
+    const marks = [...svg.querySelectorAll('rect[rx="2"],circle')].map(m => { const t = m.querySelector('title')?.textContent || ''; const k = t.indexOf(' · '), c = t.lastIndexOf(': '); return k > 0 && c > k ? { m, ser: t.slice(0, k), lab: t.slice(k + 3, c), val: t.slice(c + 2), v: numOf(t.slice(c + 2)) } : null; }).filter(x => x && x.v != null);
+    if (!marks.length) return;
+    const first = marks[0].ser, pts = marks.filter(x => x.ser === first); if (pts.length < 3) return;
+    const title = (svg.getAttribute('aria-label') || '').replace(/^chart$/i, ''), last = pts[pts.length - 1], prev = pts[pts.length - 2];
+    const hi = pts.reduce((a, b) => b.v > a.v ? b : a), lo = pts.reduce((a, b) => b.v < a.v ? b : a), avg = pts.reduce((a, b) => a + b.v, 0) / pts.length;
+    const dir = last.v > prev.v ? 'up from' : last.v < prev.v ? 'down from' : 'level with';
+    const parts = [`${title ? 'On the chart ' + title + ', ' : 'On this chart, '}${first} stands at ${last.val} in ${last.lab}, ${dir} ${prev.val} in ${prev.lab}.`];
+    if (hi !== lo) parts.push(`The best point is ${hi.val} in ${hi.lab}, and the lowest is ${lo.val} in ${lo.lab}.`);
+    if (pts.length >= 4) { const lastN = pts.slice(-3), rising = lastN[2].v > lastN[1].v && lastN[1].v > lastN[0].v, falling = lastN[2].v < lastN[1].v && lastN[1].v < lastN[0].v; if (rising) parts.push('That is three increases in a row.'); else if (falling) parts.push('That is three falls in a row, so it needs attention.'); else if (last.v > avg * 1.1) parts.push('The latest value is well above the average of the period.'); else if (last.v < avg * 0.9) parts.push('The latest value is below the average of the period.'); }
+    out.push({ text: parts.join(' '), ins: true, svg, marks: pts.filter(x => x === last || x === hi || x === lo).map(x => x.m), lastM: last.m });
+  });
+  [...node.querySelectorAll('table.t')].slice(0, 1).forEach(t => { const rows = [...t.querySelectorAll('tbody tr')].filter(r => !/no data|no records/i.test(r.textContent)); if (rows.length) out.push({ text: `The table lists ${rows.length} ${rows.length === 1 ? 'entry' : 'entries'} for the week.`, ins: true, svg: null, marks: [] }); });
+  return out;
 }
 
 // ---- voice
@@ -66,6 +90,22 @@ function player(deck, host) {
   const ccBtn = btn('CC', 'Captions on or off (C)', () => { capCk.checked = !capCk.checked; capCk.onchange(); }, 'wide'), testBtn = h('button', { class: 'pbtn wide', type: 'button', title: 'Play a short test sentence to check the sound', onclick: () => testVoice() }, '🔊 Test voice'), expBtn = btn('⤢', 'Expand the screen', () => host.classList.toggle('pwide') || fit(), 'pexp'), fsBtn = btn('⛶', 'Full screen, landscape (F)', () => fullscreen(), 'pfs');
   const recBtn = h('button', { class: 'pbtn wide', type: 'button', hidden: true, title: 'Record your own voice comment for this slide (used when the slide has no written comment)', onclick: () => toggleRec() }, '🎙 Voice comment'), delBtn = h('button', { class: 'pbtn wide', type: 'button', hidden: true, title: 'Remove the voice comment of this slide', onclick: () => removeRec() }, '🗑 Remove voice');
   const controls = h('div', { class: 'pctl' }, prevBtn, playBtn, nextBtn, ccBtn, count, h('span', { class: 'sp' }), (TTS || serviceOn()) ? [h('label', { class: 'pck' }, autoCk, ' Auto-advance'), h('label', { class: 'pck' }, capCk, ' Captions'), voiceSel, rateSel, testBtn, recBtn, delBtn] : h('span', { class: 'muted' }, 'This browser has no speech voice; slides advance on a timer.'), expBtn, fsBtn);
+  // download: slide PDF, narration script, captions file, NotebookLM source text, and the MP4 maker below
+  const dlMsg = h('span', { class: 'pdlmsg' });
+  const dlItem = (label, fn) => { const b = h('button', { class: 'pdli', type: 'button', onclick: async () => { const t = b.textContent; b.disabled = true; try { await fn(m => { b.textContent = m; }); } catch (e) { console.error(e); toast('Download failed: ' + e.message, true); } b.textContent = t; b.disabled = false; } }, label); return b; };
+  const base = `VF_BP_Week_${w}_${y}`, scriptLines = () => slides.flatMap((sl, i) => [`Slide ${i + 1}: ${sl.cover ? 'Overview' : sl.title}`, ...sl.script.map(o => o.text), '']);
+  const srtT = ms => { const t = Math.max(0, Math.round(ms)), p = (n, k = 2) => String(n).padStart(k, '0'); return `${p(Math.floor(t / 3600000))}:${p(Math.floor(t / 60000) % 60)}:${p(Math.floor(t / 1000) % 60)},${p(t % 1000, 3)}`; };
+  const srt = () => { let t = 0, k = 1, o = []; for (const sl of slides) for (const l of sl.script) { const d = Math.max(2200, l.say.length * 62 / rate); o.push(`${k++}\n${srtT(t)} --> ${srtT(t + d)}\n${l.text}\n`); t += d + 250; } return o.join('\n'); };
+  const menu = h('div', { class: 'pmenu', hidden: true },
+    dlItem('Slides as PDF', async set => { const jp = []; for (let i = 0; i < deck.slides.length; i++) { set(`Slide ${i + 1} of ${deck.slides.length}…`); jp.push(new Uint8Array(await (await rasterize(deck.slides[i].node, 'full')).arrayBuffer())); } download(base + '_slides.pdf', pdfOf(jp)); }),
+    dlItem('Narration script (.txt)', async () => download(base + '_narration.txt', new Blob([scriptLines().join('\n')], { type: 'text/plain' }))),
+    dlItem('Captions (.srt)', async () => download(base + '.srt', new Blob([srt()], { type: 'application/x-subrip' }))),
+    dlItem('Source text for NotebookLM (.md)', async () => download(base + '_source.md', new Blob([markdownPack(deck, deck.report)], { type: 'text/markdown' }))),
+    dlItem('Video (MP4): make or download…', async () => { menu.hidden = true; document.getElementById('pvids')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+  const dlBtn = h('button', { class: 'pbtn wide', type: 'button', title: 'Download the presentation', onclick: ev => { ev.stopPropagation(); menu.hidden = !menu.hidden; } }, '⬇ Download');
+  document.addEventListener('click', () => { menu.hidden = true; });
+  const dlWrap = h('span', { class: 'pdl' }, dlBtn, menu);
+  controls.insertBefore(dlWrap, expBtn);
   const hint = h('div', { class: 'phint' }, 'Space: play or pause · ← → change slide · F: full screen · Esc: exit');
   host.append(h('div', { class: 'pwrap' }, h('div', { class: 'pmain' }, stage, bar, controls, hint), h('aside', { class: 'pside' }, h('h4', {}, 'Slides'), list)));
   cap.hidden = !caps; ccBtn.classList.toggle('off', !caps);
@@ -91,15 +131,37 @@ function player(deck, host) {
     bullets = [...node.querySelectorAll('.sbox li')];
     if (playing) bullets.forEach(b => b.classList.add('phide')); else bullets.forEach((b, i) => { b.style.animationDelay = (0.7 + i * 0.6) + 's'; b.classList.add('pin'); });
   }
+  let hlSvg = null;
+  function highlight(line) {
+    if (hlSvg) { hlSvg.querySelectorAll('.phl,.pdim').forEach(e => e.classList.remove('phl', 'pdim')); hlSvg = null; }
+    cap.classList.toggle('ins', !!line.ins);
+    if (line.ins && line.svg && line.marks?.length) { hlSvg = line.svg; line.svg.querySelectorAll('rect[rx="2"],circle').forEach(m => m.classList.add('pdim')); line.marks.forEach(m => { m.classList.remove('pdim'); m.classList.add('phl'); }); }
+  }
   const reveal = k => { for (let i = 0; i <= k && i < bullets.length; i++) { const b = bullets[i]; if (b.classList.contains('phide')) { b.classList.remove('phide'); b.classList.add('pin'); b.style.animationDelay = '0s'; } } };
   function fit() { const k = frame.clientWidth / 1280; slot.style.transform = `scale(${k})`; frame.style.height = (720 * k) + 'px'; }
+  // interactive figures: hover a bar or point for its value; click any chart or table to open it large (narration pauses); Esc or click to close
+  const tip = h('div', { class: 'ptip', hidden: true }); frame.append(tip);
+  const tipOn = e => { const t = e.target.closest?.('rect[rx="2"],circle'), txt = t?.querySelector('title')?.textContent; if (!txt) { tip.hidden = true; return; } const f = frame.getBoundingClientRect(); tip.textContent = txt; tip.hidden = false; tip.style.left = Math.min(f.width - 150, Math.max(4, e.clientX - f.left + 12)) + 'px'; tip.style.top = Math.max(4, e.clientY - f.top - 34) + 'px'; };
+  frame.addEventListener('mousemove', tipOn); frame.addEventListener('mouseleave', () => { tip.hidden = true; });
+  let focus = null;
+  const closeFocus = () => { focus?.remove(); focus = null; };
+  frame.addEventListener('click', e => {
+    if (focus) return;
+    const t = e.target.closest?.('svg.chart, table.t'); if (!t || !slot.contains(t)) return;
+    if (playing) setPlaying(false);
+    const src = t.matches('svg.chart') ? (t.parentElement?.contains(slot) ? t : t.parentElement) : t, big = src.cloneNode(true);
+    big.querySelectorAll('.pdraw,.pgrow,.ppop,.prow').forEach(x => { x.style.animation = 'none'; });
+    focus = h('div', { class: 'pfocus', onclick: ev => { if (ev.target === focus || ev.target.closest('.pfx')) closeFocus(); } }, h('button', { class: 'pfx', type: 'button', 'aria-label': 'Close' }, '✕ Close'), h('div', { class: 'pfbody' }, big), h('div', { class: 'pfhint' }, t.matches('svg.chart') ? 'Hover a bar or point to read its value · click outside or Esc to close' : 'Scroll the table · click outside or Esc to close'));
+    focus.addEventListener('mousemove', ev => { const m = ev.target.closest?.('rect[rx="2"],circle'), txt = m?.querySelector('title')?.textContent; if (!txt) { tip.hidden = true; return; } const f = frame.getBoundingClientRect(); tip.textContent = txt; tip.hidden = false; tip.style.left = Math.min(f.width - 150, Math.max(4, ev.clientX - f.left + 12)) + 'px'; tip.style.top = Math.max(4, ev.clientY - f.top - 34) + 'px'; });
+    frame.append(focus);
+  });
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null; ro?.observe(frame);
   function show() {
     const s = slides[idx]; slot.replaceChildren(s.node); fit(); animate(s.node);
     updRec(); fill.style.width = ((idx + 1) / n * 100) + '%'; count.textContent = `${idx + 1} / ${n}`; setCap(s.script[0]?.text || '', null);
     [...list.children].forEach((b, i) => { b.classList.toggle('on', i === idx); if (i === idx) b.scrollIntoView?.({ block: 'nearest' }); });
   }
-  function go(i, user) { if (i < 0 || i >= n) { if (i >= n) { setPlaying(false); } return; } cancelSpeech(); idx = i; lineNo = 0; show(); if (playing) speak(); else if (user) { /* stays paused */ } }
+  function go(i, user) { if (i < 0 || i >= n) { if (i >= n) { setPlaying(false); } return; } closeFocus(); cancelSpeech(); highlight({}); idx = i; lineNo = 0; show(); if (playing) speak(); else if (user) { /* stays paused */ } }
   function cancelSpeech() { tok++; clearTimeout(timer); try { curAudio?.pause(); } catch { } if (TTS) speechSynthesis.cancel(); }
   function setPlaying(on) { playing = on; if (!on) bullets.forEach(b => { b.classList.remove('phide'); b.classList.add('pin'); b.style.animationDelay = '0s'; }); playBtn.textContent = on ? '⏸' : '▶'; playBtn.title = on ? 'Pause narration (space)' : 'Play narration (space)'; if (!on) cancelSpeech(); }
   function toggle() { if (playing) { setPlaying(false); return; } if (idx >= n - 1 && lineNo >= slides[idx].script.length) { idx = 0; lineNo = 0; show(); } setPlaying(true); speak(); }
@@ -111,12 +173,12 @@ function player(deck, host) {
     const step = () => {
       if (my !== tok) return;
       if (lineNo >= s.script.length) { lineNo = s.script.length; timer = setTimeout(() => { if (my === tok) next(); }, (TTS || (voiceName.startsWith('srv:') && serviceOn())) ? 900 : 0); return; }
-      const line = s.script[lineNo]; setCap(line.text, null); if (line.li != null) reveal(line.li);
+      const line = s.script[lineNo]; setCap(line.text, null); if (line.li != null) reveal(line.li); highlight(line);
       const vc = s.key && !s.lines.length && lineNo === 1 && comments[s.key];   // a recorded voice comment replaces the filler line of a slide that has no written comment
       const sv = vc || (voiceName.startsWith('srv:') && serviceOn());
       if (!TTS && !sv) { timer = setTimeout(() => { if (my !== tok) return; lineNo++; step(); }, Math.max(3500, line.text.length * 70)); return; }   // no voice at all on this device: captions only
       if (sv) {
-        let moved0 = false; const next0 = () => { if (moved0 || my !== tok) return; moved0 = true; lineNo++; timer = setTimeout(step, line.lead ? 380 : 240); };
+        let moved0 = false; const next0 = () => { if (moved0 || my !== tok) return; moved0 = true; lineNo++; timer = setTimeout(step, line.lead ? 300 : 110); };
         const fail = e => { if (my !== tok || moved0) return; console.warn('natural voice failed', e); if (vc) return next0(); if (!srvWarned) { srvWarned = true; toast('The natural voice could not play (' + (e?.message || 'blocked') + '). Using this device\'s voice instead.', true); } voiceName = ''; voiceSel.value = ''; speak(); };
         if (vc) setCap('Voice comment', null); const src = vc ? vc.url : voiceUrl(line.say, voiceName.slice(4), rate * (line.lead ? 0.97 : 1));
         Promise.resolve(src).then(url => { if (my !== tok) return; const a = new Audio(url); curAudio = a; a.onended = next0; a.onerror = () => fail(new Error('audio error')); const pr = a.play(); pr?.catch?.(fail); }).catch(fail);
@@ -126,7 +188,7 @@ function player(deck, host) {
       const u = new SpeechSynthesisUtterance(line.say); if (voice) { u.voice = voice; u.lang = voice.lang; }
       u.rate = Math.max(0.5, Math.min(2, rate * (line.lead ? 0.96 : 1))); u.pitch = line.lead ? 1.06 : 1; u.volume = 1;
       let moved = false, heard = false; if (!silentWarned) setTimeout(() => { if (my === tok && !heard && !moved && !silentWarned) { silentWarned = true; toast('The voice has not started. Use the Test voice button, check the volume and that the tab is not muted.', true); } }, 3500);
-      const done = () => { if (moved || my !== tok) return; moved = true; lineNo++; timer = setTimeout(step, line.lead ? 380 : 240); };   // short breath between sentences
+      const done = () => { if (moved || my !== tok) return; moved = true; lineNo++; timer = setTimeout(step, line.lead ? 300 : 110); };   // short breath between sentences
       u.onstart = () => { heard = true; };
       u.onboundary = e => { if (e.name && e.name !== 'word') return; const spoken = line.say.slice(0, e.charIndex).split(/\s+/).filter(Boolean).length, ws = line.text.split(/\s+/).filter(Boolean).length, tot = line.say.split(/\s+/).filter(Boolean).length || 1, k = Math.min(ws - 1, Math.round(spoken * ws / tot)); let pos = 0; line.text.split(/(\s+)/).some((t, i) => { if (!t.trim()) { pos += t.length; return false; } if (k-- <= 0) return true; pos += t.length; return false; }); setCap(line.text, pos); };
       u.onend = done; u.onerror = e => { if (e.error === 'canceled' || e.error === 'interrupted') return; done(); };
@@ -172,6 +234,8 @@ function player(deck, host) {
   const fsChange = () => { host.classList.toggle('pfull', document.fullscreenElement === host); if (!document.fullscreenElement) try { screen.orientation?.unlock?.(); } catch { } setTimeout(fit, 60); };
   document.addEventListener('fullscreenchange', fsChange);
   const key = e => {
+    if (e.key === 'Escape' && focus) { closeFocus(); return; }
+    if (focus) return;
     if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(idx + 1, true); } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(idx - 1, true); }
     else if (e.key === ' ') { e.preventDefault(); toggle(); } else if (e.key === 'f' || e.key === 'F') fullscreen(); else if (e.key === 'c' || e.key === 'C') { capCk.checked = !capCk.checked; capCk.onchange(); }
@@ -186,7 +250,7 @@ function player(deck, host) {
 
 export async function render({ view }) {
   stopCurrent?.();
-  const { deckFor } = await import('./reports.js?v=202612100348');
+  const { deckFor } = await import('./reports.js?v=202612100729');
   const body = h('div', {}); view.append(body);
   window.addEventListener('hashchange', function once() { if (!/#\/present/.test(location.hash)) { stopCurrent?.(); window.removeEventListener('hashchange', once); } });
   let list = []; try { list = await db.approvedReports(); } catch (e) { console.error(e); }
@@ -202,7 +266,7 @@ export async function render({ view }) {
   sel.onchange = open;
   body.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, 'Presentation'), h('span', { class: 'sp' }), sel, status),
     h('p', { class: 'muted' }, 'Approved weekly reports, shown slide by slide with a spoken walk-through. Press play for the narration, use Expand for a larger screen or Full screen for landscape presenting.')), stageHost);
-  const vids = h('div', { style: 'margin-top:16px' }); body.append(vids);   // the MP4 maker and the made videos live on this tab too
-  import('./videos.js?v=202612100348').then(m => m.render({ view: vids })).catch(e => { console.error(e); vids.append(h('div', { class: 'note stale' }, 'Videos could not be loaded: ' + e.message)); });
+  const vids = h('div', { id: 'pvids', style: 'margin-top:16px' }); body.append(vids);   // the MP4 maker and the made videos live on this tab too
+  import('./videos.js?v=202612100729').then(m => m.render({ view: vids })).catch(e => { console.error(e); vids.append(h('div', { class: 'note stale' }, 'Videos could not be loaded: ' + e.message)); });
   await open();
 }
