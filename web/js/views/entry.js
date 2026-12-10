@@ -1,15 +1,15 @@
-import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612100837';
-import { S, ensure, invalidate, modByKey } from '../state.js?v=202612100837';
-import { db } from '../db.js?v=202612100837';
-import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612100837';
-import { importPanel, batchesPanel } from './import.js?v=202612100837';
-import { table } from './common.js?v=202612100837';
-import { zipLib } from '../xlsx.js?v=202612100837';
-import * as FS from '../folder-sync.js?v=202612100837';
-import * as NS from '../native-sync.js?v=202612100837';
-import * as GS from '../graph-sync.js?v=202612100837';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612100837';
-import { download } from '../util.js?v=202612100837';
+import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612100909';
+import { S, ensure, invalidate, modByKey } from '../state.js?v=202612100909';
+import { db } from '../db.js?v=202612100909';
+import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612100909';
+import { importPanel, batchesPanel } from './import.js?v=202612100909';
+import { table } from './common.js?v=202612100909';
+import { zipLib } from '../xlsx.js?v=202612100909';
+import * as FS from '../folder-sync.js?v=202612100909';
+import * as NS from '../native-sync.js?v=202612100909';
+import * as GS from '../graph-sync.js?v=202612100909';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612100909';
+import { download } from '../util.js?v=202612100909';
 
 const GROUPS = ['Incubation', 'Eggs', 'Fry', 'Nursery', 'Broodstock', 'Production'];
 let current = 'ALL', tab = 'form';
@@ -208,6 +208,7 @@ function syncBtn() {   // shown to administrators only
   const msg = h('span', { class: 'muted', style: 'font-size:.85em' });
   const setup = h('button', { class: 'btn sec', type: 'button', title: 'Connect SharePoint (one time) or choose a local folder', onclick: () => syncSetup(async () => { b.textContent = await label(); }) }, 'Sync setup');
   const report = r => {
+    if (!r.problems.length) FS.markSynced();
     const tot = r.imported.reduce((n, x) => n + x.rows, 0);
     toast(r.problems.length ? 'Sync problem: ' + r.problems[0] : tot ? `Synced ${tot.toLocaleString()} new rows: ` + [...new Set(r.imported.filter(x => x.rows).map(x => x.module))].join(', ') : `Up to date (${r.files + r.unchanged} file(s) checked, nothing new)`, !!r.problems.length);
     if (r.imported.length) drawAfterSync();
@@ -257,6 +258,9 @@ function markPanel() {
     h('summary', { style: 'font-weight:700;cursor:pointer' }, 'File markers and sync log (phone and PC)'),
     h('p', { class: 'muted', style: 'margin:.4rem 0' }, 'Name a file with the marker ', h('b', {}, 'BPM_'), ' at the start, e.g. ', h('b', {}, ex), '. Phone and PC then recognise it the same way. Each file also carries a content fingerprint: once one device has loaded it, the other skips it.'),
     h('label', { class: 'row', style: 'gap:.4rem;align-items:center' }, ck, 'Only sync files that carry the BPM_ marker'),
+    (() => { const ak = h('input', { type: 'checkbox', checked: FS.autoOn(), onchange: () => { FS.setAuto(ak.checked); toast(ak.checked ? 'Automatic sync is on' : 'Automatic sync stopped. Press Sync files to continue from the last sync.'); } }), ls = FS.lastSync();
+      return h('div', {}, h('label', { class: 'row', style: 'gap:.4rem;align-items:center;margin-top:6px' }, ak, 'Automatic sync every 10 minutes'),
+        h('p', { class: 'muted', style: 'margin:.3rem 0' }, ls ? 'Last sync: ' + new Date(ls).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '. When you press Sync files again it continues from there and loads only files that are new or changed since.' : 'No sync finished yet.')); })(),
     NS.kind() ? h('p', { class: 'muted', style: 'margin:.4rem 0' }, 'Automatic: ' + (NS.kind() === 'pc' ? 'Desktop, Documents, Downloads and OneDrive on this PC' : 'Documents, Download, OneDrive and WhatsApp documents on this phone') + ' are searched every 10 minutes. Nothing to choose or upload.') : null,
     log.length ? h('div', { style: 'max-height:180px;overflow:auto;margin-top:8px;font-size:.85em' }, log.map(x => h('div', { style: 'display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid #e3ece3;padding:2px 0' },
       h('span', {}, (x.marked ? '🏷 ' : '') + x.name), h('span', { class: 'muted' }, `${ST[x.state] || x.state}${x.rows ? ' · ' + x.rows.toLocaleString() + ' rows' : ''} · ${new Date(x.t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`)))) : h('p', { class: 'muted', style: 'margin:.4rem 0' }, 'No files synced yet.'));
@@ -274,7 +278,7 @@ function exportBtn(mods, name, label) {
     try {
       const JSZip = await zipLib(); const logo = await fetch('assets/vf-xlsx-logo.jpg').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
       if (mods[0].key === 'egg_volumetric_jars' && mods[1]?._tab) {     // laid out exactly like the parent workbook (VF Egg Collection Monitoring Data)
-        const { buildEggParentXlsx } = await import('../eggparent.js?v=202612100837');
+        const { buildEggParentXlsx } = await import('../eggparent.js?v=202612100909');
         const blob = await buildEggParentXlsx(JSZip, mods[0], await db.load(mods[0].key), mods[1], await db.load(mods[1].key), logo);
         download(`Egg_Volumetric_Data_${todayIso()}.xlsx`, blob); await db.audit('export', 'excel', name); return;
       }
@@ -316,12 +320,12 @@ function hygienePhotos() {
 // Automatic sync: while the app is open, every 10 minutes (and once shortly after opening), if the browser still has permission to read the chosen folder.
 let autoBusy = false;
 async function autoSync() {
-  if (autoBusy || document.hidden || !db.tok && !db.demo || db.user?.role !== 'admin') return;   // sync is an administrator function
+  if (!FS.autoOn() || autoBusy || document.hidden || !db.tok && !db.demo || db.user?.role !== 'admin') return;   // sync is an administrator function
   try {
     let r;
     if (NS.kind()) { if (!(await NS.hasAccess())) return; autoBusy = true; r = await NS.syncNative(); }
     else if (GS.configured()) { if (!GS.signedIn()) return; autoBusy = true; r = await GS.syncSharePoint(); }
-    else { if (!FS.supported() || (await FS.permission(false)) !== 'granted') return; autoBusy = true; r = await FS.syncFolder(); } const tot = r.imported.reduce((n, x) => n + x.rows, 0);
+    else { if (!FS.supported() || (await FS.permission(false)) !== 'granted') return; autoBusy = true; r = await FS.syncFolder(); } const tot = r.imported.reduce((n, x) => n + x.rows, 0); if (!r.problems.length) FS.markSynced();
     if (tot) toast(`Auto-sync loaded ${tot.toLocaleString()} new rows: ` + [...new Set(r.imported.filter(x => x.rows).map(x => x.module))].join(', '));
   } catch { } finally { autoBusy = false; }
 }

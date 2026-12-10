@@ -1,10 +1,10 @@
 // Folder sync: the person picks the OneDrive-synced SharePoint folder once. Sync then reads every Excel workbook in it (sub-folders included),
 // recognises each sheet by the markers in the module registry (sheet name + header row, the same detection as Data entry > Import) and loads the
 // new rows with the app's own importer. A workbook is only re-read when its content changed; re-importing is safe because stored rows are skipped.
-import { openWorkbook } from './xlsx.js?v=202612100837';
-import { detectModules, parseSheet, validate, withHashes, canAcceptHeld, releaseHeld } from './engine.js?v=202612100837';
-import { S, invalidate } from './state.js?v=202612100837';
-import { db } from './db.js?v=202612100837';
+import { openWorkbook } from './xlsx.js?v=202612100909';
+import { detectModules, parseSheet, validate, withHashes, canAcceptHeld, releaseHeld } from './engine.js?v=202612100909';
+import { S, invalidate } from './state.js?v=202612100909';
+import { db } from './db.js?v=202612100909';
 
 // Phones and the Android app have no usable folder picker (and a half-working one hides the file chooser), so they always use the file chooser instead.
 export const supported = () => typeof window.showDirectoryPicker === 'function' && !/Android|iPhone|iPad|BPMasterApp/i.test(navigator.userAgent);
@@ -57,6 +57,11 @@ export function markOf(name) {
   return m ? { marked: true, module: m[1] || null, year: m[2] ? +m[2] : null, week: m[3] ? +m[3] : null } : { marked: false };
 }
 export const markName = (module, y, w, ext = 'xlsx') => `BPM_${module}_${y}-W${String(w).padStart(2, '0')}.${ext}`;
+// Automatic sync can be paused; the time of the last finished sync is kept, and a new sync picks up from there (files changed or added since).
+export const autoOn = () => LSK.get('auto') !== '0';
+export const setAuto = on => LSK.set('auto', on ? '1' : '0');
+export const lastSync = () => +(LSK.get('last') || 0);
+export const markSynced = () => LSK.set('last', String(Date.now()));
 export const markedOnly = () => LSK.get('marked') === '1';
 export const setMarkedOnly = on => LSK.set('marked', on ? '1' : '0');
 export const wanted = name => !markedOnly() || markOf(name).marked;
