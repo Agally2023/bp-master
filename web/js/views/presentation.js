@@ -1,9 +1,9 @@
 // Presentation tab: the approved weekly reports shown as a slide show on screen, with a spoken (text-to-speech) walk-through in the style of a NotebookLM overview.
-import { db } from '../db.js?v=202612100736';
-import { pdfOf, markdownPack } from './nlm.js?v=202612100736';
-import { rasterize } from '../rasterize.js?v=202612100736';
-import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612100736';
-import { serviceOn, VOICES, voiceUrl, canRecord, startRecording, saveComment, loadComments } from '../media.js?v=202612100736';
+import { db } from '../db.js?v=202612100740';
+import { pdfOf, markdownPack } from './nlm.js?v=202612100740';
+import { rasterize } from '../rasterize.js?v=202612100740';
+import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612100740';
+import { serviceOn, VOICES, voiceUrl, canRecord, startRecording, saveComment, loadComments } from '../media.js?v=202612100740';
 
 const LS = { get: k => { try { return localStorage.getItem('bpm.pres.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bpm.pres.' + k, v); } catch { } } };
 const TTS = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
@@ -60,16 +60,19 @@ function pickVoice(voices, name) {
   return en.slice().sort((a, b) => score(b) - score(a))[0];
 }
 
+// the introductory and closing slides follow the Victory Farms PowerPoint title slide: lake photo, white logo top right, title block on the right (also used for the MP4 video)
+export function titleSlides(y, w) {
+  const r = weekRange(y, w), sunD = new Date(r.sunIso + 'T00:00:00'), dmy = `${String(sunD.getDate()).padStart(2, '0')}/${String(sunD.getMonth() + 1).padStart(2, '0')}/${sunD.getFullYear()}`;
+  const vf = (l1, l2, l3) => h('div', { class: 'slide pcover vfcover' }, h('img', { class: 'vfbg', src: 'assets/vf-cover.jpg', alt: '' }), h('img', { class: 'vflogo', src: 'assets/vf-logo-white.png', alt: 'Victory Farms' }), h('div', { class: 'vftitle' }, h('div', {}, l1), h('div', {}, l2)), h('div', { class: 'vfdate' }, l3));
+  return { cover: vf('Aqua Best Practice Department', `Week ${w} Report`, dmy), closing: vf('Thank you', `End of the Week ${w} Report`, `${fmtDate(r.monIso)} to ${fmtDate(r.sunIso)}`) };
+}
+
 function player(deck, host) {
   const slides = [{ cover: true, title: 'Aqua Best Practice weekly report', lines: [], photos: false }, ...deck.slides, { closing: true, title: 'Thank you', lines: [], photos: false }];
   const y = deck.report.iso_year, w = deck.report.iso_week, r = weekRange(y, w);
   const dateTxt = `${fmtDate(r.monIso)} to ${fmtDate(r.sunIso)}`;
-  // the introductory and closing slides follow the Victory Farms PowerPoint template: lake photo, white logo top right, title block on the right
-  const sunD = new Date(r.sunIso + 'T00:00:00'), dmy = `${String(sunD.getDate()).padStart(2, '0')}/${String(sunD.getMonth() + 1).padStart(2, '0')}/${sunD.getFullYear()}`;
-  const vfSlide = (l1, l2, l3) => h('div', { class: 'slide pcover vfcover' }, h('img', { class: 'vfbg', src: 'assets/vf-cover.jpg', alt: '' }), h('img', { class: 'vflogo', src: 'assets/vf-logo-white.png', alt: 'Victory Farms' }), h('div', { class: 'vftitle' }, h('div', {}, l1), h('div', {}, l2)), h('div', { class: 'vfdate' }, l3));
-  const coverNode = () => vfSlide('Aqua Best Practice Department', `Week ${w} Report`, dmy);
-  const closeNode = () => vfSlide('Thank you', `End of the Week ${w} Report`, dateTxt);
-  slides[0].node = coverNode(); slides[slides.length - 1].node = closeNode();
+  const { cover: coverNode, closing: closeNode } = titleSlides(y, w);
+  slides[0].node = coverNode; slides[slides.length - 1].node = closeNode;
   const n = slides.length, content = deck.slides.length;
   slides.forEach((s, i) => {
     if (s.cover) s.script = [{ text: `Welcome. This is the Victory Farms Aqua Best Practice report for week ${w} of ${y}, covering ${dateTxt}.`, lead: true }, { text: `We will go through ${content} topic${content === 1 ? '' : 's'}, with the key points on each one.` }];
@@ -253,7 +256,7 @@ function player(deck, host) {
 
 export async function render({ view }) {
   stopCurrent?.();
-  const { deckFor } = await import('./reports.js?v=202612100736');
+  const { deckFor } = await import('./reports.js?v=202612100740');
   const body = h('div', {}); view.append(body);
   window.addEventListener('hashchange', function once() { if (!/#\/present/.test(location.hash)) { stopCurrent?.(); window.removeEventListener('hashchange', once); } });
   let list = []; try { list = await db.approvedReports(); } catch (e) { console.error(e); }
@@ -270,6 +273,6 @@ export async function render({ view }) {
   body.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, 'Presentation'), h('span', { class: 'sp' }), sel, status),
     h('p', { class: 'muted' }, 'Approved weekly reports, shown slide by slide with a spoken walk-through. Press play for the narration, use Expand for a larger screen or Full screen for landscape presenting.')), stageHost);
   const vids = h('div', { id: 'pvids', style: 'margin-top:16px' }); body.append(vids);   // the MP4 maker and the made videos live on this tab too
-  import('./videos.js?v=202612100736').then(m => m.render({ view: vids })).catch(e => { console.error(e); vids.append(h('div', { class: 'note stale' }, 'Videos could not be loaded: ' + e.message)); });
+  import('./videos.js?v=202612100740').then(m => m.render({ view: vids })).catch(e => { console.error(e); vids.append(h('div', { class: 'note stale' }, 'Videos could not be loaded: ' + e.message)); });
   await open();
 }

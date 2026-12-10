@@ -1,9 +1,9 @@
 // Videos tab: turn an approved weekly report into an MP4 (animated slides + a spoken walk-through, or your own recorded voice comment on a slide), then play or download it.
-import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612100736';
-import { db } from '../db.js?v=202612100736';
-import { script, say } from './presentation.js?v=202612100736';
-import { serviceOn, VOICES, startVideo, videoStatus, loadComments } from '../media.js?v=202612100736';
-import { rasterize, blobToB64 } from '../rasterize.js?v=202612100736';
+import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612100740';
+import { db } from '../db.js?v=202612100740';
+import { script, say, titleSlides } from './presentation.js?v=202612100740';
+import { serviceOn, VOICES, startVideo, videoStatus, loadComments } from '../media.js?v=202612100740';
+import { rasterize, blobToB64 } from '../rasterize.js?v=202612100740';
 
 const LS = { get: k => { try { return localStorage.getItem('bpm.vid.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bpm.vid.' + k, v); } catch { } } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -13,8 +13,7 @@ const nameOf = p => { const nl = /^nlm-week-(\d{4})-(\d+)\.mp4$/.exec(p); if (nl
 
 async function build(deck, opts, progress) {
   const y = deck.report.iso_year, w = deck.report.iso_week, r = weekRange(y, w), dateTxt = `${fmtDate(r.monIso)} to ${fmtDate(r.sunIso)}`, content = deck.slides.length;
-  const cover = h('div', { class: 'slide cover pcover' }, h('img', { class: 'plogo', src: 'assets/victoryfarms-logo.png', alt: '' }), h('div', { class: 'ptag' }, 'Victory Farms · Hatchery'), h('div', { class: 'pbig' }, 'Aqua Best Practice weekly report'), h('div', { class: 'psub' }, `Week ${w}, ${y}`), h('div', { class: 'psub2' }, dateTxt));
-  const closing = h('div', { class: 'slide cover pcover' }, h('img', { class: 'plogo', src: 'assets/victoryfarms-logo.png', alt: '' }), h('div', { class: 'pbig' }, 'Thank you'), h('div', { class: 'psub' }, `End of the Week ${w} report`), h('div', { class: 'psub2' }, 'Questions and actions are welcome'));
+  const { cover, closing } = titleSlides(y, w);   // the Victory Farms template title slide, as on screen
   const comments = await loadComments(y, w);
   const items = [
     { node: cover, lead: `Welcome. This is the Victory Farms Aqua Best Practice report for week ${w} of ${y}, covering ${dateTxt}.`, body: [`We will go through ${content} topic${content === 1 ? '' : 's'}, with the key points on each one.`] },
@@ -60,13 +59,29 @@ export async function render({ view }) {
   const rsel = h('select', { 'aria-label': 'Speaking speed' }, [[0.9, 'Relaxed'], [1, 'Normal pace'], [1.12, 'Brisk']].map(([v, l]) => h('option', { value: v, selected: v === +(LS.get('rate') || 1) }, l)));
   const bar = h('div', { class: 'pbar', style: 'margin:10px 0 4px;height:8px;border-radius:4px;background:#d9e3da;overflow:hidden' }, h('div', { class: 'pfill', style: 'height:100%;width:0;background:var(--vf-green);transition:width .4s' }));
   const fill = bar.firstChild, msg = h('div', { class: 'muted' }), prog = h('div', { hidden: true }, bar, msg);
+  // choose the slides of the video: only the slides ticked as approved on the Reports tab are offered; ones with nothing to show are flagged and unticked
+  const pick = h('div', { class: 'vpick' }); let deckAll = null, ticks = {};
+  const loadPick = async () => {
+    clear(pick); deckAll = null; if (!reports.length) return; const r = reports[+sel.value]; pick.append(h('span', { class: 'muted small' }, 'Loading the approved slides…'));
+    try {
+      const { deckFor } = await import('./reports.js?v=202612100740'); const d = await deckFor(r.iso_year, r.iso_week, { all: true }); clear(pick); if (!d) { pick.append(h('div', { class: 'note stale' }, 'This report could not be opened.')); return; }
+      deckAll = d; ticks = {}; d.slides.forEach(x => { ticks[x.key] = !x.empty; });
+      const cnt = h('span', { class: 'muted small' }), upd = () => { const n = d.slides.filter(x => ticks[x.key]).length; cnt.textContent = `${n} of ${d.slides.length} approved slides will be in the video`; go.disabled = !on || !canMake || busy || !n; };
+      const rowOf = x => { const ck = h('input', { type: 'checkbox', checked: ticks[x.key], onchange: () => { ticks[x.key] = ck.checked; upd(); } }); return h('label', { class: 'vpk' }, ck, h('span', {}, x.title), x.empty ? h('span', { class: 'badge warn' }, 'empty') : !x.lines.length && !x.photos ? h('span', { class: 'badge' }, 'no comment') : null); };
+      pick.append(h('div', { class: 'row', style: 'gap:10px;margin-top:8px' }, h('b', {}, 'Slides in the video'), cnt, h('span', { class: 'sp' }), h('button', { class: 'btn sec sm', type: 'button', onclick: () => { d.slides.forEach(x => { ticks[x.key] = !x.empty; }); loadView(); upd(); } }, 'Approved with content only'), h('button', { class: 'btn sec sm', type: 'button', onclick: () => { d.slides.forEach(x => { ticks[x.key] = true; }); loadView(); upd(); } }, 'All approved')));
+      const grid = h('div', { class: 'vpkgrid' }, d.slides.map(rowOf)); pick.append(grid);
+      function loadView() { grid.replaceChildren(...d.slides.map(rowOf)); }
+      upd();
+    } catch (e) { console.error(e); clear(pick); pick.append(h('div', { class: 'note stale' }, 'The slides could not be listed: ' + e.message)); }
+  };
+  sel.onchange = loadPick;
   let busy = false;
   const go = h('button', { class: 'btn', disabled: !on || !canMake || !reports.length, onclick: async () => {
     if (busy) return; busy = true; go.disabled = true; prog.hidden = false; LS.set('voice', vsel.value); LS.set('rate', rsel.value);
     const set = (t, f) => { msg.textContent = t; if (f != null) fill.style.width = Math.round(f * 100) + '%'; };
     try {
       const r = reports[+sel.value]; set('Preparing the slides…', 0.02);
-      const { deckFor } = await import('./reports.js?v=202612100736'); const deck = await deckFor(r.iso_year, r.iso_week); if (!deck) throw new Error('This report could not be opened.');
+      if (!deckAll) await loadPick(); const deck = deckAll && { ...deckAll, slides: deckAll.slides.filter(x => ticks[x.key]) }; if (!deck) throw new Error('This report could not be opened.'); if (!deck.slides.length) throw new Error('Tick at least one slide for the video.');
       const payload = await build(deck, { voice: vsel.value, rate: +rsel.value }, (t, f) => set(t, 0.05 + f * 0.4));
       set('Sending the slides to the video service…', 0.47);
       const id = await startVideo(payload, (i, n) => set(`The video service is waking up, trying again (${i}/${n})… this can take up to 2 minutes.`));
@@ -84,8 +99,8 @@ export async function render({ view }) {
     h('p', { class: 'muted' }, 'Turn an approved weekly report into an MP4 video: the slides move gently, each comment wipes in as it is spoken, and a natural voice reads the walk-through. If a slide has no written comment but you recorded a voice comment on the Presentation tab, your own voice is used for that slide.'),
     !on ? h('div', { class: 'note stale' }, 'Videos are made by the report service, which is not connected in demo mode.') : null,
     !canMake ? h('div', { class: 'note' }, 'Your role can watch and download videos but not make them.') : null,
-    reports.length ? h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, sel, vsel, rsel, go) : h('div', { class: 'empty' }, 'No approved report yet. Approve a weekly report on the Reports tab first.'), prog),
+    reports.length ? h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, sel, vsel, rsel, go) : h('div', { class: 'empty' }, 'No approved report yet. Approve a weekly report on the Reports tab first.'), pick, prog),
     h('div', { class: 'row', style: 'margin-top:14px' }, h('h3', { style: 'margin:0' }, 'Made videos')), list);
-  await showList();
-  try { const { nlmCard } = await import('./nlm.js?v=202612100736'); body.append(await nlmCard({ reports, canMake, isAdmin, onVideoChange: showList })); } catch (e) { console.error(e); }
+  await showList(); loadPick();
+  try { const { nlmCard } = await import('./nlm.js?v=202612100740'); body.append(await nlmCard({ reports, canMake, isAdmin, onVideoChange: showList })); } catch (e) { console.error(e); }
 }

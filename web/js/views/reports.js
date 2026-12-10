@@ -1,16 +1,16 @@
-import { h, clear, pct, num, fmtDate, toast, download, weekRange } from '../util.js?v=202612100736';
-import { S, ensure } from '../state.js?v=202612100736';
-import { periodize, periodLabel, relabel, MONTHS } from '../period.js?v=202612100736';
-import { wsFrequencyBlock } from './wsfreq.js?v=202612100736';
-import { dykeBlocks, sinkersBlock, srEffBlock, srFeedBlock, washBlock, flipMatrixBlocks, flipSummaryCharts, summaryKpis } from './blocks.js?v=202612100736';
+import { h, clear, pct, num, fmtDate, toast, download, weekRange } from '../util.js?v=202612100740';
+import { S, ensure } from '../state.js?v=202612100740';
+import { periodize, periodLabel, relabel, MONTHS } from '../period.js?v=202612100740';
+import { wsFrequencyBlock } from './wsfreq.js?v=202612100740';
+import { dykeBlocks, sinkersBlock, srEffBlock, srFeedBlock, washBlock, flipMatrixBlocks, flipSummaryCharts, summaryKpis } from './blocks.js?v=202612100740';
 const sinceYear = () => S.week.y - (S.week.w <= (S.period === 'week' ? 12 : S.period === 'month' ? 3 : 30) ? 1 : 0);   // trends read the selected year; the previous year is only needed in the first weeks
-import { db } from '../db.js?v=202612100736';
-import { statSection } from './statistics.js?v=202612100736';
-import * as A from '../analytics.js?v=202612100736';
-import { lineChart, barChart, PAL } from '../charts.js?v=202612100736';
+import { db } from '../db.js?v=202612100740';
+import { statSection } from './statistics.js?v=202612100740';
+import * as A from '../analytics.js?v=202612100740';
+import { lineChart, barChart, PAL } from '../charts.js?v=202612100740';
 const shortD = d => { const t = new Date(d + 'T00:00:00Z'); return t.getUTCDate() + '/' + (t.getUTCMonth() + 1); };
-import { weekPicker, table, band, bioTable } from './common.js?v=202612100736';
-import { zipLib } from '../xlsx.js?v=202612100736';
+import { weekPicker, table, band, bioTable } from './common.js?v=202612100740';
+import { zipLib } from '../xlsx.js?v=202612100740';
 
 const KEYS = ['workstation_audits', 'biosecurity_audits', 'parasitology_samples', 'ras_water_volume', 'ras_parasite_prevalence', 'day3_recounts', 'stocking_audits', 'fry_transfers', 'egg_separation_ratings', 'egg_volumetric_jars', 'pond_flips', 'bottom_rope_audits', 'hapa_exchanges', 'broodstock_density', 'pond_prep_scoring', 'sr_efficiency', 'sex_reversal_feed', 'hapa_wash_dispatch', 'hapa_stocked', 'dirty_hapas'];
 const CFG = window.BPM_CONFIG || {};
@@ -127,7 +127,7 @@ export async function render({ view, ctx }) {
           h('div', { class: 'row mt' }, h('span', { class: 'muted' }, 'Analysed graph from PowerPoint/Excel (replaces the chart on the slide):'), uploadBtn(R, s.key, 1, 'analysed_graph', graph, locked || !canEdit, draw))))));
     }
     // Statistical analyses: own section in report format (objective, graph, table, editable Hypothesis comment, tick = PowerPoint slide)
-    try { const { recountCard } = await import('./recount.js?v=202612100736'); body.append(await recountCard({ y, R, canEdit, locked })); } catch (e) { console.error(e); }
+    try { const { recountCard } = await import('./recount.js?v=202612100740'); body.append(await recountCard({ y, R, canEdit, locked })); } catch (e) { console.error(e); }
     try { body.append(await statSection({ R, y, w, canEdit, locked })); } catch (e) { console.error(e); body.append(h('div', { class: 'note stale' }, 'Statistical analyses could not be loaded: ' + e.message)); }
   };
   weekPicker(ctx, raw, draw); view.append(body); await draw();
@@ -252,7 +252,7 @@ function pack(R, calc) {
 }
 
 // ---- Presentation tab: the approved weekly report as slides (same sections, comments, photos and analysed graphs as the exported PowerPoint).
-export async function deckFor(y, w) {
+export async function deckFor(y, w, opts = {}) {   // opts.all: also return slides that have nothing to show (flagged empty), so a picker can offer them
   const saveW = S.week, saveP = S.period; S.week = { ...saveW, y, w }; S.period = 'week';
   try {
     const raw = await ensure(KEYS, y - (w <= 12 ? 1 : 0), true), R = await db.report(y, w, false); if (!R) return null;
@@ -270,7 +270,11 @@ export async function deckFor(y, w) {
       else { try { body = s.body(a).filter(Boolean); } catch (e) { console.error(s.key, e); } }
       const node = h('div', { class: 'slide' }, h('h3', {}, s.title), h('div', { class: 'sbody' }, h('div', {}, ...body), ...(s.photos ? [] : [h('div', {}, h('div', { class: 'sbox' }, h('ul', {}, lines.map(l => h('li', {}, l)))))])),
         h('img', { class: 'slogo', src: 'assets/victoryfarms-logo.png', alt: '' }), h('div', { class: 'sfoot' }, 'Victory Farms Confidential'), h('div', { class: 'sno' }, s.slide));
-      slides.push({ key: s.key, title: s.title, node, lines, photos: !!s.photos });
+      // a slide is empty when it has no written comment, no plotted point and no table row (only 'No data' notes)
+      const marks = node.querySelectorAll('svg.chart rect[rx="2"],svg.chart circle,svg.chart path[fill="none"]').length, rows = [...node.querySelectorAll('table.t tbody tr')].filter(r => r.textContent.trim() && !/no data|no records|no audits|none recorded|nothing/i.test(r.textContent)).length;
+      const empty = !s.photos && !graph && !lines.length && !marks && !rows;
+      if (empty && !opts.all) continue;
+      slides.push({ key: s.key, title: s.title, node, lines, photos: !!s.photos, empty });
     }
     return { report: R.report, slides };
   } finally { S.week = saveW; S.period = saveP; }

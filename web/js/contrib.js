@@ -1,8 +1,8 @@
 // How much the Best Practice audits contribute to the company targets: compliance and target progress for any day, week, month or year.
-import { S, ensure } from './state.js?v=202612100736';
-import { loadCfg, load as kload, WEIGHTS, plannedOn } from './kpi.js?v=202612100736';
-import { weekly } from './weekly.js?v=202612100736';
-import { PCS, RATE } from './targets-data.js?v=202612100736';
+import { S, ensure } from './state.js?v=202612100740';
+import { loadCfg, load as kload, WEIGHTS, plannedOn } from './kpi.js?v=202612100740';
+import { weekly } from './weekly.js?v=202612100740';
+import { PCS, RATE } from './targets-data.js?v=202612100740';
 const D = s => new Date(s + 'T00:00:00Z'), I = d => d.toISOString().slice(0, 10), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return I(d); };
 export const mondayOf = s => { const d = D(s), n = d.getUTCDay() || 7; return add(s, 1 - n); };
 export const weekNo = s => { const d = D(add(mondayOf(s), 3)), y = d.getUTCFullYear(); return { y, w: Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7) }; };
