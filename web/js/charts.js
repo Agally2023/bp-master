@@ -1,6 +1,6 @@
-import { download } from './util.js?v=202612101227';
-import { S } from './state.js?v=202612101227';
-import { periodWord } from './period.js?v=202612101227';
+import { download } from './util.js?v=202612101232';
+import { S } from './state.js?v=202612101232';
+import { periodWord } from './period.js?v=202612101232';
 // Dependency-free SVG charts in the Victory Farms palette.
 // Bars never use red (red is reserved for targets / non-compliance markers): their own palette, in order
 export const BARPAL = ['#0E812E', '#CB8306', '#00BDF0', '#3B6FD4', '#9B59D0', '#14A3A3'];
@@ -73,8 +73,8 @@ export function lineChart(o0) {
       const pts = s.values.map((v, i) => v == null || Number.isNaN(v) ? null : [x(i), y(v)]).filter(Boolean);
       if (pts.length > 1) svg.append(el('path', { d: `M${pts[0][0].toFixed(1)},${y(c.lo).toFixed(1)}` + pts.map(q => `L${q[0].toFixed(1)},${q[1].toFixed(1)}`).join('') + `L${pts.at(-1)[0].toFixed(1)},${y(c.lo).toFixed(1)}Z`, fill: col, 'fill-opacity': 0.16, stroke: 'none' }));
     }
-    svg.append(el('path', { d, fill: 'none', stroke: col, 'stroke-width': 2.4, 'stroke-linejoin': 'round' }));
-    s.values.forEach((v, i) => { if (v == null || Number.isNaN(v)) return; const p = el('circle', { cx: x(i), cy: y(v), r: 3.4, fill: col }); p.append(el('title', {}, `${s.name} · ${o.labels[i]}: ${f(v)}`)); svg.append(p); });
+    svg.append(el('path', { d, fill: 'none', stroke: col, 'stroke-width': 2.4, 'stroke-linejoin': 'round', ...(s.dash ? { 'stroke-dasharray': s.dash } : {}) }));
+    s.values.forEach((v, i) => { if (v == null || Number.isNaN(v)) return; if (s.noDots) return; const p = el('circle', { cx: x(i), cy: y(v), r: 3.4, fill: col }); p.append(el('title', {}, `${s.name} · ${o.labels[i]}: ${f(v)}`)); svg.append(p); });
     if (o.valueLabels) s.values.forEach((v, i) => { if (v != null && !Number.isNaN(v)) svg.append(el('text', { x: x(i), y: y(v) - 7, 'text-anchor': 'middle', fill: col, 'font-weight': 700 }, f(v))); });
   });
   return finish(c, o);

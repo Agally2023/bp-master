@@ -1,14 +1,14 @@
 // Regression predictor UI: used by the Statistics tab (full card with drivers, model table and what-if) and the AQUALAB tab (2D trend and projection charts).
-import { h, clear } from '../util.js?v=202612101227';
-import { lineChart } from '../charts.js?v=202612101227';
-import { load, project, OUTCOMES, SERIES, METHOD, fmtOf } from '../regress.js?v=202612101227';
+import { h, clear } from '../util.js?v=202612101232';
+import { lineChart } from '../charts.js?v=202612101232';
+import { load, project, OUTCOMES, SERIES, METHOD, fmtOf } from '../regress.js?v=202612101232';
 
 const fp = p => p == null ? 'n/a' : p < 0.001 ? '<0.001' : p.toFixed(3);
 export function projChart(p, title) {
   const f = fmtOf(p.meta), n = p.actual.length - p.H, pad = (a, lead) => [...Array(lead).fill(null), ...a];
   const join = a => [...Array(n - 1).fill(null), p.actual[n - 1], ...a];
-  const series = [{ name: 'Actual', values: p.actual, color: '#0E812E' }, { name: p.method === 'drivers' ? 'Model fit' : p.method === 'trend' ? 'Trend line' : 'Average', values: [...p.fitted.slice(0, n), ...Array(p.H).fill(null)], color: '#7A8794' },
-    { name: 'Projection', values: join(p.fc), color: '#3B6FD4' }, { name: 'Upper 80%', values: join(p.hi), color: '#9DB7EA' }, { name: 'Lower 80%', values: join(p.lo), color: '#9DB7EA' }];
+  const series = [{ name: 'Actual', values: p.actual, color: '#0E812E' }, { name: p.method === 'drivers' ? 'Model fit' : p.method === 'trend' ? 'Trend line' : 'Average', values: [...p.fitted.slice(0, n), ...Array(p.H).fill(null)], color: '#7A8794', noDots: true },
+    { name: 'Projection', values: join(p.fc), color: '#3B6FD4', dash: '7 5', noDots: true }, { name: 'Upper 80%', values: join(p.hi), color: '#9DB7EA', dash: '3 4', noDots: true }, { name: 'Lower 80%', values: join(p.lo), color: '#9DB7EA', dash: '3 4', noDots: true }];
   if (p.target != null) series.push({ name: 'Target', values: Array(p.actual.length).fill(p.target), color: '#CB8306' });
   return lineChart({ labels: p.labels, title: title || p.meta.label + ': trend and projection', yTitle: p.meta.label, xTitle: 'ISO week', series, fmt: p.meta.pct ? v => (v * 100).toFixed(0) + '%' : fmtOf(p.meta) });
 }

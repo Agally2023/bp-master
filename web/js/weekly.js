@@ -1,7 +1,7 @@
 // Weekly report data (hatch rate, egg efficiency, eggs, pieces stocked to ponds and to the lake) with their targets.
 // Source: the weekly_report table (Data Entry > Weekly Production Report, or an import of the "Weekly report data, PPT" sheet). Until it has rows the built-in copy of weeks 34 to 48 is used.
-import { S } from './state.js?v=202612101227';
-import { WEEKLY } from './weekly-data.js?v=202612101227';
+import { S } from './state.js?v=202612101232';
+import { WEEKLY } from './weekly-data.js?v=202612101232';
 const n = v => v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
 export function weekly() {
   const rows = S.data?.weekly_report || [];
