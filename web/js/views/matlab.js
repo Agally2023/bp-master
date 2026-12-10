@@ -1,7 +1,7 @@
 // MATLAB tab: interactive 3D surfaces and meshes (rotate, zoom, hover), each with objective, method with formulas, and results. A .m script reproduces each one in desktop MATLAB.
-import { h, clear } from '../util.js?v=202612101232';
-import { trendSection } from './regcard.js?v=202612101232';
-import { ANALYSES, byId, run, equation, matlabScript, business, PERIODS } from '../matlab3d.js?v=202612101232';
+import { h, clear, download as saveFile } from '../util.js?v=202612101243';
+import { trendSection } from './regcard.js?v=202612101243';
+import { ANALYSES, byId, run, equation, matlabScript, business, PERIODS } from '../matlab3d.js?v=202612101243';
 
 let loading = null;
 const loadPlotly = () => window.Plotly ? Promise.resolve() : (loading ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/plotly-gl3d.min.js'; s.onload = ok; s.onerror = () => { loading = null; no(new Error('3D library could not be loaded')); }; document.head.append(s); }));
@@ -9,7 +9,7 @@ const COLORS = [[0, '#2b4ea2'], [0.25, '#1fa3a8'], [0.5, '#7fcf6a'], [0.75, '#f3
 const mesh3 = (gx, gy, gz) => { const x = [], y = [], z = [], push = (a, b, c) => { x.push(a); y.push(b); z.push(c); };
   gy.forEach((yy, j) => { gx.forEach((xx, i) => push(xx, yy, gz[j][i])); push(null, null, null); }); gx.forEach((xx, i) => { gy.forEach((yy, j) => push(xx, yy, gz[j][i])); push(null, null, null); }); return { x, y, z }; };
 
-function download(name, text) { const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/plain' })), download: name }); document.body.append(a); a.click(); a.remove(); }
+function download(name, text) { saveFile(name, new Blob([text], { type: 'text/plain' })); }
 function formulas(r) {
   const a = r.a;
   if (a.type === 'rsm') return h('div', {},

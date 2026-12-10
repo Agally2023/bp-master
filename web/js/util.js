@@ -59,18 +59,17 @@ export function download(name, blob) {
       const has = pl => { try { return !!(C.PluginHeaders || []).some(x => x.name === pl) || !!P[pl]; } catch { return !!P[pl]; } };
       const FSx = P.Filesystem?.writeFile ? P.Filesystem : (has('Filesystem') && C.nativePromise ? { writeFile: call('Filesystem', 'writeFile') } : (C.registerPlugin?.('Filesystem'))), Sh = P.Share?.share ? P.Share : (has('Share') && C.nativePromise ? { share: call('Share', 'share') } : (C.registerPlugin?.('Share')));
       try {
-        if (!FSx?.writeFile || !Sh?.share) throw new Error('NOPLUGIN');
+        if (!FSx?.writeFile) throw new Error('NOPLUGIN');
         const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
-        const f = await FSx.writeFile({ path: name, data: b64, directory: 'CACHE' });
-        await Sh.share({ title: name, url: f.uri, dialogTitle: 'Save or share ' + name });
+        // save first: straight into the phone's Documents/BP-Master folder (visible in Files, Gallery apps and from the PC when connected)
+        await FSx.writeFile({ path: 'BP-Master/' + name, data: b64, directory: 'DOCUMENTS', recursive: true });
+        try { toast(name + ' saved in Documents/BP-Master'); } catch { alert(name + ' saved in Documents/BP-Master on this phone.'); }
+        if (Sh?.share && confirm('Saved to Documents/BP-Master.\n\nAlso open or share it now (WhatsApp, Drive, Open)?')) {
+          const f = await FSx.writeFile({ path: name, data: b64, directory: 'CACHE' }); await Sh.share({ title: name, url: f.uri, dialogTitle: 'Open or share ' + name });
+        }
       } catch (e) {
         const msg = String(e && e.message || e); if (/cancel/i.test(msg)) return;
-        try {   // sharing failed: save straight into the phone's Documents folder instead
-          const FS2 = FSx; if (!FS2?.writeFile) throw e;
-          const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
-          await FS2.writeFile({ path: name, data: b64, directory: 'DOCUMENTS', recursive: true }); alert(name + ' saved in the Documents folder of this phone.'); return;
-        } catch (e2) { /* fall through to the message below */ }
-        alert('Could not save ' + name + ' (' + (msg === 'NOPLUGIN' ? 'this Android app build cannot save files yet: install the latest BP-Master.apk. Found: ' + (C.PluginHeaders || []).map(x => x.name).join(', ') : msg) + ').');
+        alert('Could not save ' + name + ' (' + (msg === 'NOPLUGIN' ? 'this Android app build cannot save files yet: install the latest BP-Master.apk' : msg) + ').');
       }
     })();
     return;
