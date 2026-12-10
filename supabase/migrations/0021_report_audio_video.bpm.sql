@@ -17,3 +17,6 @@ create policy bpm_raud_del   on storage.objects for delete to authenticated
 update storage.buckets set file_size_limit = 52428800,
   allowed_mime_types = array['audio/webm','audio/ogg','audio/mp4','audio/mpeg','audio/mp3','audio/wav','audio/x-wav','audio/x-m4a','audio/aac','video/webm']
 where id = 'bpm-report-audio';
+
+-- later: the rules above used a raw aal2 check, which rejected users without a second factor (HTTP 400 on save).
+-- They were recreated with the same sign-in rule as the report images:  (select bpm_mfa_ok())  in place of  (auth.jwt()->>'aal')='aal2'.

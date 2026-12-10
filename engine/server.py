@@ -108,7 +108,8 @@ def video_job(jid, tok, me, spec):
                 size = os.path.getsize(out)
                 with open(out, 'rb') as f:
                     req = urllib.request.Request(SB + '/storage/v1/object/bpm-report-videos/' + urllib.parse.quote(path), method='POST', data=f, headers={'apikey': KEY, 'Authorization': 'Bearer ' + tok, 'Content-Type': 'video/mp4', 'Content-Length': str(size), 'x-upsert': 'true'})
-                    urllib.request.urlopen(req, timeout=300).read()
+                    try: urllib.request.urlopen(req, timeout=300).read()
+                    except urllib.error.HTTPError as e: raise RuntimeError(f'the video was made but could not be saved ({e.code}): ' + e.read().decode('utf8', 'replace')[:200])
             j.update(state='done', message='Ready', path=path, **info)
         except Exception as e:
             import traceback; traceback.print_exc(file=sys.stderr); j.update(state='error', message=f'{type(e).__name__}: {e}'[:300])
