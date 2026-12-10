@@ -1,9 +1,9 @@
 // Presentation tab: the approved weekly reports shown as a slide show on screen, with a spoken (text-to-speech) walk-through in the style of a NotebookLM overview.
-import { db } from '../db.js?v=202612100758';
-import { pdfOf, markdownPack } from './nlm.js?v=202612100758';
-import { rasterize } from '../rasterize.js?v=202612100758';
-import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612100758';
-import { serviceOn, VOICES, voiceUrl, canRecord, startRecording, saveComment, loadComments } from '../media.js?v=202612100758';
+import { db } from '../db.js?v=202612100807';
+import { pdfOf, markdownPack } from './nlm.js?v=202612100807';
+import { rasterize } from '../rasterize.js?v=202612100807';
+import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612100807';
+import { serviceOn, VOICES, voiceUrl, canRecord, startRecording, saveComment, loadComments } from '../media.js?v=202612100807';
 
 const LS = { get: k => { try { return localStorage.getItem('bpm.pres.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bpm.pres.' + k, v); } catch { } } };
 const TTS = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
@@ -25,11 +25,15 @@ const OPEN = ['Let\'s start with', 'Next, we have', 'Moving on to', 'Now let\'s 
 export function script(slide, i, n) {
   const open = i === 0 ? 'Let\'s start with' : i === n - 1 && n > 2 ? 'And finally,' : OPEN[(i * 3 + 1) % OPEN.length];
   const out = [{ text: `${open} ${slide.title.replace(/\s*\(.*?\)\s*/g, ' ').replace(/:\s*/g, ', ')}.`, lead: true }];
-  if (slide.photos) out.push({ text: 'These are the photos taken during this week\'s audits. Take a moment to look at what the team captured.' });
-  else if (!slide.lines.length) out.push({ text: 'There are no written comments on this slide. The charts and tables show how the numbers have moved over recent weeks.' });
+  if (slide.photos) out.push({ text: 'Photos from this week\'s audits.' });
+  else if (!slide.lines.length) out.push({ text: 'The chart shows how the numbers moved over recent weeks.' });
   else slide.lines.forEach((l, li) => splitSentences(l).forEach((t, k) => out.push({ text: t, li, first: k === 0 })));
-  if (!slide.photos && slide.node) { const ins = insights(slide.node); if (ins.length) { out.push({ text: ins.length > 1 || slide.lines.length ? 'Looking at the data itself.' : 'Looking at the data.', lead: true }); out.push(...ins); } }
-  const sg = slide.strat; if (sg) { out.push({ text: `The aim of this audit: ${sg.obj.charAt(0).toLowerCase() + sg.obj.slice(1)}`, lead: true, strat: 'Objective' }); if (sg.tg) out.push({ text: sg.tg.text.replace(/^(.*?), week (\d+): /, '$1 for week $2 stands at ') , strat: 'Target' }); out.push({ text: sg.focus.startsWith('Keep') || sg.focus.startsWith('Find') || sg.focus.startsWith('Close') ? `Focus: ${sg.focus.charAt(0).toLowerCase() + sg.focus.slice(1)}` : sg.focus, strat: 'Focus' }); }
+  // spoken explanation only (never written on the slide): the main point of the chart in two sentences, then one line on why the audit matters
+  if (!slide.photos) {
+    const ins = (slide.ins || (slide.node ? insights(slide.node) : [])).filter(x => x.svg).slice(0, 1);
+    for (const x of ins) { const sent = x.text.match(/[^.]+\.(\s|$)/g) || [x.text], part = (slide.auto ? sent.slice(2) : sent.slice(0, 2)).join('').trim(); if (part) out.push({ ...x, text: part }); }   // slides with generated comments already state the latest and best/weakest, so only the trend note is added
+    const sg = slide.strat; if (sg) { const t = sg.tg; out.push({ text: sg.obj.replace(/\.$/, '') + (t && t.ok === false ? `, which matters because ${t.label.toLowerCase()} is ${fmtT(t.a, t.kind)} against the ${fmtT(t.t, t.kind)} target.` : '.') }); }
+  }
   return out.map(o => ({ ...o, say: o.say || say(o.text) })).filter(o => o.say);
 }
 
@@ -88,8 +92,6 @@ export function enrich(slides, ctx = {}) {
     const tgs = targetStatus(st[1], ctx.weekly, ctx.w), score = ins.reduce((a, i) => a + i.better, 0);
     const focus = score < 0 ? 'Find the cause and correct it before the next audit.' : score > 0 ? 'Keep the practice and share what works.' : tgs && tgs.ok === false ? 'Close the gap to target: audit daily and fix repeat faults.' : 'Keep auditing and record every day.';
     sl.strat = { obj: st[0], tg: tgs, tgKey: st[1], focus, trend: score };
-    const row = (k, txt, cls = '', attrs = {}) => h('div', { class: 'pst ' + cls, ...attrs }, h('b', {}, k), h('span', {}, txt));
-    box.append(h('div', { class: 'pstrat' }, row('Objective', st[0]), tgs ? row('Target', tgs.text, 'ptg ' + (tgs.ok === false ? 'bad' : tgs.ok ? 'good' : ''), { title: 'Click for the weekly trend against target', 'data-tg': st[1] }) : row('Target', 'Protects ' + TG[st[1]][0].toLowerCase() + '.'), row('Focus', focus, score < 0 ? 'bad' : '')));
   }
 }
 // small weekly chart of a company target against its target value (opened by clicking the Target row)
@@ -126,8 +128,8 @@ function player(deck, host) {
   slides[0].node = coverNode; slides[slides.length - 1].node = closeNode;
   const n = slides.length, content = deck.slides.length;
   slides.forEach((s, i) => {
-    if (s.cover) s.script = [{ text: `Welcome. This is the Victory Farms Aqua Best Practice report for week ${w} of ${y}, covering ${dateTxt}.`, lead: true }, { text: `We will go through ${content} topic${content === 1 ? '' : 's'}, with the key points on each one.` }];
-    else if (s.closing) s.script = [{ text: `That brings us to the end of the week ${w} report.`, lead: true }, { text: 'Thank you for listening. Please raise any questions or follow up actions with the team.' }];
+    if (s.cover) s.script = [{ text: `Welcome. This is the Aqua Best Practice report for week ${w}, ${dateTxt}.`, lead: true }, { text: `${content} short topic${content === 1 ? '' : 's'} follow.` }];
+    else if (s.closing) s.script = [{ text: `That is the end of the week ${w} report. Thank you.`, lead: true }];
     else s.script = script(s, i - 1, content);
     s.script = s.script.map(o => ({ ...o, say: o.say || say(o.text) }));
   });
@@ -308,7 +310,7 @@ function player(deck, host) {
 
 export async function render({ view }) {
   stopCurrent?.();
-  const { deckFor } = await import('./reports.js?v=202612100758');
+  const { deckFor } = await import('./reports.js?v=202612100807');
   const body = h('div', {}); view.append(body);
   window.addEventListener('hashchange', function once() { if (!/#\/present/.test(location.hash)) { stopCurrent?.(); window.removeEventListener('hashchange', once); } });
   let list = []; try { list = await db.approvedReports(); } catch (e) { console.error(e); }
@@ -325,6 +327,6 @@ export async function render({ view }) {
   body.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, 'Presentation'), h('span', { class: 'sp' }), sel, status),
     h('p', { class: 'muted' }, 'Approved weekly reports, shown slide by slide with a spoken walk-through. Press play for the narration, use Expand for a larger screen or Full screen for landscape presenting.')), stageHost);
   const vids = h('div', { id: 'pvids', style: 'margin-top:16px' }); body.append(vids);   // the MP4 maker and the made videos live on this tab too
-  import('./videos.js?v=202612100758').then(m => m.render({ view: vids })).catch(e => { console.error(e); vids.append(h('div', { class: 'note stale' }, 'Videos could not be loaded: ' + e.message)); });
+  import('./videos.js?v=202612100807').then(m => m.render({ view: vids })).catch(e => { console.error(e); vids.append(h('div', { class: 'note stale' }, 'Videos could not be loaded: ' + e.message)); });
   await open();
 }
