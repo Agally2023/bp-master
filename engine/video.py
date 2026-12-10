@@ -21,7 +21,7 @@ def duration(path):
 
 def tts(text, voice=None, rate=1.0, out=None):
     """Spoken audio for `text`. Returns the path of an MP3 (out) or raises Unavailable."""
-    text = re.sub(r'\s+', ' ', str(text or '')).strip()[:1500]
+    text = re.sub(r'\s+', ' ', str(text or '')).strip()[:4500]
     if not text: raise ValueError('nothing to say')
     voice = voice if voice in VOICES else DEFAULT_VOICE
     out = out or tempfile.mktemp(suffix='.mp3')
