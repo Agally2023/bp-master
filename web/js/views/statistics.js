@@ -89,7 +89,22 @@ export async function statSection({ R, y, w, canEdit, locked }) {
   count(); return box;
 }
 
-// ---- Forecast and process control: trend, 4-week forecast with an 80% band, control limits and alarms for the weekly KPIs.
+// ---- Regression forecast: production (hatch rate, survival, stock to pond, stock to lake) projected from its trend and from the audit results that drive it
+function regressionCard() {
+  const sel = h('select', { 'aria-label': 'Production measure' }, ...Object.entries(PROD).map(([k, v]) => h('option', { value: k }, v.label))), hz = h('select', { 'aria-label': 'Weeks ahead' }, ...[4, 8, 12].map(n => h('option', { value: n, selected: n === 8 }, n + ' weeks ahead'))), out = h('div', {});
+  const draw = async () => {
+    clear(out); out.append(h('div', { class: 'empty' }, 'Fitting the regression…'));
+    try {
+      const rows = production(), key = sel.value, H = Number(hz.value), tr = trend(rows, key, H), aud = await auditMaps(rows), dm = MODELS[key] ? driverModel(rows, key, aud, H) : null; clear(out);
+      out.append(projectionBlock(key, rows, tr, dm));
+    } catch (e) { clear(out); out.append(h('p', { class: 'muted' }, 'The regression could not run: ' + e.message)); }
+  };
+  sel.onchange = hz.onchange = draw; draw();
+  return card('Regression forecast: production linked to audit results',
+    h('p', { class: 'muted' }, 'Least-squares regression is the predictor. The blue line is the trend of the measure over time; the amber line projects it from the audit results that come before it (for example the egg-jar score before the hatch rate). The shaded band is the 80% range. Each audit driver is checked against what the farm process predicts.'),
+    h('div', { class: 'row' }, h('label', { class: 'muted' }, 'Measure '), sel, hz), out);
+}
+// ---- Forecast and process control: trend, 4-week regression forecast with an 80% band, control limits and alarms for the weekly KPIs.
 function forecastCard() {
   const sel = h('select', { 'aria-label': 'Measure' }, ...METRICS.map(m => h('option', { value: m.id }, m.label))), out = h('div', {});
   const draw = async () => {
