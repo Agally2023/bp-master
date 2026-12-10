@@ -8,6 +8,11 @@ services:
     plan: free            # upgrade to Starter to avoid ~1 min cold start after idle
     region: frankfurt     # closest Render region to Kenya
     healthCheckPath: /
+    buildFilter:          # redeploy (which restarts the service and drops a video being made) only when the service itself changes
+      paths:
+        - engine/**
+        - web/modules.json
+        - render.yaml
     envVars:
       - key: SUPABASE_URL
         value: https://gtokqbahkdjwyasagosi.supabase.co

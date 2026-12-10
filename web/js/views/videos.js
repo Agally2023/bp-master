@@ -1,9 +1,9 @@
 // Videos tab: turn an approved weekly report into an MP4 (animated slides + a spoken walk-through, or your own recorded voice comment on a slide), then play or download it.
-import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612100755';
-import { db } from '../db.js?v=202612100755';
-import { script, say, titleSlides } from './presentation.js?v=202612100755';
-import { serviceOn, VOICES, startVideo, videoStatus, loadComments } from '../media.js?v=202612100755';
-import { rasterize, blobToB64 } from '../rasterize.js?v=202612100755';
+import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612100758';
+import { db } from '../db.js?v=202612100758';
+import { script, say, titleSlides } from './presentation.js?v=202612100758';
+import { serviceOn, VOICES, startVideo, videoStatus, loadComments } from '../media.js?v=202612100758';
+import { rasterize, blobToB64 } from '../rasterize.js?v=202612100758';
 
 const LS = { get: k => { try { return localStorage.getItem('bpm.vid.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bpm.vid.' + k, v); } catch { } } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -64,7 +64,7 @@ export async function render({ view }) {
   const loadPick = async () => {
     clear(pick); deckAll = null; if (!reports.length) return; const r = reports[+sel.value]; pick.append(h('span', { class: 'muted small' }, 'Loading the approved slides…'));
     try {
-      const { deckFor } = await import('./reports.js?v=202612100755'); const d = await deckFor(r.iso_year, r.iso_week, { all: true }); clear(pick); if (!d) { pick.append(h('div', { class: 'note stale' }, 'This report could not be opened.')); return; }
+      const { deckFor } = await import('./reports.js?v=202612100758'); const d = await deckFor(r.iso_year, r.iso_week, { all: true }); clear(pick); if (!d) { pick.append(h('div', { class: 'note stale' }, 'This report could not be opened.')); return; }
       deckAll = d; ticks = {}; d.slides.forEach(x => { ticks[x.key] = !x.empty; });
       const cnt = h('span', { class: 'muted small' }), upd = () => { const n = d.slides.filter(x => ticks[x.key]).length; cnt.textContent = `${n} of ${d.slides.length} approved slides will be in the video`; go.disabled = !on || !canMake || busy || !n; };
       const rowOf = x => { const ck = h('input', { type: 'checkbox', checked: ticks[x.key], onchange: () => { ticks[x.key] = ck.checked; upd(); } }); return h('label', { class: 'vpk' }, ck, h('span', {}, x.title), x.empty ? h('span', { class: 'badge warn' }, 'empty') : !x.lines.length && !x.photos ? h('span', { class: 'badge' }, 'no comment') : null); };
@@ -83,13 +83,19 @@ export async function render({ view }) {
       const r = reports[+sel.value]; set('Preparing the slides…', 0.02);
       if (!deckAll) await loadPick(); const deck = deckAll && { ...deckAll, slides: deckAll.slides.filter(x => ticks[x.key]) }; if (!deck) throw new Error('This report could not be opened.'); if (!deck.slides.length) throw new Error('Tick at least one slide for the video.');
       const payload = await build(deck, { voice: vsel.value, rate: +rsel.value }, (t, f) => set(t, 0.05 + f * 0.4));
-      set('Sending the slides to the video service…', 0.47);
-      const id = await startVideo(payload, (i, n) => set(`The video service is waking up, trying again (${i}/${n})… this can take up to 2 minutes.`));
-      for (;;) {
-        await sleep(2500); const s = await videoStatus(id);
-        if (s.state === 'error') throw new Error(s.message);
-        set(s.state === 'done' ? 'Ready' : `Making the video: ${s.message}`, 0.5 + 0.5 * (s.total ? s.done / s.total : 0));
-        if (s.state === 'done') { fill.style.width = '100%'; toast(`Video ready (${fmtTime(s.seconds || 0)}, ${mb(s.bytes)})` + (s.warnings?.length ? '. Note: ' + s.warnings.join('; ') + ', so it has no narration.' : ''), !!s.warnings?.length); break; }
+      // the report service keeps a video job in memory: if it restarts while the video is being made (a new version is deployed, or the free plan sleeps) the job is lost. Send the slides again, up to 3 times.
+      for (let attempt = 0; ; attempt++) {
+        set(attempt ? `The video service restarted. Sending the slides again (${attempt}/3)…` : 'Sending the slides to the video service…', 0.47);
+        const id = await startVideo(payload, (i, n) => set(`The video service is waking up, trying again (${i}/${n})… this can take up to 2 minutes.`));
+        let lost = false;
+        for (;;) {
+          await sleep(2500); let s;
+          try { s = await videoStatus(id); } catch (e) { if (/unknown video job|restarted/i.test(e.message) && attempt < 3) { lost = true; break; } throw e; }
+          if (s.state === 'error') throw new Error(s.message);
+          set(s.state === 'done' ? 'Ready' : `Making the video: ${s.message}`, 0.5 + 0.5 * (s.total ? s.done / s.total : 0));
+          if (s.state === 'done') { fill.style.width = '100%'; toast(`Video ready (${fmtTime(s.seconds || 0)}, ${mb(s.bytes)})` + (s.warnings?.length ? '. Note: ' + s.warnings.join('; ') + ', so it has no narration.' : ''), !!s.warnings?.length); break; }
+        }
+        if (!lost) break; await sleep(6000);
       }
       await db.audit?.('create', 'report_video', `${r.iso_year}-${r.iso_week}`); await showList();
     } catch (e) { console.error(e); toast('The video could not be made: ' + e.message, true); set('Failed: ' + e.message, 0); }
@@ -102,5 +108,5 @@ export async function render({ view }) {
     reports.length ? h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, sel, vsel, rsel, go) : h('div', { class: 'empty' }, 'No approved report yet. Approve a weekly report on the Reports tab first.'), pick, prog),
     h('div', { class: 'row', style: 'margin-top:14px' }, h('h3', { style: 'margin:0' }, 'Made videos')), list);
   await showList(); loadPick();
-  try { const { nlmCard } = await import('./nlm.js?v=202612100755'); body.append(await nlmCard({ reports, canMake, isAdmin, onVideoChange: showList })); } catch (e) { console.error(e); }
+  try { const { nlmCard } = await import('./nlm.js?v=202612100758'); body.append(await nlmCard({ reports, canMake, isAdmin, onVideoChange: showList })); } catch (e) { console.error(e); }
 }
