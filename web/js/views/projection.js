@@ -1,8 +1,8 @@
 // Shared by the Statistics and AQUALAB tabs: a 2D graph of a production measure (actual, regression trend, audit-driven projection with its range, target)
 // and the plain-language table that explains which audit results move it, by how much, and whether that agrees with how the farm works.
-import { h } from '../util.js?v=202612101405';
-import { lineChart } from '../charts.js?v=202612101405';
-import { PROD, fmtOf, trendLine, sentenceOf, driverLine } from '../regress.js?v=202612101405';
+import { h } from '../util.js?v=202612101406';
+import { lineChart } from '../charts.js?v=202612101406';
+import { PROD, fmtOf, trendLine, sentenceOf, driverLine } from '../regress.js?v=202612101406';
 
 export function projectionBlock(key, rows, tr, dm, { title, h: ht = 260 } = {}) {
   const f = fmtOf(key), P = PROD[key], n = rows.length, out = h('div', {});
