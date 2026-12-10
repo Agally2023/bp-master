@@ -1,6 +1,7 @@
 // MATLAB tab: interactive 3D surfaces and meshes (rotate, zoom, hover), each with objective, method with formulas, and results. A .m script reproduces each one in desktop MATLAB.
-import { h, clear } from '../util.js?v=202612100909';
-import { ANALYSES, byId, run, equation, matlabScript, business, PERIODS } from '../matlab3d.js?v=202612100909';
+import { h, clear } from '../util.js?v=202612101227';
+import { trendSection } from './regcard.js?v=202612101227';
+import { ANALYSES, byId, run, equation, matlabScript, business, PERIODS } from '../matlab3d.js?v=202612101227';
 
 let loading = null;
 const loadPlotly = () => window.Plotly ? Promise.resolve() : (loading ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/plotly-gl3d.min.js'; s.onload = ok; s.onerror = () => { loading = null; no(new Error('3D library could not be loaded')); }; document.head.append(s); }));
@@ -67,6 +68,7 @@ export async function render({ view }) {
     body.append(h('details', { class: 'card' }, h('summary', {}, 'Method and formulas'), formulas(res)));
     try { await loadPlotly(); await plot(box, res, mode); } catch (e) { clear(box); box.append(h('p', { class: 'muted' }, e.message + '. 3D needs WebGL; the scorecard and statistics are still valid.')); }
   };
+  view.append(trendSection());
   view.append(h('div', { class: 'card' }, h('h2', {}, '3D analysis for decisions'),
     h('p', { class: 'muted' }, 'Each analysis shows input, output, profitability, production, the decision, management and the projection, then the 3D surface and the statistics behind it. Prices are yours: enter them once and every KES figure updates.'),
     h('div', { class: 'row', style: 'gap:16px;flex-wrap:wrap' }, money('v', 'Value of one surviving fry (KES)', 'Selling or transfer value of one fry that survives'), money('c', 'Cost of one stocked fry (KES)', 'Cost of one fry put into a hapa or pond')), h('div', { class: 'mt' }, list)), body);
