@@ -1,5 +1,6 @@
 // BP Master for Windows: a real installed app (own window, icon, taskbar entry) that opens the live BP Master, so every release reaches the app at once.
-const { app, BrowserWindow, shell, session, Menu } = require('electron');
+const { app, BrowserWindow, shell, session, Menu, ipcMain } = require('electron');
+const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const START = process.env.BPM_URL || 'https://bp-master.steveochieng299.workers.dev/';
@@ -10,7 +11,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 let win;
 function create() {
   win = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#111111', icon: path.join(__dirname, 'icon.png'), title: 'BP Master',
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false } });
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, preload: path.join(__dirname, 'preload.js') } });
   Menu.setApplicationMenu(null);
   win.webContents.setUserAgent(win.webContents.getUserAgent() + ' BPMasterApp/' + app.getVersion());
   win.loadURL(START);
@@ -23,6 +24,37 @@ function create() {
   });
   win.webContents.on('will-navigate', (e, url) => { try { if (new URL(url).hostname !== HOME && !url.startsWith('file:')) { e.preventDefault(); shell.openExternal(url); } } catch { e.preventDefault(); } });
 }
+// ---- automatic file sync: the main compartments of this PC are scanned for the audit workbooks, no folder has to be chosen
+const EXT = /\.(xls|xlsx|xlsm|xlsb|csv)$/i, SKIP = /^(node_modules|appdata|\$recycle\.bin|windows|program files.*|\.git)$/i, MAXF = 60e6;
+function roots() {
+  const set = new Set(), add = p => { try { if (p && fs.statSync(p).isDirectory()) set.add(fs.realpathSync(p)); } catch { } };
+  const h = os.homedir(); ['Desktop', 'Documents', 'Downloads'].forEach(n => add(path.join(h, n)));
+  ['desktop', 'documents', 'downloads'].forEach(k => { try { add(app.getPath(k)); } catch { } });
+  [process.env.OneDrive, process.env.OneDriveCommercial, process.env.OneDriveConsumer].forEach(add);
+  try { fs.readdirSync(h).filter(n => /^OneDrive|sharepoint|victory/i.test(n)).forEach(n => add(path.join(h, n))); } catch { }
+  return [...set];
+}
+function inRoots(p) { try { const r = fs.realpathSync(p).toLowerCase(); return roots().some(d => r.startsWith(d.toLowerCase() + path.sep)); } catch { return false; } }
+const trusted = e => { try { return new URL(e.senderFrame.url).hostname === HOME; } catch { return false; } };
+ipcMain.handle('bpm:scan', (e, opts) => {
+  if (!trusted(e)) throw new Error('not allowed');
+  let names; try { names = new RegExp(String((opts && opts.names) || '.').slice(0, 400), 'i'); } catch { names = /./; }
+  const out = [], seen = new Set();
+  const walk = (dir, depth) => {
+    if (out.length >= 400 || depth > 4) return; let list; try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const d of list) {
+      if (d.name.startsWith('.') || d.name.startsWith('~$')) continue; const full = path.join(dir, d.name);
+      if (d.isDirectory()) { if (!SKIP.test(d.name)) walk(full, depth + 1); }
+      else if (EXT.test(d.name) && names.test(d.name)) { try { const st = fs.statSync(full), key = full.toLowerCase(); if (!seen.has(key) && st.size <= MAXF) { seen.add(key); out.push({ path: full, name: d.name, size: st.size, mtime: st.mtimeMs }); } } catch { } }
+    }
+  };
+  roots().forEach(r => walk(r, 0)); return { files: out, roots: roots().map(r => path.basename(r)) };
+});
+ipcMain.handle('bpm:read', async (e, p) => {
+  if (!trusted(e)) throw new Error('not allowed'); p = String(p || '');
+  if (!EXT.test(p) || !inRoots(p)) throw new Error('Not an allowed file'); const st = await fs.promises.stat(p); if (st.size > MAXF) throw new Error('File is over 60 MB');
+  return fs.promises.readFile(p);
+});
 app.whenReady().then(() => {
   // folder sync (File System Access) and downloads (Excel/PowerPoint exports) are allowed for BP Master only
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(new URL(wc.getURL() || 'about:blank').hostname === HOME && ['fileSystem', 'clipboard-sanitized-write', 'notifications'].includes(perm)));

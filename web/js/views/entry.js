@@ -1,14 +1,15 @@
-import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612100833';
-import { S, ensure, invalidate, modByKey } from '../state.js?v=202612100833';
-import { db } from '../db.js?v=202612100833';
-import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612100833';
-import { importPanel, batchesPanel } from './import.js?v=202612100833';
-import { table } from './common.js?v=202612100833';
-import { zipLib } from '../xlsx.js?v=202612100833';
-import * as FS from '../folder-sync.js?v=202612100833';
-import * as GS from '../graph-sync.js?v=202612100833';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612100833';
-import { download } from '../util.js?v=202612100833';
+import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612100837';
+import { S, ensure, invalidate, modByKey } from '../state.js?v=202612100837';
+import { db } from '../db.js?v=202612100837';
+import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612100837';
+import { importPanel, batchesPanel } from './import.js?v=202612100837';
+import { table } from './common.js?v=202612100837';
+import { zipLib } from '../xlsx.js?v=202612100837';
+import * as FS from '../folder-sync.js?v=202612100837';
+import * as NS from '../native-sync.js?v=202612100837';
+import * as GS from '../graph-sync.js?v=202612100837';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612100837';
+import { download } from '../util.js?v=202612100837';
 
 const GROUPS = ['Incubation', 'Eggs', 'Fry', 'Nursery', 'Broodstock', 'Production'];
 let current = 'ALL', tab = 'form';
@@ -202,7 +203,7 @@ async function pickAndPush(onProgress = () => { }) {
 // Sync: pick the OneDrive-synced SharePoint folder once; every Excel file in it is then read, each sheet is recognised from the module markers and the
 // new rows are loaded (same importer as Data entry). Needs Chrome or Edge. Other browsers fall back to choosing the files.
 function syncBtn() {   // shown to administrators only
-  const label = async () => GS.configured() ? 'Sync files from SharePoint' : (await FS.folderName()) ? `Sync files (${await FS.folderName()})` : 'Sync files';
+  const label = async () => NS.kind() ? `Sync files (${NS.where()}, automatic)` : GS.configured() ? 'Sync files from SharePoint' : (await FS.folderName()) ? `Sync files (${await FS.folderName()})` : 'Sync files';
   const b = h('button', { class: 'btn sec', type: 'button', title: 'Load new rows from the audit workbooks in SharePoint' }, 'Sync files'); label().then(t => b.textContent = t);
   const msg = h('span', { class: 'muted', style: 'font-size:.85em' });
   const setup = h('button', { class: 'btn sec', type: 'button', title: 'Connect SharePoint (one time) or choose a local folder', onclick: () => syncSetup(async () => { b.textContent = await label(); }) }, 'Sync setup');
@@ -214,6 +215,10 @@ function syncBtn() {   // shown to administrators only
   b.onclick = async () => {
     b.disabled = true; const old = b.textContent;
     try {
+      if (NS.kind()) {   // installed app: the main folders are found automatically
+        if (!(await NS.hasAccess())) { await NS.requestAccess(); toast('Switch on "Allow access to all files" for BP Master, come back and press Sync again'); return; }
+        b.textContent = 'Syncing…'; const r = await NS.syncNative(t => { msg.textContent = t; }); msg.textContent = ''; report(r); return;
+      }
       if (GS.configured()) { b.textContent = 'Syncing…'; const r = await GS.syncSharePoint(t => { msg.textContent = t; }, true); msg.textContent = ''; report(r); return; }
       if (!FS.supported()) { const r = await pickAndPush(t => { msg.textContent = t; }); msg.textContent = ''; if (r) report(r); return; }
       if (!(await FS.folderName())) { await FS.chooseFolder(); }
@@ -252,6 +257,7 @@ function markPanel() {
     h('summary', { style: 'font-weight:700;cursor:pointer' }, 'File markers and sync log (phone and PC)'),
     h('p', { class: 'muted', style: 'margin:.4rem 0' }, 'Name a file with the marker ', h('b', {}, 'BPM_'), ' at the start, e.g. ', h('b', {}, ex), '. Phone and PC then recognise it the same way. Each file also carries a content fingerprint: once one device has loaded it, the other skips it.'),
     h('label', { class: 'row', style: 'gap:.4rem;align-items:center' }, ck, 'Only sync files that carry the BPM_ marker'),
+    NS.kind() ? h('p', { class: 'muted', style: 'margin:.4rem 0' }, 'Automatic: ' + (NS.kind() === 'pc' ? 'Desktop, Documents, Downloads and OneDrive on this PC' : 'Documents, Download, OneDrive and WhatsApp documents on this phone') + ' are searched every 10 minutes. Nothing to choose or upload.') : null,
     log.length ? h('div', { style: 'max-height:180px;overflow:auto;margin-top:8px;font-size:.85em' }, log.map(x => h('div', { style: 'display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid #e3ece3;padding:2px 0' },
       h('span', {}, (x.marked ? '🏷 ' : '') + x.name), h('span', { class: 'muted' }, `${ST[x.state] || x.state}${x.rows ? ' · ' + x.rows.toLocaleString() + ' rows' : ''} · ${new Date(x.t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`)))) : h('p', { class: 'muted', style: 'margin:.4rem 0' }, 'No files synced yet.'));
 }
@@ -268,7 +274,7 @@ function exportBtn(mods, name, label) {
     try {
       const JSZip = await zipLib(); const logo = await fetch('assets/vf-xlsx-logo.jpg').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
       if (mods[0].key === 'egg_volumetric_jars' && mods[1]?._tab) {     // laid out exactly like the parent workbook (VF Egg Collection Monitoring Data)
-        const { buildEggParentXlsx } = await import('../eggparent.js?v=202612100833');
+        const { buildEggParentXlsx } = await import('../eggparent.js?v=202612100837');
         const blob = await buildEggParentXlsx(JSZip, mods[0], await db.load(mods[0].key), mods[1], await db.load(mods[1].key), logo);
         download(`Egg_Volumetric_Data_${todayIso()}.xlsx`, blob); await db.audit('export', 'excel', name); return;
       }
@@ -313,7 +319,8 @@ async function autoSync() {
   if (autoBusy || document.hidden || !db.tok && !db.demo || db.user?.role !== 'admin') return;   // sync is an administrator function
   try {
     let r;
-    if (GS.configured()) { if (!GS.signedIn()) return; autoBusy = true; r = await GS.syncSharePoint(); }
+    if (NS.kind()) { if (!(await NS.hasAccess())) return; autoBusy = true; r = await NS.syncNative(); }
+    else if (GS.configured()) { if (!GS.signedIn()) return; autoBusy = true; r = await GS.syncSharePoint(); }
     else { if (!FS.supported() || (await FS.permission(false)) !== 'granted') return; autoBusy = true; r = await FS.syncFolder(); } const tot = r.imported.reduce((n, x) => n + x.rows, 0);
     if (tot) toast(`Auto-sync loaded ${tot.toLocaleString()} new rows: ` + [...new Set(r.imported.filter(x => x.rows).map(x => x.module))].join(', '));
   } catch { } finally { autoBusy = false; }

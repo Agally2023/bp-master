@@ -34,8 +34,10 @@ jobs:
           sed -i 's/APPVER/1.0.${{ github.run_number }}/' capacitor.config.json
           npm install
           npx cap add android
+          # file access plugin: the sync reads the phone's main folders (Documents, Download, OneDrive...) by itself
+          cp native/BpmFilesPlugin.java native/MainActivity.java android/app/src/main/java/ke/co/victoryfarms/bpmaster/
           # microphone for voice comments on slides (Presentation tab)
-          sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />\n    <application#' android/app/src/main/AndroidManifest.xml
           npx @capacitor/assets generate --android --iconBackgroundColor '#FFFFFF' --iconBackgroundColorDark '#FFFFFF'
           npx cap sync android
       - name: Use the fixed signing key (so every new APK installs over the old app without uninstalling)
