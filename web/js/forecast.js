@@ -1,6 +1,6 @@
-// Forecasting and process control on weekly KPIs: regression forecast with an 80% prediction band, OLS trend (slope, R², t-test),
+// Forecasting and process control on weekly KPIs: Holt linear-trend forecast with an 80% band, OLS trend (slope, R², t-test),
 // individuals control chart (centre ± 3σ from the average moving range) and the two standard alarm rules (point beyond 3σ, run of 8 on one side).
-import { S, ensure } from './state.js?v=202612101406';
+import { S, ensure } from './state.js?v=202612101407';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
 const sd = a => a.length < 2 ? 0 : Math.sqrt(a.reduce((s, x) => s + (x - mean(a)) ** 2, 0) / (a.length - 1));
@@ -45,15 +45,18 @@ export function ols(v) {
   const p = n > 2 && se ? pTwo(t, n - 2) : 1;
   return { slope: b, r2: sst ? 1 - sse / sst : 0, p, up: b > 0 ? 1 - p / 2 : p / 2 };   // up = chance the underlying trend is upward
 }
-// Regression forecast: a least-squares line through the weekly values, projected h weeks ahead, with a prediction band (default 80%) that widens the further out it goes.
-// (Kept under the name holt() so existing callers keep working: the result has the same shape, { fc: [{ f, lo, hi }], sigma }.)
-export function regForecast(v, h = 4, level = 0.8) {
-  const n = v.length, xs = v.map((_, i) => i), mx = mean(xs), my = mean(v), sxx = xs.reduce((s, x) => s + (x - mx) ** 2, 0), b = sxx ? xs.reduce((s, x, i) => s + (x - mx) * (v[i] - my), 0) / sxx : 0, a = my - b * mx;
-  const sse = v.reduce((s, y, i) => s + (y - a - b * i) ** 2, 0), s = n > 2 ? Math.sqrt(sse / (n - 2)) : 0, tq = n > 2 ? tInv(1 - (1 - level) / 2, n - 2) : 1.2816, out = [];
-  for (let k = 1; k <= h; k++) { const x = n - 1 + k, f = a + b * x, w = tq * s * Math.sqrt(1 + 1 / n + (sxx ? (x - mx) ** 2 / sxx : 0)); out.push({ f, lo: f - w, hi: f + w }); }
-  return { fc: out, sigma: s, slope: b, intercept: a, level };
+// Holt's linear exponential smoothing; α, β picked by a small grid search on one-step squared error
+export function holt(v, h = 4) {
+  let best = null;
+  for (const al of [0.2, 0.3, 0.4, 0.5, 0.6, 0.8]) for (const be of [0.05, 0.1, 0.2, 0.3]) {
+    let l = v[0], b = v.length > 1 ? v[1] - v[0] : 0, sse = 0; const err = [];
+    for (let i = 1; i < v.length; i++) { const f = l + b, e = v[i] - f; err.push(e); sse += e * e; const l2 = al * v[i] + (1 - al) * (l + b); b = be * (l2 - l) + (1 - be) * b; l = l2; }
+    if (!best || sse < best.sse) best = { sse, l, b, err, al, be };
+  }
+  const sig = sd(best.err), out = [];
+  for (let k = 1; k <= h; k++) { const f = best.l + k * best.b, w = 1.2816 * sig * Math.sqrt(k); out.push({ f, lo: f - w, hi: f + w }); }
+  return { fc: out, sigma: sig, alpha: best.al, beta: best.be };
 }
-export const holt = regForecast;
 export function control(v) {
   const mr = v.slice(1).map((x, i) => Math.abs(x - v[i])), cl = mean(v), s = mr.length ? mean(mr) / 1.128 : 0, ucl = cl + 3 * s, lcl = cl - 3 * s, flags = [];
   v.forEach((x, i) => { if (s && (x > ucl || x < lcl)) flags.push({ i, rule: 'Beyond 3σ limit' }); });
