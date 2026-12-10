@@ -1,9 +1,9 @@
 // Presentation tab: the approved weekly reports shown as a slide show on screen, with a spoken (text-to-speech) walk-through in the style of a NotebookLM overview.
-import { db } from '../db.js?v=202612100807';
-import { pdfOf, markdownPack } from './nlm.js?v=202612100807';
-import { rasterize } from '../rasterize.js?v=202612100807';
-import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612100807';
-import { serviceOn, VOICES, voiceUrl, canRecord, startRecording, saveComment, loadComments } from '../media.js?v=202612100807';
+import { db } from '../db.js?v=202612100831';
+import { pdfOf, markdownPack } from './nlm.js?v=202612100831';
+import { rasterize } from '../rasterize.js?v=202612100831';
+import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612100831';
+import { serviceOn, VOICES, voiceUrl, canRecord, startRecording, saveComment, loadComments } from '../media.js?v=202612100831';
 
 const LS = { get: k => { try { return localStorage.getItem('bpm.pres.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bpm.pres.' + k, v); } catch { } } };
 const TTS = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
@@ -237,6 +237,19 @@ function player(deck, host) {
       const vc = s.key && !s.lines.length && lineNo === 1 && comments[s.key];   // a recorded voice comment replaces the filler line of a slide that has no written comment
       const sv = vc || (voiceName.startsWith('srv:') && serviceOn());
       if (!TTS && !sv) { timer = setTimeout(() => { if (my !== tok) return; lineNo++; step(); }, Math.max(3500, line.text.length * 70)); return; }   // no voice at all on this device: captions only
+      const hasVc = s.key && !s.lines.length && comments[s.key], joinSay = arr => arr.map(o => /[.!?;:]$/.test(o.say) ? o.say : o.say + '.').join(' '), full = joinSay(s.script.slice(lineNo));
+      if (sv && !hasVc && full.length <= 4400) {   // the whole slide is one recording: no gaps between sentences; captions and bullets follow the sound
+        const base = lineNo, rest = s.script.slice(base), tot = rest.reduce((a, o) => a + o.say.length + 1, 0); let acc = 0; const cum = rest.map(o => (acc += o.say.length + 1) / tot);
+        let ended = false; const fin = () => { if (ended || my !== tok) return; ended = true; lineNo = s.script.length; timer = setTimeout(step, 450); };
+        const bad = e => { if (my !== tok || ended) return; ended = true; console.warn('natural voice failed', e); if (!srvWarned) { srvWarned = true; toast('The natural voice could not play (' + (e?.message || 'blocked') + '). Using this device\'s voice instead.', true); } voiceName = ''; voiceSel.value = ''; speak(); };
+        Promise.resolve(voiceUrl(full, voiceName.slice(4), rate)).then(url => {
+          if (my !== tok) return; const a = new Audio(url); curAudio = a; let k = 0;
+          a.ontimeupdate = () => { if (my !== tok || !a.duration) return; const fr = a.currentTime / a.duration; let j = 0; while (j < cum.length - 1 && fr >= cum[j]) j++; if (j !== k) { k = j; lineNo = base + k; const l = s.script[lineNo]; setCap(l.text, null); if (l.li != null) reveal(l.li); highlight(l); } };
+          a.onended = fin; a.onerror = () => bad(new Error('audio error')); const pr = a.play(); pr?.catch?.(bad);
+        }).catch(bad);
+        const ns = slides[idx + 1]; if (ns?.script) voiceUrl(joinSay(ns.script), voiceName.slice(4), rate).catch(() => { });   // the next slide is recorded while this one plays
+        timer = setTimeout(() => { if (my === tok && !ended) { try { curAudio?.pause(); } catch { } fin(); } }, 240000); return;
+      }
       if (sv) {
         let moved0 = false; const next0 = () => { if (moved0 || my !== tok) return; moved0 = true; lineNo++; timer = setTimeout(step, line.lead ? 300 : 110); };
         const fail = e => { if (my !== tok || moved0) return; console.warn('natural voice failed', e); if (vc) return next0(); if (!srvWarned) { srvWarned = true; toast('The natural voice could not play (' + (e?.message || 'blocked') + '). Using this device\'s voice instead.', true); } voiceName = ''; voiceSel.value = ''; speak(); };
@@ -310,7 +323,7 @@ function player(deck, host) {
 
 export async function render({ view }) {
   stopCurrent?.();
-  const { deckFor } = await import('./reports.js?v=202612100807');
+  const { deckFor } = await import('./reports.js?v=202612100831');
   const body = h('div', {}); view.append(body);
   window.addEventListener('hashchange', function once() { if (!/#\/present/.test(location.hash)) { stopCurrent?.(); window.removeEventListener('hashchange', once); } });
   let list = []; try { list = await db.approvedReports(); } catch (e) { console.error(e); }
@@ -327,6 +340,6 @@ export async function render({ view }) {
   body.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, 'Presentation'), h('span', { class: 'sp' }), sel, status),
     h('p', { class: 'muted' }, 'Approved weekly reports, shown slide by slide with a spoken walk-through. Press play for the narration, use Expand for a larger screen or Full screen for landscape presenting.')), stageHost);
   const vids = h('div', { id: 'pvids', style: 'margin-top:16px' }); body.append(vids);   // the MP4 maker and the made videos live on this tab too
-  import('./videos.js?v=202612100807').then(m => m.render({ view: vids })).catch(e => { console.error(e); vids.append(h('div', { class: 'note stale' }, 'Videos could not be loaded: ' + e.message)); });
+  import('./videos.js?v=202612100831').then(m => m.render({ view: vids })).catch(e => { console.error(e); vids.append(h('div', { class: 'note stale' }, 'Videos could not be loaded: ' + e.message)); });
   await open();
 }
