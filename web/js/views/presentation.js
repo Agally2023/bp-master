@@ -1,9 +1,9 @@
 // Presentation tab: the approved weekly reports shown as a slide show on screen, with a spoken (text-to-speech) walk-through in the style of a NotebookLM overview.
-import { db } from '../db.js?v=202612100740';
-import { pdfOf, markdownPack } from './nlm.js?v=202612100740';
-import { rasterize } from '../rasterize.js?v=202612100740';
-import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612100740';
-import { serviceOn, VOICES, voiceUrl, canRecord, startRecording, saveComment, loadComments } from '../media.js?v=202612100740';
+import { db } from '../db.js?v=202612100755';
+import { pdfOf, markdownPack } from './nlm.js?v=202612100755';
+import { rasterize } from '../rasterize.js?v=202612100755';
+import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612100755';
+import { serviceOn, VOICES, voiceUrl, canRecord, startRecording, saveComment, loadComments } from '../media.js?v=202612100755';
 
 const LS = { get: k => { try { return localStorage.getItem('bpm.pres.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bpm.pres.' + k, v); } catch { } } };
 const TTS = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
@@ -29,6 +29,7 @@ export function script(slide, i, n) {
   else if (!slide.lines.length) out.push({ text: 'There are no written comments on this slide. The charts and tables show how the numbers have moved over recent weeks.' });
   else slide.lines.forEach((l, li) => splitSentences(l).forEach((t, k) => out.push({ text: t, li, first: k === 0 })));
   if (!slide.photos && slide.node) { const ins = insights(slide.node); if (ins.length) { out.push({ text: ins.length > 1 || slide.lines.length ? 'Looking at the data itself.' : 'Looking at the data.', lead: true }); out.push(...ins); } }
+  const sg = slide.strat; if (sg) { out.push({ text: `The aim of this audit: ${sg.obj.charAt(0).toLowerCase() + sg.obj.slice(1)}`, lead: true, strat: 'Objective' }); if (sg.tg) out.push({ text: sg.tg.text.replace(/^(.*?), week (\d+): /, '$1 for week $2 stands at ') , strat: 'Target' }); out.push({ text: sg.focus.startsWith('Keep') || sg.focus.startsWith('Find') || sg.focus.startsWith('Close') ? `Focus: ${sg.focus.charAt(0).toLowerCase() + sg.focus.slice(1)}` : sg.focus, strat: 'Focus' }); }
   return out.map(o => ({ ...o, say: o.say || say(o.text) })).filter(o => o.say);
 }
 
@@ -41,15 +42,65 @@ export function insights(node) {
     if (!marks.length) return;
     const first = marks[0].ser, pts = marks.filter(x => x.ser === first); if (pts.length < 3) return;
     const title = (svg.getAttribute('aria-label') || '').replace(/^chart$/i, ''), last = pts[pts.length - 1], prev = pts[pts.length - 2];
-    const hi = pts.reduce((a, b) => b.v > a.v ? b : a), lo = pts.reduce((a, b) => b.v < a.v ? b : a), avg = pts.reduce((a, b) => a + b.v, 0) / pts.length;
+    const lowerBetter = /non-?conform|fail|late|variance|mortality|prevalence|hours|days|dirty|loss|error|mixed/i.test(title + ' ' + first);
+    const mx = pts.reduce((a, b) => b.v > a.v ? b : a), mn = pts.reduce((a, b) => b.v < a.v ? b : a), hi = lowerBetter ? mn : mx, lo = lowerBetter ? mx : mn, avg = pts.reduce((a, b) => a + b.v, 0) / pts.length;
     const dir = last.v > prev.v ? 'up from' : last.v < prev.v ? 'down from' : 'level with';
     const parts = [`${title ? 'On the chart ' + title + ', ' : 'On this chart, '}${first} stands at ${last.val} in ${last.lab}, ${dir} ${prev.val} in ${prev.lab}.`];
-    if (hi !== lo) parts.push(`The best point is ${hi.val} in ${hi.lab}, and the lowest is ${lo.val} in ${lo.lab}.`);
-    if (pts.length >= 4) { const lastN = pts.slice(-3), rising = lastN[2].v > lastN[1].v && lastN[1].v > lastN[0].v, falling = lastN[2].v < lastN[1].v && lastN[1].v < lastN[0].v; if (rising) parts.push('That is three increases in a row.'); else if (falling) parts.push('That is three falls in a row, so it needs attention.'); else if (last.v > avg * 1.1) parts.push('The latest value is well above the average of the period.'); else if (last.v < avg * 0.9) parts.push('The latest value is below the average of the period.'); }
-    out.push({ text: parts.join(' '), ins: true, svg, marks: pts.filter(x => x === last || x === hi || x === lo).map(x => x.m), lastM: last.m });
+    if (hi !== lo) parts.push(`The best point is ${hi.val} in ${hi.lab}, and the weakest is ${lo.val} in ${lo.lab}.`);
+    if (pts.length >= 4) { const lastN = pts.slice(-3), rising = lastN[2].v > lastN[1].v && lastN[1].v > lastN[0].v, falling = lastN[2].v < lastN[1].v && lastN[1].v < lastN[0].v; if (rising) parts.push(lowerBetter ? 'That is three rises in a row, so it needs attention.' : 'That is three increases in a row.'); else if (falling) parts.push(lowerBetter ? 'That is three falls in a row, which is an improvement.' : 'That is three falls in a row, so it needs attention.'); else if (last.v > avg * 1.1) parts.push('The latest value is well above the average of the period.'); else if (last.v < avg * 0.9) parts.push('The latest value is below the average of the period.'); }
+    const better = last.v === prev.v ? 0 : (last.v > prev.v) === !lowerBetter ? 1 : -1;
+    const arrow = last.v > prev.v ? 'up' : last.v < prev.v ? 'down' : 'level';
+    const short = [`${first} is ${last.val} in ${last.lab}${arrow === 'level' ? ', unchanged' : `, ${arrow} from ${prev.val}`}.`]; if (hi !== lo) short.push(`Best ${hi.val} (${hi.lab}); weakest ${lo.val} (${lo.lab}).`);
+    out.push({ short, better, series: first, chartTitle: title, text: parts.join(' '), ins: true, svg, marks: pts.filter(x => x === last || x === hi || x === lo).map(x => x.m), lastM: last.m });
   });
-  [...node.querySelectorAll('table.t')].slice(0, 1).forEach(t => { const rows = [...t.querySelectorAll('tbody tr')].filter(r => !/no data|no records/i.test(r.textContent)); if (rows.length) out.push({ text: `The table lists ${rows.length} ${rows.length === 1 ? 'entry' : 'entries'} for the week.`, ins: true, svg: null, marks: [] }); });
+  [...node.querySelectorAll('table.t')].slice(0, 1).forEach(t => { const rows = [...t.querySelectorAll('tbody tr')].filter(r => !/no data|no records/i.test(r.textContent)); if (rows.length) out.push({ short: [`${rows.length} ${rows.length === 1 ? 'entry' : 'entries'} recorded for the week.`], better: 0, text: `The table lists ${rows.length} ${rows.length === 1 ? 'entry' : 'entries'} for the week.`, ins: true, svg: null, marks: [] }); });
   return out;
+}
+
+// ---- strategy: what each audit is for, which company target it protects, and how the week stands against it
+const STRAT = {
+  workstation: ['Keep the incubation workstation clean and compliant so eggs and fry stay disease-free.', 'hatch'], ws_frequency: ['Find which incubation and staff repeat workstation faults.', 'hatch'],
+  biosecurity: ['Stop pathogens entering incubation: footbaths, hand hygiene, disinfection.', 'hatch'], parasitology: ['Detect parasites early to protect fish health and survival.', 'hatch'],
+  ras_water: ['Keep RAS water volume right so parasite prevalence stays low.', 'hatch'], eggs: ['Separate eggs by stage so only good eggs go to incubation.', 'hatch'],
+  day3: ['Confirm each hapa meets the 97% three-day survival standard.', 'pond'], stocking: ['Make sure the fry counts stocked match the plan.', 'ponds'], transfers: ['Move fry from incubation to ponds with the least stress.', 'pond'],
+  flipping: ['Complete pond flipping on plan so ponds are ready for stocking.', 'ponds'], days_late: ['Show which ponds are late, and by how many days.', 'ponds'], prep_scoring: ['Score pond preparation so ponds support survival.', 'nursery'],
+  bottom_rope: ['Keep bottom ropes in standard so hapas hold fry safely.', 'nursery'], rope_analysis: ['Find the bottom rope metrics that fail most.', 'nursery'], sinkers: ['Keep sinkers at the standard so ropes hold hapas down.', 'nursery'],
+  hapa_exchange: ['Exchange hapas on schedule to keep water flowing and fry healthy.', 'nursery'], dyke: ['Collect dirty hapas quickly so they are washed and reused.', 'nursery'], hapa_wash: ['Wash, dispatch and install hapas to plan.', 'nursery'],
+  brood_density: ['Keep broodstock at the right density and sex ratio for egg output.', 'eggs'], sr_efficiency: ['Make sure enough fry convert to males.', 'nursery'], sr_feed: ['Feed the hormone feed correctly through sex reversal.', 'nursery'],
+};
+const TG = {   // company target each audit protects: label, weekly report field, target field, kind
+  hatch: ['Hatch rate', 'hatch', 'hatchT', 'pct'], eggs: ['Egg output', 'kg', 'kgT', 'kg'], ponds: ['Fry stocked to ponds', 'pond', 'pondT', 'pcs'], pond: ['Pond survival (3-day)', 'surv', 'survT', 'pct'],
+  nursery: ['Fingerling survival', 'surv', 'survT', 'pct'], lake: ['Stock to lake', 'lake', 'lakeT', 'pcs'],
+};
+const fmtT = (v, k) => v == null ? '–' : k === 'pct' ? (v * 100).toFixed(1) + '%' : k === 'kg' ? v.toFixed(0) + ' kg' : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : Math.round(v).toLocaleString('en-GB');
+export function targetStatus(tg, rows, w) {
+  const d = TG[tg]; if (!d || !rows?.length) return null; const cur = rows.filter(r => r.week != null && r.week <= w && r[d[1]] != null).pop() || null; if (!cur) return null;
+  const a = cur[d[1]], t = cur[d[2]], gap = t != null ? a - t : null, ok = gap == null ? null : gap >= 0;
+  return { label: d[0], week: cur.week, a, t, ok, text: `${d[0]}, week ${cur.week}: ${fmtT(a, d[3])}` + (t != null ? ` against ${fmtT(t, d[3])} target, ${ok ? 'on target' : 'below target'}.` : '.'), series: rows.filter(r => r.week != null && r.week <= w && r[d[1]] != null).slice(-12).map(r => ({ week: r.week, a: r[d[1]], t: r[d[2]] })), kind: d[3], field: d };
+}
+// add short data comments to slides that have none, and a strategy strip (objective, target, focus) to every slide that has a comment box
+export function enrich(slides, ctx = {}) {
+  for (const sl of slides) {
+    if (sl.photos || sl.enriched) continue; const box = sl.node?.querySelector('.sbox'); if (!box) continue; sl.enriched = true;
+    const ins = insights(sl.node); sl.ins = ins;
+    if (!sl.lines.length && ins.length) { sl.lines = ins.flatMap((i, k) => k === 0 ? i.short : i.short.slice(0, 1)).slice(0, 3); sl.auto = true; const ul = box.querySelector('ul'); if (ul) ul.replaceChildren(...sl.lines.map(l => h('li', {}, l))); }
+    const st = STRAT[sl.key]; if (!st) continue;
+    const tgs = targetStatus(st[1], ctx.weekly, ctx.w), score = ins.reduce((a, i) => a + i.better, 0);
+    const focus = score < 0 ? 'Find the cause and correct it before the next audit.' : score > 0 ? 'Keep the practice and share what works.' : tgs && tgs.ok === false ? 'Close the gap to target: audit daily and fix repeat faults.' : 'Keep auditing and record every day.';
+    sl.strat = { obj: st[0], tg: tgs, tgKey: st[1], focus, trend: score };
+    const row = (k, txt, cls = '', attrs = {}) => h('div', { class: 'pst ' + cls, ...attrs }, h('b', {}, k), h('span', {}, txt));
+    box.append(h('div', { class: 'pstrat' }, row('Objective', st[0]), tgs ? row('Target', tgs.text, 'ptg ' + (tgs.ok === false ? 'bad' : tgs.ok ? 'good' : ''), { title: 'Click for the weekly trend against target', 'data-tg': st[1] }) : row('Target', 'Protects ' + TG[st[1]][0].toLowerCase() + '.'), row('Focus', focus, score < 0 ? 'bad' : '')));
+  }
+}
+// small weekly chart of a company target against its target value (opened by clicking the Target row)
+export function targetChart(tg) {
+  const NS = 'http://www.w3.org/2000/svg', el = (n, a = {}, t) => { const e = document.createElementNS(NS, n); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); if (t != null) e.textContent = t; return e; };
+  const W = 900, H = 400, m = { l: 70, r: 20, t: 20, b: 46 }, ser = tg.series, max = Math.max(...ser.flatMap(x => [x.a, x.t ?? 0])) * 1.12 || 1, bw = (W - m.l - m.r) / ser.length, y = v => H - m.b - v / max * (H - m.t - m.b);
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': tg.label });
+  for (let i = 0; i <= 4; i++) { const v = max * i / 4; svg.append(el('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: '#e1e8e2' }), el('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end', fill: '#555', 'font-size': 12 }, fmtT(v, tg.kind))); }
+  ser.forEach((x, i) => { const bad = x.t != null && x.a < x.t; const r = el('rect', { x: m.l + i * bw + bw * 0.18, y: y(x.a), width: bw * 0.64, height: H - m.b - y(x.a), fill: bad ? '#d98b3a' : '#2e9b57', rx: 2 }); r.append(el('title', {}, `${tg.label} · wk ${x.week}: ${fmtT(x.a, tg.kind)}` + (x.t != null ? ` (target ${fmtT(x.t, tg.kind)})` : ''))); svg.append(r, el('text', { x: m.l + i * bw + bw / 2, y: H - m.b + 18, 'text-anchor': 'middle', fill: '#444', 'font-size': 12 }, 'wk ' + x.week)); });
+  const pts = ser.filter(x => x.t != null); if (pts.length > 1) svg.append(el('path', { d: 'M' + ser.map((x, i) => x.t == null ? null : `${m.l + i * bw + bw / 2},${y(x.t)}`).filter(Boolean).join('L'), fill: 'none', stroke: '#D7263D', 'stroke-width': 2.4, 'stroke-dasharray': '6 4' }));
+  return svg;
 }
 
 // ---- voice
@@ -140,7 +191,7 @@ function player(deck, host) {
   let hlSvg = null;
   function highlight(line) {
     if (hlSvg) { hlSvg.querySelectorAll('.phl,.pdim').forEach(e => e.classList.remove('phl', 'pdim')); hlSvg = null; }
-    cap.classList.toggle('ins', !!line.ins);
+    cap.classList.toggle('ins', !!line.ins); slot.querySelectorAll('.pst.pon').forEach(e => e.classList.remove('pon')); if (line.strat) [...slot.querySelectorAll('.pst')].find(e => e.firstChild?.textContent === line.strat)?.classList.add('pon');
     if (line.ins && line.svg && line.marks?.length) { hlSvg = line.svg; line.svg.querySelectorAll('rect[rx="2"],circle').forEach(m => m.classList.add('pdim')); line.marks.forEach(m => { m.classList.remove('pdim'); m.classList.add('phl'); }); }
   }
   const reveal = k => { for (let i = 0; i <= k && i < bullets.length; i++) { const b = bullets[i]; if (b.classList.contains('phide')) { b.classList.remove('phide'); b.classList.add('pin'); b.style.animationDelay = '0s'; } } };
@@ -153,11 +204,12 @@ function player(deck, host) {
   const closeFocus = () => { focus?.remove(); focus = null; };
   frame.addEventListener('click', e => {
     if (focus) return;
-    const t = e.target.closest?.('svg.chart, table.t'); if (!t || !slot.contains(t)) return;
+    const tgRow = e.target.closest?.('.pst.ptg'), tg = tgRow && slides[idx].strat?.tg;
+    const t = tgRow ? (tg && tg.series.length > 1 ? tgRow : null) : e.target.closest?.('svg.chart, table.t'); if (!t || !slot.contains(t)) return;
     if (playing) setPlaying(false);
-    const src = t.matches('svg.chart') ? (t.parentElement?.contains(slot) ? t : t.parentElement) : t, big = src.cloneNode(true);
+    const src = tgRow ? h('div', {}, h('h3', { style: 'margin:0 0 6px;color:#0e812e' }, `${tg.label}: weekly against target`), h('div', { class: 'muted small', style: 'margin-bottom:6px' }, tg.text), targetChart(tg)) : t.matches('svg.chart') ? (t.parentElement?.contains(slot) ? t : t.parentElement) : t, big = src.cloneNode(true);
     big.querySelectorAll('.pdraw,.pgrow,.ppop,.prow').forEach(x => { x.style.animation = 'none'; });
-    focus = h('div', { class: 'pfocus', onclick: ev => { if (ev.target === focus || ev.target.closest('.pfx')) closeFocus(); } }, h('button', { class: 'pfx', type: 'button', 'aria-label': 'Close' }, '✕ Close'), h('div', { class: 'pfbody' }, big), h('div', { class: 'pfhint' }, t.matches('svg.chart') ? 'Hover a bar or point to read its value · click outside or Esc to close' : 'Scroll the table · click outside or Esc to close'));
+    focus = h('div', { class: 'pfocus', onclick: ev => { if (ev.target === focus || ev.target.closest('.pfx')) closeFocus(); } }, h('button', { class: 'pfx', type: 'button', 'aria-label': 'Close' }, '✕ Close'), h('div', { class: 'pfbody' }, big), h('div', { class: 'pfhint' }, (tgRow || t.matches('svg.chart')) ? 'Hover a bar or point to read its value · click outside or Esc to close' : 'Scroll the table · click outside or Esc to close'));
     focus.addEventListener('mousemove', ev => { const m = ev.target.closest?.('rect[rx="2"],circle'), txt = m?.querySelector('title')?.textContent; if (!txt) { tip.hidden = true; return; } const f = frame.getBoundingClientRect(); tip.textContent = txt; tip.hidden = false; tip.style.left = Math.min(f.width - 150, Math.max(4, ev.clientX - f.left + 12)) + 'px'; tip.style.top = Math.max(4, ev.clientY - f.top - 34) + 'px'; });
     frame.append(focus);
   });
@@ -256,7 +308,7 @@ function player(deck, host) {
 
 export async function render({ view }) {
   stopCurrent?.();
-  const { deckFor } = await import('./reports.js?v=202612100740');
+  const { deckFor } = await import('./reports.js?v=202612100755');
   const body = h('div', {}); view.append(body);
   window.addEventListener('hashchange', function once() { if (!/#\/present/.test(location.hash)) { stopCurrent?.(); window.removeEventListener('hashchange', once); } });
   let list = []; try { list = await db.approvedReports(); } catch (e) { console.error(e); }
@@ -273,6 +325,6 @@ export async function render({ view }) {
   body.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, 'Presentation'), h('span', { class: 'sp' }), sel, status),
     h('p', { class: 'muted' }, 'Approved weekly reports, shown slide by slide with a spoken walk-through. Press play for the narration, use Expand for a larger screen or Full screen for landscape presenting.')), stageHost);
   const vids = h('div', { id: 'pvids', style: 'margin-top:16px' }); body.append(vids);   // the MP4 maker and the made videos live on this tab too
-  import('./videos.js?v=202612100740').then(m => m.render({ view: vids })).catch(e => { console.error(e); vids.append(h('div', { class: 'note stale' }, 'Videos could not be loaded: ' + e.message)); });
+  import('./videos.js?v=202612100755').then(m => m.render({ view: vids })).catch(e => { console.error(e); vids.append(h('div', { class: 'note stale' }, 'Videos could not be loaded: ' + e.message)); });
   await open();
 }
