@@ -1,9 +1,9 @@
 // Videos tab: turn an approved weekly report into an MP4 (animated slides + a spoken walk-through, or your own recorded voice comment on a slide), then play or download it.
-import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612100729';
-import { db } from '../db.js?v=202612100729';
-import { script, say } from './presentation.js?v=202612100729';
-import { serviceOn, VOICES, startVideo, videoStatus, loadComments } from '../media.js?v=202612100729';
-import { rasterize, blobToB64 } from '../rasterize.js?v=202612100729';
+import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612100736';
+import { db } from '../db.js?v=202612100736';
+import { script, say } from './presentation.js?v=202612100736';
+import { serviceOn, VOICES, startVideo, videoStatus, loadComments } from '../media.js?v=202612100736';
+import { rasterize, blobToB64 } from '../rasterize.js?v=202612100736';
 
 const LS = { get: k => { try { return localStorage.getItem('bpm.vid.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bpm.vid.' + k, v); } catch { } } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -66,7 +66,7 @@ export async function render({ view }) {
     const set = (t, f) => { msg.textContent = t; if (f != null) fill.style.width = Math.round(f * 100) + '%'; };
     try {
       const r = reports[+sel.value]; set('Preparing the slides…', 0.02);
-      const { deckFor } = await import('./reports.js?v=202612100729'); const deck = await deckFor(r.iso_year, r.iso_week); if (!deck) throw new Error('This report could not be opened.');
+      const { deckFor } = await import('./reports.js?v=202612100736'); const deck = await deckFor(r.iso_year, r.iso_week); if (!deck) throw new Error('This report could not be opened.');
       const payload = await build(deck, { voice: vsel.value, rate: +rsel.value }, (t, f) => set(t, 0.05 + f * 0.4));
       set('Sending the slides to the video service…', 0.47);
       const id = await startVideo(payload, (i, n) => set(`The video service is waking up, trying again (${i}/${n})… this can take up to 2 minutes.`));
@@ -87,5 +87,5 @@ export async function render({ view }) {
     reports.length ? h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, sel, vsel, rsel, go) : h('div', { class: 'empty' }, 'No approved report yet. Approve a weekly report on the Reports tab first.'), prog),
     h('div', { class: 'row', style: 'margin-top:14px' }, h('h3', { style: 'margin:0' }, 'Made videos')), list);
   await showList();
-  try { const { nlmCard } = await import('./nlm.js?v=202612100729'); body.append(await nlmCard({ reports, canMake, isAdmin, onVideoChange: showList })); } catch (e) { console.error(e); }
+  try { const { nlmCard } = await import('./nlm.js?v=202612100736'); body.append(await nlmCard({ reports, canMake, isAdmin, onVideoChange: showList })); } catch (e) { console.error(e); }
 }

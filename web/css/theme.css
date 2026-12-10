@@ -439,3 +439,11 @@ input.cell{width:100%;min-width:70px;border:1px solid transparent;background:tra
 .pfocus .chart-dl{display:none}.pfhint{font-size:12px;color:#5b6b60;text-align:center;margin-top:6px}
 .pdl{position:relative}.pmenu{position:absolute;right:0;bottom:46px;z-index:9;min-width:250px;background:#20262c;border:1px solid #39434b;border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 .pdli{display:block;width:100%;text-align:left;background:none;border:0;color:#e8eef0;padding:9px 12px;border-radius:7px;cursor:pointer;font-size:13px}.pdli:hover{background:#2c353d}.pdli:disabled{opacity:.6}
+
+/* template cover: lake photo full bleed, white logo top right, title block on the right (as the Victory Farms PowerPoint title slide) */
+.pslot .slide.vfcover{padding:0!important;background:#2b4a5a;display:block;overflow:hidden;animation:pEnter .9s both}
+.vfcover .vfbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:pKb 24s ease-in-out infinite alternate}
+.vfcover .vflogo{position:absolute;left:48%;top:10%;width:47.5%;height:auto;animation:pUp .9s .3s both}
+.vfcover .vftitle{position:absolute;left:53.5%;top:38%;width:44%;color:#fff;font-weight:700;font-size:34px;line-height:1.25;text-shadow:0 2px 10px rgba(0,0,0,.35);animation:pSlideL .9s .7s both}
+.vfcover .vftitle div+div{margin-top:12px}
+.vfcover .vfdate{position:absolute;left:51.5%;top:65.8%;color:#fff;font-size:16px;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,.4);animation:pUp .8s 1.2s both}
