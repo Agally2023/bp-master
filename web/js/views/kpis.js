@@ -1,9 +1,9 @@
 // KPIs tab: Best Practice monthly scorecard (audit compliance 40%, pond survival 20%, hatch rate 20%, pond/egg efficiency 20%), stars 1 to 5.
-import { h, clear } from '../util.js?v=202612110352';
-import { model, loadAll, mondayOf, today } from '../contrib.js?v=202612110352';
-import { weekly } from '../weekly.js?v=202612110352';
-import { lineChart } from '../charts.js?v=202612110352';
-import { WEIGHTS, BANDS, SAFETY, targetFor, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail } from '../kpi.js?v=202612110352';
+import { h, clear } from '../util.js?v=202612110356';
+import { model, loadAll, mondayOf, today } from '../contrib.js?v=202612110356';
+import { weekly } from '../weekly.js?v=202612110356';
+import { lineChart } from '../charts.js?v=202612110356';
+import { WEIGHTS, BANDS, SAFETY, targetFor, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail, terminalItems } from '../kpi.js?v=202612110356';
 const NAMES = { audit: 'Audit compliance', survival: 'Pond survival', hatch: 'Hatch rate', eff: 'Pond / egg efficiency' };
 const WHY = { audit: 'Audits conducted ÷ audits planned (active audits only)', survival: 'Day-3: fish recounted ÷ fish stocked. Terminal: average 22-day survival per hapa transferred to the lake, as on the Dashboard', hatch: 'Weekly hatch rate (FIFO) from the Weekly report data, averaged over the weeks of the month', eff: 'Weekly egg efficiency (g eggs per m²) from the Weekly report data, averaged over the weeks of the month' };
 const mlabel = m => new Date(m + '-01T00:00:00Z').toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -41,6 +41,14 @@ export async function render({ view }) {
         await loadAll(cfg); const M = model(cfg, today());
         ac = WEEKLY.map(w => { const st = mondayOf(w.end), mo = new Date(Date.parse(st) + 3 * 864e5).toISOString().slice(0, 7), man = cfg.manual?.[mo]; if (man != null) return +Number(man).toFixed(1); const cc = M.compliance({ key: st, s: st, e: w.end }); return cc.pct == null ? null : +cc.pct.toFixed(1); });
       } catch (e) { /* the curve is left empty when the audit records cannot be loaded */ }
+      // pond survival: monthly on both bases (the scorecard uses the selected one) and weekly terminal survival, same values as the Dashboard
+      { const cT = compute({ ...cfg, basis: 'lake' }), c3 = compute({ ...cfg, basis: 'd3' }), r1 = v => v == null ? null : +v.toFixed(1), ms12 = months, TI = terminalItems(),
+          wk = WEEKLY.map(w => { const e = w.end, st = new Date(Date.parse(e) - 6 * 864e5).toISOString().slice(0, 10), l = TI.filter(x => x.d >= st && x.d <= e); return l.length ? +(l.reduce((a, x) => a + x.v, 0) / l.length * 100).toFixed(1) : null; });
+        const used = cfg.basis === 'd3' ? 'Day-3 recounts' : 'Transfer to lake (terminal)';
+        body.append(h('div', { class: 'card' }, h('h3', {}, 'Pond survival'), h('p', { class: 'muted' }, `The scorecard rates pond survival on: ${used}. Terminal survival is the average 22-day survival of every hapa transferred to the lake, the same figure as the Dashboard; day-3 is fish recounted ÷ fish stocked.`),
+          h('div', { class: 'grid2' },
+            lineChart({ title: 'Pond survival by month (%)', labels: ms12.map(m => mlabel(m).slice(0, 3)), dashSkipped: true, yTitle: '%', series: [{ name: 'Terminal (22-day)', values: ms12.map(m => r1(cT.surv[m])) }, { name: 'Day-3', values: ms12.map(m => r1(c3.surv[m])) }, { name: 'Target', values: ms12.map(m => +targetFor('survival', m).toFixed(1)) }] }),
+            lineChart({ title: 'Terminal survival by week (%)', labelStep: 2, dashSkipped: true, labels: wl, yTitle: '%', series: [{ name: 'Terminal (22-day)', values: wk }, { name: 'Target', values: WEEKLY.map(() => +targetFor('survival', month).toFixed(1)) }] })))); }
       body.append(h('div', { class: 'card' }, h('h3', {}, `Weekly trend: hatch rate, egg efficiency and audit compliance (weeks ${WEEKLY[0].week} to ${WEEKLY.at(-1).week})`), h('p', { class: 'muted' }, 'From the Weekly report data sheet of the KPI Pull file. Each week is rated on its result as a % of target, with the same star bands as the scorecard.'),
         h('div', { class: 'plain' }, `Hatch rate is ${dir(sh, '%')}${sh == null ? '' : ` (${sh >= 0 ? '+' : ''}${sh.toFixed(2)} points a week)`}; egg efficiency is ${dir(se, 'g')}${se == null ? '' : ` (${se >= 0 ? '+' : ''}${se.toFixed(3)} g/m² a week)`}.`),
         h('div', { class: 'grid2' },
