@@ -522,3 +522,9 @@ input.cell{width:100%;min-width:70px;border:1px solid transparent;background:tra
 /* the fish stays over a page until it has rendered and its data has arrived */
 .view-busy{position:fixed;z-index:60;display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(2px);transition:opacity .3s}
 .view-busy.gone{opacity:0;pointer-events:none}
+
+/* one fish at a time: the splash covers the page loader, the page loader covers any smaller loaders under it */
+body:has(#boot) .view-busy{display:none}
+body:has(.view-busy:not(.gone)) .ld:not(.view-busy .ld){visibility:hidden}
+.ld.ld-dup{display:none}
+body:has(#boot,.ld) .net-pill{display:none}

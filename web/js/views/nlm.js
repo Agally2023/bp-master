@@ -1,7 +1,7 @@
 // NotebookLM hand-off: a source pack of an approved report (text + slide pictures), and a place to upload the Audio or Video Overview NotebookLM makes from it.
-import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612110938';
-import { db } from '../db.js?v=202612110938';
-import { rasterize } from '../rasterize.js?v=202612110938';
+import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612110941';
+import { db } from '../db.js?v=202612110941';
+import { rasterize } from '../rasterize.js?v=202612110941';
 
 const NLM_URL = 'https://notebooklm.google.com/';
 const mb = n => (n / 1048576).toFixed(1) + ' MB';
@@ -51,7 +51,7 @@ export async function nlmCard({ reports, canMake, isAdmin, onVideoChange }) {
   const msg = h('div', { class: 'muted small' }), list = h('div', {});
   const cur = () => reports[+sel.value];
   const busy = async (btn, label, fn) => { const t = btn.textContent; btn.disabled = true; try { await fn(m => { btn.textContent = m; }); } catch (e) { console.error(e); toast(`${label} failed: ${e.message}`, true); } btn.textContent = t; btn.disabled = false; };
-  const deckOf = async () => { const { deckFor } = await import('./reports.js?v=202612110938'); const rep = cur(), d = await deckFor(rep.iso_year, rep.iso_week); if (!d?.slides?.length) throw new Error('this report has no slides'); return { deck: d, rep }; };
+  const deckOf = async () => { const { deckFor } = await import('./reports.js?v=202612110941'); const rep = cur(), d = await deckFor(rep.iso_year, rep.iso_week); if (!d?.slides?.length) throw new Error('this report has no slides'); return { deck: d, rep }; };
   const bMd = h('button', { class: 'btn', onclick: () => busy(bMd, 'The source pack', async () => { const { deck, rep } = await deckOf(); download(`VF_BP_Week_${rep.iso_week}_${rep.iso_year}_NotebookLM_source.md`, new Blob([markdownPack(deck, rep)], { type: 'text/markdown' })); }) }, '⬇ Source text (.md)');
   const bPdf = h('button', { class: 'btn', onclick: () => busy(bPdf, 'The slide PDF', async set => { const { deck, rep } = await deckOf(); const jp = []; for (let i = 0; i < deck.slides.length; i++) { set(`Slide ${i + 1} of ${deck.slides.length}…`); jp.push(new Uint8Array(await (await rasterize(deck.slides[i].node, 'full')).arrayBuffer())); } download(`VF_BP_Week_${rep.iso_week}_${rep.iso_year}_slides.pdf`, pdfOf(jp)); }) }, '⬇ Slides (.pdf)');
   const file = h('input', { type: 'file', accept: 'audio/*,video/mp4,.m4a,.mp3,.wav,.mp4', hidden: true, onchange: async () => {
