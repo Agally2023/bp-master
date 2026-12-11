@@ -85,9 +85,10 @@ export const esc = s => String(s ?? '');
 
 // Loading indicator: a small fish swimming round a circle. Shown while data loads.
 const FISH = '<path d="M0 0C8-8 21-8 30 0 21 8 8 8 0 0Z"/><path d="M29 0 40-7V7Z"/><circle cx="7" cy="-1.5" r="1.4" class="ld-eye"/>';
+export const fishSvg = (cls = 'ld-spin') => `<svg class="${cls}" viewBox="-24 -24 48 48" aria-hidden="true"><circle class="ld-ring" r="16"/><g class="ld-orbit"><g transform="translate(0 -16) scale(-.5 .5) translate(-20 0)"><g class="ld-bob">${FISH}</g></g></g></svg>`;
 export function loader(text = 'Loading', sub = '') {
   const d = document.createElement('div'); d.className = 'ld'; d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite');
-  d.innerHTML = `<svg class="ld-spin" viewBox="-24 -24 48 48" aria-hidden="true"><circle class="ld-ring" r="16"/><g class="ld-orbit"><g transform="translate(0 -16) scale(-.5 .5) translate(-20 0)"><g class="ld-bob">${FISH}</g></g></g></svg><div class="ld-t"></div><div class="ld-s"></div>`;
+  d.innerHTML = `${fishSvg()}<div class="ld-t"></div><div class="ld-s"></div>`;
   d.querySelector('.ld-t').textContent = text.replace(/[….]+$/, ''); d.querySelector('.ld-s').textContent = sub || 'Fetching the latest figures';
   return d;
 }

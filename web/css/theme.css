@@ -513,3 +513,8 @@ input.cell{width:100%;min-width:70px;border:1px solid transparent;background:tra
 @keyframes ld-round{to{transform:rotate(360deg)}}
 @keyframes ld-wag{50%{transform:rotate(-8deg) scaleY(.92)}}
 @media (prefers-reduced-motion:reduce){.ld-orbit{animation:none!important}}
+
+/* slow / lost connection pill */
+.net-pill{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9000;display:flex;align-items:center;gap:8px;padding:6px 16px 6px 8px;border-radius:999px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 6px 22px rgba(0,0,0,.18);font-size:.9rem;font-weight:600;animation:net-in .25s ease-out}
+.net-pill .ld-spin.sm{width:34px;height:34px}
+@keyframes net-in{from{opacity:0;transform:translate(-50%,10px)}}
