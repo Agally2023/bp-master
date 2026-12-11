@@ -1,5 +1,5 @@
 // Splash: the animated pond shows from the first paint until the sign-in or the app appears.
-import { loader } from './util.js?v=202612110932';
+import { loader } from './util.js?v=202612110933';
 const b = document.getElementById('boot');
 if (b) {
   b.append(loader('BP Master', 'Starting up'));
