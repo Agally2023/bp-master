@@ -3,8 +3,8 @@
 //  Android app: scans the phone's Documents, Download, Desktop, OneDrive and WhatsApp-documents folders (after a one-time "All files access" switch).
 // Files are picked by their markers: a BPM_ name marker first, then the known audit workbook names; each is read once per change and its content
 // fingerprint is shared with the other device, so the phone and the PC never load the same file twice.
-import { ingest, sha256Hex, wanted, markOf, alreadyLoaded, logAdd } from './folder-sync.js?v=202612110650';
-import { S } from './state.js?v=202612110650';
+import { ingest, sha256Hex, wanted, markOf, alreadyLoaded, logAdd } from './folder-sync.js?v=202612110657';
+import { S } from './state.js?v=202612110657';
 
 export const NAMES = String.raw`^bpm|masterfile|survival|egg.?collection|hatchery|hatch|pond|biosecurity|best.?practice|incubat|transfer|audit|aqualab|^vf[\s_-]|victory`;
 const C = () => window.Capacitor, P = () => { const c = C(); return c?.isNativePlatform?.() && c.nativePromise ? (m, o) => c.nativePromise('BpmFiles', m, o) : null; };
@@ -19,7 +19,19 @@ const LABEL = Object.fromEntries([...LOCS.map(l => [l[0], l[1]]), ['other', 'Oth
 const CK = 'bpm.sync.locs';
 export const chosen = () => { try { const v = JSON.parse(localStorage.getItem(CK) || 'null'); return Array.isArray(v) ? v : null; } catch { return null; } };
 export const setChosen = a => { try { localStorage.setItem(CK, JSON.stringify(a)); } catch { } };
-export async function locations() { const cnt = {}; for (const f of (await list()).filter(f => wanted(f.name))) for (const k of classify(f.path)) cnt[k] = (cnt[k] || 0) + 1; return Object.keys(cnt).map(k => ({ key: k, label: LABEL[k], count: cnt[k] })).sort((a, b) => b.count - a.count); }
+// date span: only files saved (last modified) inside it are read. Presets are relative to today; custom has explicit dates.
+export const SPANS = [['all', 'Any date'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 3 months'], ['year', 'This year'], ['custom', 'Custom dates']];
+export const span = () => { try { return JSON.parse(localStorage.getItem('bpm.sync.span') || 'null') || { p: 'all' }; } catch { return { p: 'all' }; } };
+export const setSpan = v => { try { localStorage.setItem('bpm.sync.span', JSON.stringify(v)); } catch { } };
+export const spanText = (v = span()) => v.p === 'custom' ? `${v.from || 'start'} to ${v.to || 'today'}` : (SPANS.find(x => x[0] === v.p) || SPANS[0])[1].toLowerCase();
+export function inSpan(mtime, v = span()) {
+  if (!v || v.p === 'all') return true; const day = 864e5, now = Date.now();
+  if (v.p === 'year') return mtime >= Date.UTC(new Date().getFullYear(), 0, 1);
+  if (v.p === 'custom') return (!v.from || mtime >= Date.parse(v.from)) && (!v.to || mtime < Date.parse(v.to) + day);
+  return mtime >= now - Number(v.p) * day;
+}
+export async function files() { return (await list()).filter(f => wanted(f.name)); }
+export function summarise(fs, v) { const cnt = {}; for (const f of fs) if (inSpan(f.mtime, v)) for (const k of classify(f.path)) cnt[k] = (cnt[k] || 0) + 1; return Object.keys(cnt).map(k => ({ key: k, label: LABEL[k], count: cnt[k] })).sort((x, y) => y.count - x.count); }
 async function list() {
   if (kind() === 'pc') return (await window.bpmNative.scan({ names: NAMES })).files;
   return (await P()('scan', { names: NAMES })).files;
@@ -34,7 +46,7 @@ export async function syncNative(onProgress = () => { }) {
   const out = { files: 0, imported: [], problems: [], unchanged: 0, found: 0 };
   if (!(await hasAccess())) { out.problems.push('Allow "All files access" for BP Master (Settings opens), then sync again'); return out; }
   onProgress('Looking through ' + where() + '…');
-  const pick = chosen(), files = (await list()).filter(f => wanted(f.name) && (!pick || classify(f.path).some(k => pick.includes(k)))).sort((a, b) => (markOf(b.name).marked - markOf(a.name).marked) || b.mtime - a.mtime);
+  const pick = chosen(), files = (await list()).filter(f => wanted(f.name) && inSpan(f.mtime) && (!pick || classify(f.path).some(k => pick.includes(k)))).sort((a, b) => (markOf(b.name).marked - markOf(a.name).marked) || b.mtime - a.mtime);
   out.found = files.length; const seen = seenGet();
   for (const f of files) {
     if (Date.now() - f.mtime < 15000) continue;   // still being saved

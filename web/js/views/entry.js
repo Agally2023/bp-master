@@ -1,15 +1,15 @@
-import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612110650';
-import { S, ensure, invalidate, modByKey } from '../state.js?v=202612110650';
-import { db } from '../db.js?v=202612110650';
-import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612110650';
-import { importPanel, batchesPanel } from './import.js?v=202612110650';
-import { table } from './common.js?v=202612110650';
-import { zipLib } from '../xlsx.js?v=202612110650';
-import * as FS from '../folder-sync.js?v=202612110650';
-import * as NS from '../native-sync.js?v=202612110650';
-import * as GS from '../graph-sync.js?v=202612110650';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612110650';
-import { download } from '../util.js?v=202612110650';
+import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612110657';
+import { S, ensure, invalidate, modByKey } from '../state.js?v=202612110657';
+import { db } from '../db.js?v=202612110657';
+import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612110657';
+import { importPanel, batchesPanel } from './import.js?v=202612110657';
+import { table } from './common.js?v=202612110657';
+import { zipLib } from '../xlsx.js?v=202612110657';
+import * as FS from '../folder-sync.js?v=202612110657';
+import * as NS from '../native-sync.js?v=202612110657';
+import * as GS from '../graph-sync.js?v=202612110657';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612110657';
+import { download } from '../util.js?v=202612110657';
 
 const GROUPS = ['Incubation', 'Eggs', 'Fry', 'Nursery', 'Broodstock', 'Production'];
 let current = 'ALL', tab = 'form';
@@ -204,18 +204,26 @@ async function pickAndPush(onProgress = () => { }) {
 // new rows are loaded (same importer as Data entry). Needs Chrome or Edge. Other browsers fall back to choosing the files.
 // Choose where to look before syncing (installed apps): Farm Aqua Report, Downloads, Documents, …; the choice is remembered on this device.
 export async function chooseSources() {
-  const locs = await NS.locations(), cur = NS.chosen();
+  const all = await NS.files(), cur = NS.chosen(), sp0 = NS.span(), sel = new Set(cur || NS.summarise(all, { p: 'all' }).map(l => l.key));
   return new Promise(res => {
-    const boxes = locs.map(l => ({ l, ck: h('input', { type: 'checkbox', checked: cur ? cur.includes(l.key) : true }) }));
-    let ok = false;
+    let ok = false; const list = h('div', {}), note = h('p', { class: 'muted' });
+    const pre = h('select', { 'aria-label': 'Date span', style: 'width:auto' }, ...NS.SPANS.map(([v, t]) => h('option', { value: v, selected: v === sp0.p }, t)));
+    const from = h('input', { type: 'date', value: sp0.from || '', 'aria-label': 'From date' }), to = h('input', { type: 'date', value: sp0.to || '', 'aria-label': 'To date' }), custom = h('span', { class: 'row', style: 'gap:.4rem;align-items:center' }, 'from ', from, ' to ', to);
+    const cs = () => ({ p: pre.value, from: from.value || '', to: to.value || '' });
+    const draw = () => {
+      custom.style.display = pre.value === 'custom' ? '' : 'none'; clear(list); const locs = NS.summarise(all, cs());
+      note.textContent = locs.length ? `Files saved ${NS.spanText(cs())}.` : 'No audit workbooks were found in that date span on ' + NS.where() + '.';
+      for (const l of locs) { const ck = h('input', { type: 'checkbox', checked: sel.has(l.key), onchange: () => ck.checked ? sel.add(l.key) : sel.delete(l.key) }); list.append(h('label', { class: 'row', style: 'gap:.5rem;align-items:center;padding:4px 0' }, ck, h('b', {}, l.label), h('span', { class: 'muted' }, `(${l.count} file${l.count === 1 ? '' : 's'})`))); }
+    };
+    pre.onchange = from.onchange = to.onchange = draw;
     const d = h('dialog', { style: 'max-width:520px;border:1px solid #D6E3FF;border-radius:10px;padding:20px' },
       h('h2', { style: 'margin:0 0 6px' }, 'What should sync from ' + NS.where() + '?'),
-      h('p', { class: 'muted' }, locs.length ? 'Tick the places to read audit workbooks from. Only these will be synced, and the choice is remembered. Change it any time with "Choose what to sync".' : 'No audit workbooks were found on ' + NS.where() + ' yet.'),
-      ...boxes.map(b => h('label', { class: 'row', style: 'gap:.5rem;align-items:center;padding:4px 0' }, b.ck, h('b', {}, b.l.label), h('span', { class: 'muted' }, `(${b.l.count} file${b.l.count === 1 ? '' : 's'})`))),
+      h('p', { class: 'muted' }, 'Tick the places to read audit workbooks from and the dates the files were saved. Only these will be synced; the choice is remembered. Change it any time with "Choose what to sync".'),
+      h('div', { class: 'row', style: 'gap:.5rem;align-items:center;flex-wrap:wrap;margin:6px 0' }, h('b', {}, 'Date span'), pre, custom), note, list,
       h('div', { class: 'row', style: 'gap:.5rem;margin-top:12px' },
-        h('button', { class: 'btn', type: 'button', onclick: () => { NS.setChosen(boxes.filter(b => b.ck.checked).map(b => b.l.key)); ok = true; d.close(); } }, 'Save and sync'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { NS.setChosen([...sel]); NS.setSpan(cs()); ok = true; d.close(); } }, 'Save and sync'),
         h('button', { class: 'btn sec', type: 'button', onclick: () => d.close() }, 'Cancel')));
-    d.addEventListener('close', () => { d.remove(); res(ok); }); document.body.append(d); d.showModal();
+    draw(); d.addEventListener('close', () => { d.remove(); res(ok); }); document.body.append(d); d.showModal();
   });
 }
 function syncBtn() {   // shown to administrators only
@@ -296,7 +304,7 @@ function exportBtn(mods, name, label) {
     try {
       const JSZip = await zipLib(); const logo = await fetch('assets/vf-xlsx-logo.jpg').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
       if (mods[0].key === 'egg_volumetric_jars' && mods[1]?._tab) {     // laid out exactly like the parent workbook (VF Egg Collection Monitoring Data)
-        const { buildEggParentXlsx } = await import('../eggparent.js?v=202612110650');
+        const { buildEggParentXlsx } = await import('../eggparent.js?v=202612110657');
         const blob = await buildEggParentXlsx(JSZip, mods[0], await db.load(mods[0].key), mods[1], await db.load(mods[1].key), logo);
         download(`Egg_Volumetric_Data_${todayIso()}.xlsx`, blob); await db.audit('export', 'excel', name); return;
       }
