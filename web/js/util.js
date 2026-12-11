@@ -99,8 +99,19 @@ export function download(name, blob) {
 export const esc = s => String(s ?? '');
 
 // Loading indicator: a small fish swimming round a circle. Shown while data loads.
-const FISH = '<path d="M0 0C8-8 21-8 30 0 21 8 8 8 0 0Z"/><path d="M29 0 40-7V7Z"/><circle cx="7" cy="-1.5" r="1.4" class="ld-eye"/>';
-export const fishSvg = (cls = 'ld-spin') => `<svg class="${cls}" viewBox="-24 -24 48 48" aria-hidden="true"><circle class="ld-ring" r="16"/><g class="ld-orbit"><g transform="translate(0 -16) scale(-.5 .5) translate(-20 0)"><g class="ld-bob">${FISH}</g></g></g></svg>`;
+// Black Nile tilapia (Oreochromis niloticus), side view, head at the left: deep body, long spiny dorsal fin, rounded tail with faint vertical bars.
+// Gradients and a highlight give the body a rounded, 3D look; a thin light rim keeps it visible on the dark theme.
+const FISH = '<defs><linearGradient id="tilB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a616a"/><stop offset=".25" stop-color="#171a1e"/><stop offset=".62" stop-color="#050607"/><stop offset="1" stop-color="#262b30"/></linearGradient><linearGradient id="tilF" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2b3036"/><stop offset="1" stop-color="#050607"/></linearGradient></defs>'
+  + '<g stroke="rgba(190,200,210,.45)" stroke-width=".35" stroke-linejoin="round">'
+  + '<path fill="url(#tilF)" d="M34.5 0C37-1.5 39.5-6.5 43-7C45.2-3.5 45.2 3.5 43 7C39.5 6.5 37 1.5 34.5 0Z"/>'
+  + '<path fill="url(#tilF)" d="M24 6C26 9.5 29 10 32 3.5L28 4.5Z"/><path fill="url(#tilF)" d="M12 6.8L17 10.5L15.2 6.6Z"/>'
+  + '<path fill="url(#tilF)" d="M10-7.6L11.5-11L13.5-8.6L15.5-11.6L17.5-9L19.5-11.2L22-8.6C26-10.5 30-8 33-4.2L30-3C26-6 18-8 10-7.6Z"/>'
+  + '<path fill="url(#tilB)" d="M0 1.2C1.5-3.2 6-7.5 14-8C23-8.5 30-5 36-1.2L36 1.2C30 4.8 23 7.2 14 7C7 6.8 2 5 0 1.2Z"/></g>'
+  + '<path fill="none" stroke="#fff" stroke-opacity=".13" stroke-width=".9" d="M15-7C16-3 16 3 15 7M20-7.5C21-3 21 3 20 7M25-6C26-2 26 2 25 6.3M30-4C30.6-1 30.6 1 30 4"/>'
+  + '<path fill="none" stroke="#fff" stroke-opacity=".25" stroke-width=".5" d="M8-5.2C6.5-2 6.5 2 8 5"/><path fill="#1c2024" stroke="rgba(190,200,210,.35)" stroke-width=".3" d="M9 2.5C12 5.5 16 5 17 3.5C14 3.8 11.5 3.2 9 2.5Z"/>'
+  + '<ellipse cx="17" cy="-4.4" rx="11" ry="1.7" fill="#fff" opacity=".3"/>'
+  + '<circle cx="4.4" cy="-1.6" r="1.5" fill="#d8dde2"/><circle cx="4.6" cy="-1.6" r=".8" fill="#000"/>';
+export const fishSvg = (cls = 'ld-spin') => `<svg class="${cls}" viewBox="-24 -24 48 48" aria-hidden="true"><circle class="ld-ring" r="16"/><g class="ld-orbit"><g transform="translate(0 -16) scale(-.5 .5) translate(-22 0)"><g class="ld-bob">${FISH}</g></g></g></svg>`;
 export function loader(text = 'Loading', sub = '') {
   const d = document.createElement('div'); d.className = 'ld'; d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite');
   d.innerHTML = `${fishSvg()}<div class="ld-t"></div><div class="ld-s"></div>`;
