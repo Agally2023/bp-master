@@ -3,10 +3,10 @@
 // direction; a driver whose fitted sign contradicts biology is dropped, and the rest are pruned by leave-one-out error (cross-validation).
 // The method actually used for a projection (drivers, time trend, or the plain average) is the one with the smallest leave-one-out error,
 // so a weak model is never presented as a good one. Projection bands are 80% prediction intervals.
-import { S, ensure } from './state.js?v=202612101408';
-import { weekly } from './weekly.js?v=202612101408';
-import { METRICS, holt } from './forecast.js?v=202612101408';
-import { tP, tInv, fP } from './stats.js?v=202612101408';
+import { S, ensure } from './state.js?v=202612110352';
+import { weekly } from './weekly.js?v=202612110352';
+import { METRICS, holt } from './forecast.js?v=202612110352';
+import { tP, tInv, fP } from './stats.js?v=202612110352';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;

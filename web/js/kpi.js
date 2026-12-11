@@ -1,9 +1,9 @@
 // Best Practice KPIs, calculated monthly for departmental scorecards.
 // Audit compliance 40% | Pond survival 20% | Hatch rate 20% | Pond/egg efficiency 20%. Each KPI is turned into 1 to 5 stars with the bands below.
-import { db } from './db.js?v=202612101408';
-import { weekly } from './weekly.js?v=202612101408';
-import { RATE } from './targets-data.js?v=202612101408';
-import { S, ensure } from './state.js?v=202612101408';
+import { db } from './db.js?v=202612110352';
+import { weekly } from './weekly.js?v=202612110352';
+import { RATE } from './targets-data.js?v=202612110352';
+import { S, ensure } from './state.js?v=202612110352';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 export const WEIGHTS = { audit: 40, survival: 20, hatch: 20, eff: 20 };
@@ -47,13 +47,21 @@ const mon = v => v ? String(v).slice(0, 7) : null;
 const dfield = k => S.reg.modules.find(m => m.key === k)?.dateField;
 
 export async function load(cfg) {
-  await ensure(['day3_recounts', 'transfer_to_lake', 'weekly_report'], -Infinity, true);
+  await ensure(['day3_recounts', 'transfer_to_lake', 'weekly_report', 'salt_bath'], -Infinity, true);
   // the other audits only need their date column for the last 14 months, so they are not downloaded in full
   const from = new Date(Date.now() - 430 * 864e5).toISOString().slice(0, 10); S.kpiDates ||= {};
   await Promise.all(AUDITS.filter(([k]) => cfg.active[k] && k !== 'day3_recounts' && dfield(k)).map(async ([k]) => {
     if (S.kpiDates[k] && Date.now() - S.kpiDates[k].t < 120000) return; const f = dfield(k);
     try { S.kpiDates[k] = { t: Date.now(), rows: await db.load(k, `&${f}=gte.${from}`, f) }; } catch { S.kpiDates[k] = { t: Date.now(), rows: S.data[k] || [] }; }
   }));
+}
+// Terminal (22-day) survival exactly as the Dashboard records it: one value per pond-hapa transferred to the lake, taken as stored (values above 100% are kept, never rescaled),
+// from the Masterfile transfer records, with the salt-bath file filling hapas that are not there. KPIs, Contribution and SOPs average these same values.
+export function terminalItems() {
+  const items = [], seen = new Set(), fr = v => v != null && v !== '' && Number.isFinite(+v) ? +v : null, K = (r, d) => `${String(r.pond || '').toUpperCase()}|${r.hapa_no}|${d}`;
+  for (const r of S.data.transfer_to_lake || []) { const v = fr(r.survival), d = String(r.date_stocked_to_lake || '').slice(0, 10); seen.add(K(r, r.date_stocked_to_lake)); if (v != null && v >= 0 && d.length === 10) items.push({ d, v }); }
+  for (const r of S.data.salt_bath || []) { const v = fr(r.terminal_survival), d = String(r.transfer_date || '').slice(0, 10); if (v == null || v < 0 || d.length !== 10 || seen.has(K(r, r.transfer_date))) continue; items.push({ d, v }); }
+  return items;
 }
 // per-month figures from the loaded tables
 export function compute(cfg) {
@@ -66,7 +74,7 @@ export function compute(cfg) {
   }
   const sv = {};   // pond survival: day-3 recounts (recounted fish / stocked fish) or terminal survival at transfer to the lake
   if (cfg.basis === 'd3') for (const r of S.data.day3_recounts || []) { const m = mon(r.recount_date), a = num(r.recount_pcs), b = num(r.in_fish_no), s = num(r.survival); if (!m) continue; const o = sv[m] ||= { a: 0, b: 0, l: [] }; if (a > 0 && b > 0) { o.a += a; o.b += b; } else if (s != null && s > 0 && s < 1.5) o.l.push(s * 100); }
-  else for (const r of S.data.transfer_to_lake || []) { const m = mon(r.date_stocked_to_lake), a = num(r.pcs_to_lake), b = num(r.pcs_stocked), s = num(r.survival); if (!m) continue; const o = sv[m] ||= { a: 0, b: 0, l: [] }; if (a > 0 && b > 0 && a <= b * 1.05) { o.a += a; o.b += b; } else if (s != null && s > 0 && s <= 1.05) o.l.push(s * 100); }
+  else for (const t of terminalItems()) (sv[mon(t.d)] ||= { a: 0, b: 0, l: [] }).l.push(t.v * 100);
   for (const [m, o] of Object.entries(sv)) { const v = o.b > 0 ? o.a / o.b * 100 : o.l.length ? mean(o.l) : null; if (v != null) { surv[m] = v; months.add(m); } }
   const hr = {}; for (const r of S.data.transfer_to_lake || []) { const m = mon(r.date_stocked_to_lake), h = num(r.hatch_rate); if (m && h != null && h > 0) (hr[m] ||= []).push(h <= 1.5 ? h * 100 : h); }
   for (const [m, l] of Object.entries(hr)) { hatch[m] = mean(l); months.add(m); }
