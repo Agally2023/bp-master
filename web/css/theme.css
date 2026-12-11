@@ -458,15 +458,84 @@ input.cell{width:100%;min-width:70px;border:1px solid transparent;background:tra
 .pst.ptg{cursor:pointer}.pst.ptg b{background:#1f6fd1}.pst.ptg.bad b{background:#c9582a}.pst.ptg.good b{background:#2e9b57}.pst.ptg:hover{background:#eef4ef}
 .pst.bad b{background:#c9582a}.pst.pon{background:#fff6d6;box-shadow:0 0 0 2px #ffe58a}
 
+/* ---- animated loading scene (pond: waves, fish, bubbles, data line) ---- */
+.ld{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 12px;text-align:center}
+.ld-svg{width:min(460px,92%);height:auto;overflow:hidden;border-radius:16px;filter:drop-shadow(0 6px 14px rgba(14,129,46,.18))}
+.ld-pond{stroke:var(--line);stroke-width:1}
+.ld-wave path{fill:var(--vf-cyan);opacity:.38;animation:ld-wave 3.2s linear infinite}
+.ld-wave.w2 path{opacity:.22;animation-duration:5s;animation-direction:reverse;transform:translateY(7px)}
+.ld-fish{--y:56px;--s:1;fill:var(--vf-green);animation:ld-swim 7s linear infinite}
+.ld-fish.f1{--y:50px}.ld-fish.f2{--y:82px;--s:.8;animation-name:ld-swim-r;animation-duration:9s;animation-delay:-3s;fill:var(--vf-green-dk)}
+.ld-fish.f3{--y:112px;--s:.6;animation-duration:11s;animation-delay:-6s;fill:var(--vf-gold)}.ld-fish.f4{--y:36px;--s:.5;animation-name:ld-swim-r;animation-duration:13s;animation-delay:-1s;fill:var(--vf-cyan)}
+.ld-bob{animation:ld-bob 1.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.ld-fish.f2 .ld-bob{animation-delay:-.5s}.ld-fish.f3 .ld-bob{animation-delay:-.9s}
+.ld-eye{fill:#fff}
+.ld-bub circle{fill:none;stroke:var(--vf-cyan);stroke-width:1.4;opacity:0;animation:ld-up 4s ease-in infinite}
+.ld-bub circle:nth-child(2){animation-delay:.7s}.ld-bub circle:nth-child(3){animation-delay:1.5s}.ld-bub circle:nth-child(4){animation-delay:2.2s}.ld-bub circle:nth-child(5){animation-delay:2.9s}.ld-bub circle:nth-child(6){animation-delay:3.4s}
+.ld-line{stroke:var(--vf-green-dk);stroke-width:3;stroke-linecap:round;stroke-dasharray:520;stroke-dashoffset:520;animation:ld-draw 2.6s ease-in-out infinite;opacity:.9}
+.ld-dot{fill:var(--vf-gold);stroke:#fff;stroke-width:2;animation:ld-pulse 1.3s ease-in-out infinite}
+.ld-t{font-weight:700;font-size:1.05rem;background:linear-gradient(90deg,var(--ink-2) 0%,var(--vf-green) 45%,var(--vf-cyan) 55%,var(--ink-2) 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ld-shine 2.2s linear infinite}
+.ld-t::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:ld-dots 1.4s steps(4,end) infinite}
+.ld-s{color:var(--ink-2);font-size:.85rem}
+.ld-bar{width:min(240px,70%);height:4px;border-radius:4px;background:var(--line);overflow:hidden}
+.ld-bar i{display:block;height:100%;width:38%;border-radius:4px;background:linear-gradient(90deg,var(--vf-green),var(--vf-cyan));animation:ld-sweep 1.3s ease-in-out infinite}
+@keyframes ld-wave{to{transform:translateX(-90px)}}
+@keyframes ld-swim{from{transform:translate(-60px,var(--y)) scale(var(--s))}to{transform:translate(400px,var(--y)) scale(var(--s))}}
+@keyframes ld-swim-r{from{transform:translate(400px,var(--y)) scale(calc(var(--s) * -1),var(--s))}to{transform:translate(-60px,var(--y)) scale(calc(var(--s) * -1),var(--s))}}
+@keyframes ld-bob{50%{transform:translateY(-4px) rotate(-4deg)}}
+@keyframes ld-up{0%{transform:translateY(0);opacity:0}15%{opacity:.8}100%{transform:translateY(-110px);opacity:0}}
+@keyframes ld-draw{0%{stroke-dashoffset:520}55%,70%{stroke-dashoffset:0}100%{stroke-dashoffset:-520}}
+@keyframes ld-pulse{50%{r:7;opacity:.85}}
+@keyframes ld-shine{to{background-position:-220% 0}}
+@keyframes ld-dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%,100%{content:'...'}}
+@keyframes ld-sweep{0%{margin-left:-40%}100%{margin-left:102%}}
+@media (prefers-reduced-motion:reduce){.ld *{animation-duration:0s!important;animation:none!important}.ld-line{stroke-dashoffset:0}.ld-bar i{animation:ld-sweep 3s linear infinite!important}}
+/* first-paint splash, removed when the login or the app appears */
+#boot{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .35s}
+#boot.gone{opacity:0;pointer-events:none}
+#boot{animation:ld-failsafe 0s 20s forwards}
+@keyframes ld-failsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
+
+/* Windows-style rotating dots: five dots chase each other around a circle, spread out, then bunch up */
+.ld-win{position:relative;width:44px;height:44px;margin:4px 0 2px}
+.ld-win i{position:absolute;inset:0;opacity:0;transform:rotate(225deg);animation:ld-orbit 3.6s infinite cubic-bezier(.2,.5,.4,.9)}
+.ld-win i::before{content:'';position:absolute;left:50%;top:0;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:var(--vf-green)}
+.ld-win i:nth-child(2){animation-delay:.2s}.ld-win i:nth-child(3){animation-delay:.4s}.ld-win i:nth-child(4){animation-delay:.6s}.ld-win i:nth-child(5){animation-delay:.8s}
+.ld-win i:nth-child(2)::before{background:#12923a}.ld-win i:nth-child(3)::before{background:var(--vf-cyan)}.ld-win i:nth-child(4)::before{background:var(--vf-gold)}.ld-win i:nth-child(5)::before{background:var(--vf-green-dk)}
+@keyframes ld-orbit{0%{transform:rotate(225deg);opacity:1;animation-timing-function:ease-out}7%{transform:rotate(345deg);animation-timing-function:linear}30%{transform:rotate(455deg);animation-timing-function:ease-in-out}39%{transform:rotate(690deg);animation-timing-function:linear}70%{transform:rotate(815deg);opacity:1;animation-timing-function:ease-out}75%{transform:rotate(945deg);animation-timing-function:ease-out}76%{transform:rotate(945deg);opacity:0}100%{transform:rotate(945deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.ld-win i{animation:none!important;opacity:1}.ld-win i:nth-child(1){transform:rotate(0)}.ld-win i:nth-child(2){transform:rotate(72deg)}.ld-win i:nth-child(3){transform:rotate(144deg)}.ld-win i:nth-child(4){transform:rotate(216deg)}.ld-win i:nth-child(5){transform:rotate(288deg)}}
+
+/* small fish swimming round a circle (replaces the pond scene) */
+.ld-spin{width:64px;height:64px;overflow:visible}
+.ld-ring{fill:none;stroke:var(--vf-cyan);stroke-width:1;stroke-dasharray:2 4;opacity:.45}
+.ld-orbit{animation:ld-round 1.8s cubic-bezier(.45,.1,.55,.9) infinite;fill:var(--vf-green)}
+.ld-orbit .ld-bob{animation:ld-wag .45s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes ld-round{to{transform:rotate(360deg)}}
+@keyframes ld-wag{50%{transform:rotate(-8deg) scaleY(.92)}}
+@media (prefers-reduced-motion:reduce){.ld-orbit{animation:none!important}}
+
+/* slow / lost connection pill */
+.net-pill{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9000;display:flex;align-items:center;gap:8px;padding:6px 16px 6px 8px;border-radius:999px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 6px 22px rgba(0,0,0,.18);font-size:.9rem;font-weight:600;animation:net-in .25s ease-out}
+.net-pill .ld-spin.sm{width:34px;height:34px}
+@keyframes net-in{from{opacity:0;transform:translate(-50%,10px)}}
+
+/* the fish stays over a page until it has rendered and its data has arrived */
+.view-busy{position:fixed;z-index:60;display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(2px);transition:opacity .3s}
+.view-busy.gone{opacity:0;pointer-events:none}
+
+/* one fish at a time: the splash covers the page loader, the page loader covers any smaller loaders under it */
+body:has(#boot) .view-busy{display:none}
+body:has(.view-busy:not(.gone)) .ld:not(.view-busy .ld){visibility:hidden}
+.ld.ld-dup{display:none}
+body:has(#boot,.ld) .net-pill{display:none}
+
 /* Sync setup: follows the light and dark themes, dates are bold and high-contrast */
 .syncpanel{margin:12px 0;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:8px;color:var(--ink)}
 .syncpanel summary{font-weight:700;cursor:pointer;color:var(--ink)}
 .syncpanel label,.syncpanel b{color:var(--ink)}
+.syncpanel .muted{color:var(--ink);opacity:.82;font-size:13px}
 .syncpanel .when{font-weight:700;color:var(--ink);white-space:nowrap}
 .syncpanel .slog{max-height:200px;overflow:auto;margin-top:8px;font-size:13px}
 .syncpanel .slog>div{display:flex;gap:10px;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding:5px 0;color:var(--ink)}
 .syncpanel .slog .st{display:flex;flex-direction:column;align-items:flex-end;color:var(--ink-2);text-align:right}
-dialog input[type=date],dialog input[type=datetime-local]{color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) dialog input[type=date]{color-scheme:dark}}
-:root[data-theme=dark] dialog input[type=date]{color-scheme:dark}
-.syncpanel .muted{color:var(--ink);opacity:.82;font-size:13px}
+dialog input[type=date],dialog input[type=datetime-local]{color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
