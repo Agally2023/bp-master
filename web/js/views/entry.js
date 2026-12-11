@@ -1,15 +1,15 @@
-import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612110356';
-import { S, ensure, invalidate, modByKey } from '../state.js?v=202612110356';
-import { db } from '../db.js?v=202612110356';
-import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612110356';
-import { importPanel, batchesPanel } from './import.js?v=202612110356';
-import { table } from './common.js?v=202612110356';
-import { zipLib } from '../xlsx.js?v=202612110356';
-import * as FS from '../folder-sync.js?v=202612110356';
-import * as NS from '../native-sync.js?v=202612110356';
-import * as GS from '../graph-sync.js?v=202612110356';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612110356';
-import { download } from '../util.js?v=202612110356';
+import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612110650';
+import { S, ensure, invalidate, modByKey } from '../state.js?v=202612110650';
+import { db } from '../db.js?v=202612110650';
+import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612110650';
+import { importPanel, batchesPanel } from './import.js?v=202612110650';
+import { table } from './common.js?v=202612110650';
+import { zipLib } from '../xlsx.js?v=202612110650';
+import * as FS from '../folder-sync.js?v=202612110650';
+import * as NS from '../native-sync.js?v=202612110650';
+import * as GS from '../graph-sync.js?v=202612110650';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612110650';
+import { download } from '../util.js?v=202612110650';
 
 const GROUPS = ['Incubation', 'Eggs', 'Fry', 'Nursery', 'Broodstock', 'Production'];
 let current = 'ALL', tab = 'form';
@@ -202,11 +202,28 @@ async function pickAndPush(onProgress = () => { }) {
 
 // Sync: pick the OneDrive-synced SharePoint folder once; every Excel file in it is then read, each sheet is recognised from the module markers and the
 // new rows are loaded (same importer as Data entry). Needs Chrome or Edge. Other browsers fall back to choosing the files.
+// Choose where to look before syncing (installed apps): Farm Aqua Report, Downloads, Documents, …; the choice is remembered on this device.
+export async function chooseSources() {
+  const locs = await NS.locations(), cur = NS.chosen();
+  return new Promise(res => {
+    const boxes = locs.map(l => ({ l, ck: h('input', { type: 'checkbox', checked: cur ? cur.includes(l.key) : true }) }));
+    let ok = false;
+    const d = h('dialog', { style: 'max-width:520px;border:1px solid #D6E3FF;border-radius:10px;padding:20px' },
+      h('h2', { style: 'margin:0 0 6px' }, 'What should sync from ' + NS.where() + '?'),
+      h('p', { class: 'muted' }, locs.length ? 'Tick the places to read audit workbooks from. Only these will be synced, and the choice is remembered. Change it any time with "Choose what to sync".' : 'No audit workbooks were found on ' + NS.where() + ' yet.'),
+      ...boxes.map(b => h('label', { class: 'row', style: 'gap:.5rem;align-items:center;padding:4px 0' }, b.ck, h('b', {}, b.l.label), h('span', { class: 'muted' }, `(${b.l.count} file${b.l.count === 1 ? '' : 's'})`))),
+      h('div', { class: 'row', style: 'gap:.5rem;margin-top:12px' },
+        h('button', { class: 'btn', type: 'button', onclick: () => { NS.setChosen(boxes.filter(b => b.ck.checked).map(b => b.l.key)); ok = true; d.close(); } }, 'Save and sync'),
+        h('button', { class: 'btn sec', type: 'button', onclick: () => d.close() }, 'Cancel')));
+    d.addEventListener('close', () => { d.remove(); res(ok); }); document.body.append(d); d.showModal();
+  });
+}
 function syncBtn() {   // shown to administrators only
   const label = async () => NS.kind() ? `Sync files (${NS.where()}, automatic)` : GS.configured() ? 'Sync files from SharePoint' : (await FS.folderName()) ? `Sync files (${await FS.folderName()})` : 'Sync files';
   const b = h('button', { class: 'btn sec', type: 'button', title: 'Load new rows from the audit workbooks in SharePoint' }, 'Sync files'); label().then(t => b.textContent = t);
   const msg = h('span', { class: 'muted', style: 'font-size:.85em' });
   const setup = h('button', { class: 'btn sec', type: 'button', title: 'Connect SharePoint (one time) or choose a local folder', onclick: () => syncSetup(async () => { b.textContent = await label(); }) }, 'Sync setup');
+  const choose = NS.kind() ? h('button', { class: 'btn sec', type: 'button', title: 'Pick Farm Aqua Report, Downloads, Documents… before syncing', onclick: async () => { b.disabled = true; let ok = false; try { ok = await chooseSources(); } catch (e) { toast('Could not look through ' + NS.where() + ': ' + e.message, true); } b.disabled = false; if (ok) b.click(); } }, 'Choose what to sync') : null;
   const report = r => {
     if (!r.problems.length) FS.markSynced();
     const tot = r.imported.reduce((n, x) => n + x.rows, 0);
@@ -218,6 +235,7 @@ function syncBtn() {   // shown to administrators only
     try {
       if (NS.kind()) {   // installed app: the main folders are found automatically
         if (!(await NS.hasAccess())) { await NS.requestAccess(); toast('Switch on "Allow access to all files" for BP Master, come back and press Sync again'); return; }
+        if (!NS.chosen() && !(await chooseSources())) return;   // first sync: ask which places to read
         b.textContent = 'Syncing…'; const r = await NS.syncNative(t => { msg.textContent = t; }); msg.textContent = ''; report(r); return;
       }
       if (GS.configured()) { b.textContent = 'Syncing…'; const r = await GS.syncSharePoint(t => { msg.textContent = t; }, true); msg.textContent = ''; report(r); return; }
@@ -227,7 +245,7 @@ function syncBtn() {   // shown to administrators only
       b.textContent = 'Syncing…'; const r = await FS.syncFolder(t => { msg.textContent = t; }); msg.textContent = ''; report(r);
     } catch (e) { if (e.name !== 'AbortError') toast('Sync failed: ' + e.message, true); } finally { b.disabled = false; b.textContent = await label().catch(() => old); }
   };
-  return h('span', { class: 'row', style: 'gap:.4rem;align-items:center' }, b, setup, msg);
+  return h('span', { class: 'row', style: 'gap:.4rem;align-items:center' }, b, choose, setup, msg);
 }
 // One-time connection of SharePoint (Microsoft sign-in with your own account, read-only), or a local-folder fallback.
 function syncSetup(done) {
@@ -278,7 +296,7 @@ function exportBtn(mods, name, label) {
     try {
       const JSZip = await zipLib(); const logo = await fetch('assets/vf-xlsx-logo.jpg').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
       if (mods[0].key === 'egg_volumetric_jars' && mods[1]?._tab) {     // laid out exactly like the parent workbook (VF Egg Collection Monitoring Data)
-        const { buildEggParentXlsx } = await import('../eggparent.js?v=202612110356');
+        const { buildEggParentXlsx } = await import('../eggparent.js?v=202612110650');
         const blob = await buildEggParentXlsx(JSZip, mods[0], await db.load(mods[0].key), mods[1], await db.load(mods[1].key), logo);
         download(`Egg_Volumetric_Data_${todayIso()}.xlsx`, blob); await db.audit('export', 'excel', name); return;
       }

@@ -3,8 +3,8 @@
 //  Android app: scans the phone's Documents, Download, Desktop, OneDrive and WhatsApp-documents folders (after a one-time "All files access" switch).
 // Files are picked by their markers: a BPM_ name marker first, then the known audit workbook names; each is read once per change and its content
 // fingerprint is shared with the other device, so the phone and the PC never load the same file twice.
-import { ingest, sha256Hex, wanted, markOf, alreadyLoaded, logAdd } from './folder-sync.js?v=202612110356';
-import { S } from './state.js?v=202612110356';
+import { ingest, sha256Hex, wanted, markOf, alreadyLoaded, logAdd } from './folder-sync.js?v=202612110650';
+import { S } from './state.js?v=202612110650';
 
 export const NAMES = String.raw`^bpm|masterfile|survival|egg.?collection|hatchery|hatch|pond|biosecurity|best.?practice|incubat|transfer|audit|aqualab|^vf[\s_-]|victory`;
 const C = () => window.Capacitor, P = () => { const c = C(); return c?.isNativePlatform?.() && c.nativePromise ? (m, o) => c.nativePromise('BpmFiles', m, o) : null; };
@@ -12,6 +12,14 @@ export const kind = () => window.bpmNative ? 'pc' : P() ? 'phone' : null;
 export const where = () => kind() === 'pc' ? 'this PC' : 'this phone';
 export async function hasAccess() { if (kind() === 'pc') return true; try { return !!(await P()('status', {})).granted; } catch { return false; } }
 export async function requestAccess() { await P()('requestAccess', {}); }
+// ---- what to sync: the person ticks the places (Farm Aqua Report, Downloads, Documents, …) before syncing; the choice is remembered on this device
+const LOCS = [['farm', 'Farm Aqua Report', /farm.?aqua/i], ['wa', 'WhatsApp documents', /whatsapp/i], ['dl', 'Downloads', /^downloads?$/i], ['od', 'OneDrive / SharePoint folders', /^(onedrive|sharepoint|victory)/i], ['doc', 'Documents', /^documents$/i], ['desk', 'Desktop', /^desktop$/i]];
+export const classify = p => { const segs = String(p || '').split(/[\\/]/).filter(Boolean), keys = LOCS.filter(([, , re]) => segs.some(x => re.test(x))).map(l => l[0]); return keys.length ? keys : ['other']; };
+const LABEL = Object.fromEntries([...LOCS.map(l => [l[0], l[1]]), ['other', 'Other folders']]);
+const CK = 'bpm.sync.locs';
+export const chosen = () => { try { const v = JSON.parse(localStorage.getItem(CK) || 'null'); return Array.isArray(v) ? v : null; } catch { return null; } };
+export const setChosen = a => { try { localStorage.setItem(CK, JSON.stringify(a)); } catch { } };
+export async function locations() { const cnt = {}; for (const f of (await list()).filter(f => wanted(f.name))) for (const k of classify(f.path)) cnt[k] = (cnt[k] || 0) + 1; return Object.keys(cnt).map(k => ({ key: k, label: LABEL[k], count: cnt[k] })).sort((a, b) => b.count - a.count); }
 async function list() {
   if (kind() === 'pc') return (await window.bpmNative.scan({ names: NAMES })).files;
   return (await P()('scan', { names: NAMES })).files;
@@ -26,7 +34,7 @@ export async function syncNative(onProgress = () => { }) {
   const out = { files: 0, imported: [], problems: [], unchanged: 0, found: 0 };
   if (!(await hasAccess())) { out.problems.push('Allow "All files access" for BP Master (Settings opens), then sync again'); return out; }
   onProgress('Looking through ' + where() + '…');
-  const files = (await list()).filter(f => wanted(f.name)).sort((a, b) => (markOf(b.name).marked - markOf(a.name).marked) || b.mtime - a.mtime);
+  const pick = chosen(), files = (await list()).filter(f => wanted(f.name) && (!pick || classify(f.path).some(k => pick.includes(k)))).sort((a, b) => (markOf(b.name).marked - markOf(a.name).marked) || b.mtime - a.mtime);
   out.found = files.length; const seen = seenGet();
   for (const f of files) {
     if (Date.now() - f.mtime < 15000) continue;   // still being saved
