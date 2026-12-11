@@ -95,7 +95,7 @@ export function loader(text = 'Loading', sub = '') {
     <circle class="ld-dot" r="5"><animateMotion dur="2.6s" repeatCount="indefinite" path="M14 112 C48 112 52 82 86 84 S130 112 164 96 S214 52 250 62 S300 36 346 30"/></circle>
     <g class="ld-wave"><path d="M0 22 q22 -10 45 0 t45 0 t45 0 t45 0 t45 0 t45 0 t45 0 t45 0 t45 0 V0 H0Z"/></g>
     <g class="ld-wave w2"><path d="M0 22 q22 -10 45 0 t45 0 t45 0 t45 0 t45 0 t45 0 t45 0 t45 0 t45 0 V0 H0Z"/></g></svg>
-    <div class="ld-t"></div><div class="ld-s"></div><div class="ld-bar"><i></i></div>`;
+    <div class="ld-win" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="ld-t"></div><div class="ld-s"></div>`;
   d.querySelector('.ld-t').textContent = text.replace(/[….]+$/, ''); d.querySelector('.ld-s').textContent = sub || 'Fetching the latest figures';
   return d;
 }

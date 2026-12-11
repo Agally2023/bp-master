@@ -495,3 +495,12 @@ input.cell{width:100%;min-width:70px;border:1px solid transparent;background:tra
 #boot.gone{opacity:0;pointer-events:none}
 #boot{animation:ld-failsafe 0s 20s forwards}
 @keyframes ld-failsafe{to{opacity:0;visibility:hidden;pointer-events:none}}
+
+/* Windows-style rotating dots: five dots chase each other around a circle, spread out, then bunch up */
+.ld-win{position:relative;width:44px;height:44px;margin:4px 0 2px}
+.ld-win i{position:absolute;inset:0;opacity:0;transform:rotate(225deg);animation:ld-orbit 3.6s infinite cubic-bezier(.2,.5,.4,.9)}
+.ld-win i::before{content:'';position:absolute;left:50%;top:0;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:var(--vf-green)}
+.ld-win i:nth-child(2){animation-delay:.2s}.ld-win i:nth-child(3){animation-delay:.4s}.ld-win i:nth-child(4){animation-delay:.6s}.ld-win i:nth-child(5){animation-delay:.8s}
+.ld-win i:nth-child(2)::before{background:#12923a}.ld-win i:nth-child(3)::before{background:var(--vf-cyan)}.ld-win i:nth-child(4)::before{background:var(--vf-gold)}.ld-win i:nth-child(5)::before{background:var(--vf-green-dk)}
+@keyframes ld-orbit{0%{transform:rotate(225deg);opacity:1;animation-timing-function:ease-out}7%{transform:rotate(345deg);animation-timing-function:linear}30%{transform:rotate(455deg);animation-timing-function:ease-in-out}39%{transform:rotate(690deg);animation-timing-function:linear}70%{transform:rotate(815deg);opacity:1;animation-timing-function:ease-out}75%{transform:rotate(945deg);animation-timing-function:ease-out}76%{transform:rotate(945deg);opacity:0}100%{transform:rotate(945deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.ld-win i{animation:none!important;opacity:1}.ld-win i:nth-child(1){transform:rotate(0)}.ld-win i:nth-child(2){transform:rotate(72deg)}.ld-win i:nth-child(3){transform:rotate(144deg)}.ld-win i:nth-child(4){transform:rotate(216deg)}.ld-win i:nth-child(5){transform:rotate(288deg)}}
