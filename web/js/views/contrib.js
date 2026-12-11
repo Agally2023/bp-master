@@ -1,11 +1,11 @@
 // Contribution tab: how much the weekly Best Practice audits add to the company targets, for a day, week, month or year.
-import { h, clear, loader } from '../util.js?v=202612110941';
-import { barChart } from '../charts.js?v=202612110941';
-import { WEIGHTS, AUDITS, stars, loadCfg, saveCfg } from '../kpi.js?v=202612110941';
-import { S } from '../state.js?v=202612110941';
-import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612110941';
-import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612110941';
-import { SOPS } from '../sops-data.js?v=202612110941';
+import { h, clear } from '../util.js?v=202612111127';
+import { barChart } from '../charts.js?v=202612111127';
+import { WEIGHTS, AUDITS, stars, loadCfg, saveCfg } from '../kpi.js?v=202612111127';
+import { S } from '../state.js?v=202612111127';
+import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612111127';
+import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612111127';
+import { SOPS } from '../sops-data.js?v=202612111127';
 const N = v => v == null ? '–' : Math.round(v).toLocaleString('en-GB'), P = (v, d = 0) => v == null ? '–' : v.toFixed(d) + '%';
 // Audits that have no SOP in the SOPs list yet but are on the weekly plan: the target each one protects (set from what the audit checks; edit here if the team sees it differently).
 const EXTRA = { workstation_audits: ['hatch'], bottom_rope_audits: ['eggs', 'pond'], hapa_exchanges: ['eggs'], hapa_cov_unaerated: ['eggs'], hapa_cov_aerated: ['eggs'], hapa_stocked: ['eggs'], salt_bath: ['lake', 'nursery'], pond_feeding: ['nursery', 'lake'], egg_separation_ratings: ['hatch'], egg_volumetric_jars: ['hatch', 'eggs'], day3_recounts: ['pond', 'nursery'], hapa_wash_dispatch: ['eggs'], dirty_hapas: ['hatch'] };

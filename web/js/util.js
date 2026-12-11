@@ -58,6 +58,21 @@ export function download(name, blob) {
     return;
   }
   const C = window.Capacitor;
+  if (C?.isNativePlatform?.() && /\.(png|jpe?g|mp4|webm)$/i.test(name) && C.nativePromise && (C.PluginHeaders || []).some(x => x.name === 'BpmFiles')) {   // pictures and videos: into the Gallery albums (Samsung Gallery: BP-Master), then offer to open them
+    (async () => {
+      const mime = /\.png$/i.test(name) ? 'image/png' : /\.jpe?g$/i.test(name) ? 'image/jpeg' : /\.webm$/i.test(name) ? 'video/webm' : 'video/mp4', id = Date.now() + name, CH = 1.5 * 1048576;
+      try {
+        const buf = new Uint8Array(await blob.arrayBuffer()); let res;
+        for (let o = 0; o === 0 || o < buf.length; o += CH) {
+          let bin = ''; const part = buf.subarray(o, o + CH); for (let i = 0; i < part.length; i += 32768) bin += String.fromCharCode.apply(null, part.subarray(i, i + 32768));
+          res = await C.nativePromise('BpmFiles', 'mediaWrite', { id, name, mime, data: btoa(bin), first: o === 0, last: o + CH >= buf.length });
+        }
+        try { toast(name + ' saved in Gallery > BP-Master'); } catch { }
+        if (res?.uri && confirm('Saved in your Gallery (album "BP-Master").\n\nOpen it in Samsung Gallery now?')) await C.nativePromise('BpmFiles', 'openMedia', { uri: res.uri, mime });
+      } catch (e) { alert('Could not save ' + name + ': ' + (e.message || e)); }
+    })();
+    return;
+  }
   if (C?.isNativePlatform?.()) {
     (async () => {
       const P = C.Plugins || {}, call = (pl, m) => (o => C.nativePromise(pl, m, o));   // nativePromise talks to the native plugin directly, so it also works on a page loaded from the website

@@ -1,15 +1,15 @@
-import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612110941';
-import { S, ensure, invalidate, modByKey } from '../state.js?v=202612110941';
-import { db } from '../db.js?v=202612110941';
-import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612110941';
-import { importPanel, batchesPanel } from './import.js?v=202612110941';
-import { table } from './common.js?v=202612110941';
-import { zipLib } from '../xlsx.js?v=202612110941';
-import * as FS from '../folder-sync.js?v=202612110941';
-import * as NS from '../native-sync.js?v=202612110941';
-import * as GS from '../graph-sync.js?v=202612110941';
-import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612110941';
-import { download } from '../util.js?v=202612110941';
+import { h, clear, todayIso, fmtDate, toast, num } from '../util.js?v=202612111127';
+import { S, ensure, invalidate, modByKey } from '../state.js?v=202612111127';
+import { db } from '../db.js?v=202612111127';
+import { coerce, normalizeRow, derive, withHashes, storedFields } from '../engine.js?v=202612111127';
+import { importPanel, batchesPanel } from './import.js?v=202612111127';
+import { table } from './common.js?v=202612111127';
+import { zipLib } from '../xlsx.js?v=202612111127';
+import * as FS from '../folder-sync.js?v=202612111127';
+import * as NS from '../native-sync.js?v=202612111127';
+import * as GS from '../graph-sync.js?v=202612111127';
+import { buildXlsx, moduleSheet } from '../xlsxwrite.js?v=202612111127';
+import { download } from '../util.js?v=202612111127';
 
 const GROUPS = ['Incubation', 'Eggs', 'Fry', 'Nursery', 'Broodstock', 'Production'];
 let current = 'ALL', tab = 'form';
@@ -280,16 +280,16 @@ function markPanel() {
   const ST = { loaded: '✓ loaded', unchanged: '= unchanged', 'other-device': '✓ done on another device', review: '⚠ needs review', failed: '✗ failed', skipped: '– skipped' };
   const ck = h('input', { type: 'checkbox', checked: FS.markedOnly(), onchange: () => { FS.setMarkedOnly(ck.checked); toast(ck.checked ? 'Only files named BPM_… will sync' : 'All Excel files will sync'); } });
   const log = FS.syncLog(), ex = FS.markName('hatchery', new Date().getFullYear(), 1);
-  return h('details', { open: true, style: 'margin:10px 0;padding:8px 10px;background:#F3F8F3;border-radius:8px' },
-    h('summary', { style: 'font-weight:700;cursor:pointer' }, 'File markers and sync log (phone and PC)'),
+  return h('details', { open: true, class: 'syncpanel' },
+    h('summary', {}, 'File markers and sync log (phone and PC)'),
     h('p', { class: 'muted', style: 'margin:.4rem 0' }, 'Name a file with the marker ', h('b', {}, 'BPM_'), ' at the start, e.g. ', h('b', {}, ex), '. Phone and PC then recognise it the same way. Each file also carries a content fingerprint: once one device has loaded it, the other skips it.'),
     h('label', { class: 'row', style: 'gap:.4rem;align-items:center' }, ck, 'Only sync files that carry the BPM_ marker'),
     (() => { const ak = h('input', { type: 'checkbox', checked: FS.autoOn(), onchange: () => { FS.setAuto(ak.checked); toast(ak.checked ? 'Automatic sync is on' : 'Automatic sync stopped. Press Sync files to continue from the last sync.'); } }), ls = FS.lastSync();
       return h('div', {}, h('label', { class: 'row', style: 'gap:.4rem;align-items:center;margin-top:6px' }, ak, 'Automatic sync every 10 minutes'),
-        h('p', { class: 'muted', style: 'margin:.3rem 0' }, ls ? 'Last sync: ' + new Date(ls).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) + '. When you press Sync files again it continues from there and loads only files that are new or changed since.' : 'No sync finished yet.')); })(),
+        h('p', { class: 'muted', style: 'margin:.3rem 0' }, ls ? h('span', {}, 'Last sync: ', h('b', { class: 'when' }, new Date(ls).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })), '. When you press Sync files again it continues from there and loads only files that are new or changed since.') : 'No sync finished yet.')); })(),
     NS.kind() ? h('p', { class: 'muted', style: 'margin:.4rem 0' }, 'Automatic: ' + (NS.kind() === 'pc' ? 'Desktop, Documents, Downloads and OneDrive on this PC' : 'Documents, Download, OneDrive and WhatsApp documents on this phone') + ' are searched every 10 minutes. Nothing to choose or upload.') : null,
-    log.length ? h('div', { style: 'max-height:180px;overflow:auto;margin-top:8px;font-size:.85em' }, log.map(x => h('div', { style: 'display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid #e3ece3;padding:2px 0' },
-      h('span', {}, (x.marked ? '🏷 ' : '') + x.name), h('span', { class: 'muted' }, `${ST[x.state] || x.state}${x.rows ? ' · ' + x.rows.toLocaleString() + ' rows' : ''} · ${new Date(x.t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`)))) : h('p', { class: 'muted', style: 'margin:.4rem 0' }, 'No files synced yet.'));
+    log.length ? h('div', { class: 'slog' }, log.map(x => h('div', {},
+      h('span', { class: 'nm' }, (x.marked ? '🏷 ' : '') + x.name), h('span', { class: 'st' }, `${ST[x.state] || x.state}${x.rows ? ' · ' + x.rows.toLocaleString() + ' rows' : ''}`, h('b', { class: 'when' }, new Date(x.t).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })))))) : h('p', { class: 'muted', style: 'margin:.4rem 0' }, 'No files synced yet.'));
 }
 function drawAfterSync() { document.dispatchEvent(new CustomEvent('bpm-data-changed')); }
 
@@ -304,7 +304,7 @@ function exportBtn(mods, name, label) {
     try {
       const JSZip = await zipLib(); const logo = await fetch('assets/vf-xlsx-logo.jpg').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
       if (mods[0].key === 'egg_volumetric_jars' && mods[1]?._tab) {     // laid out exactly like the parent workbook (VF Egg Collection Monitoring Data)
-        const { buildEggParentXlsx } = await import('../eggparent.js?v=202612110941');
+        const { buildEggParentXlsx } = await import('../eggparent.js?v=202612111127');
         const blob = await buildEggParentXlsx(JSZip, mods[0], await db.load(mods[0].key), mods[1], await db.load(mods[1].key), logo);
         download(`Egg_Volumetric_Data_${todayIso()}.xlsx`, blob); await db.audit('export', 'excel', name); return;
       }

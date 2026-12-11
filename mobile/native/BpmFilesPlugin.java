@@ -1,6 +1,15 @@
 package ke.co.victoryfarms.bpmaster;
 
 import android.Manifest;
+import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.media.MediaScannerConnection;
+import android.provider.MediaStore;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.util.HashMap;
+import java.util.Map;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -117,6 +126,85 @@ public class BpmFilesPlugin extends Plugin {
       call.resolve(o);
     } catch (Exception e) {
       call.reject("Read failed: " + e.getMessage());
+    }
+  }
+
+  // ---- Save graphs (PNG) and videos (MP4) where the Samsung Gallery (and any gallery app) shows them: Pictures/BP-Master and Movies/BP-Master.
+  private final Map<String, Object[]> open = new HashMap<>();
+
+  @PluginMethod
+  public void mediaWrite(PluginCall call) {
+    String id = call.getString("id", ""), name = call.getString("name", "file"), mime = call.getString("mime", "application/octet-stream"), data = call.getString("data", "");
+    boolean first = Boolean.TRUE.equals(call.getBoolean("first", false)), last = Boolean.TRUE.equals(call.getBoolean("last", false));
+    try {
+      ContentResolver cr = getContext().getContentResolver();
+      Object[] st;
+      if (first) {
+        boolean video = mime.startsWith("video/"), image = mime.startsWith("image/");
+        String dir = video ? Environment.DIRECTORY_MOVIES : image ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_DOWNLOADS;
+        Uri uri; OutputStream os;
+        if (Build.VERSION.SDK_INT >= 29) {
+          ContentValues v = new ContentValues();
+          v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+          v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+          v.put(MediaStore.MediaColumns.RELATIVE_PATH, dir + "/BP-Master");
+          v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+          Uri coll = video ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+              : image ? MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) : MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+          uri = cr.insert(coll, v);
+          if (uri == null) { call.reject("Could not create the file"); return; }
+          os = cr.openOutputStream(uri);
+        } else {
+          File d = new File(Environment.getExternalStoragePublicDirectory(dir), "BP-Master");
+          d.mkdirs();
+          File f = new File(d, name);
+          os = new FileOutputStream(f);
+          uri = Uri.fromFile(f);
+        }
+        st = new Object[]{uri, os};
+        open.put(id, st);
+      } else st = open.get(id);
+      if (st == null) { call.reject("No file is being saved"); return; }
+      OutputStream os = (OutputStream) st[1];
+      if (data.length() > 0) os.write(Base64.decode(data, Base64.DEFAULT));
+      if (last) {
+        os.close();
+        open.remove(id);
+        Uri uri = (Uri) st[0];
+        if (Build.VERSION.SDK_INT >= 29) {
+          ContentValues v = new ContentValues();
+          v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+          cr.update(uri, v, null, null);
+        } else {
+          MediaScannerConnection.scanFile(getContext(), new String[]{uri.getPath()}, new String[]{mime}, null);
+        }
+        JSObject o = new JSObject();
+        o.put("uri", uri.toString());
+        call.resolve(o);
+      } else call.resolve();
+    } catch (Exception e) {
+      try { Object[] st = open.remove(id); if (st != null) ((OutputStream) st[1]).close(); } catch (Exception ignore) { }
+      call.reject("Save failed: " + e.getMessage());
+    }
+  }
+
+  // Opens a saved picture or video in Samsung Gallery when it is installed, otherwise in the phone's default gallery or player.
+  @PluginMethod
+  public void openMedia(PluginCall call) {
+    try {
+      Intent i = new Intent(Intent.ACTION_VIEW);
+      i.setDataAndType(Uri.parse(call.getString("uri", "")), call.getString("mime", "image/*"));
+      i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+      try {
+        Intent s = new Intent(i);
+        s.setPackage("com.sec.android.gallery3d");
+        getContext().startActivity(s);
+      } catch (ActivityNotFoundException nf) {
+        getContext().startActivity(i);
+      }
+      call.resolve();
+    } catch (Exception e) {
+      call.reject("Could not open: " + e.getMessage());
     }
   }
 }
