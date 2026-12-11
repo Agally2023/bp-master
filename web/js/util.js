@@ -82,3 +82,20 @@ export function download(name, blob) {
   const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 180000);   // keep the file for 3 min: a save dialog can stay open longer than a few seconds
 }
 export const esc = s => String(s ?? '');
+
+// Animated loading scene (a pond: waves, a school of fish, rising bubbles, a data line drawing itself). Shown while data loads.
+const FISH = '<path d="M0 0C8-8 21-8 30 0 21 8 8 8 0 0Z"/><path d="M29 0 40-7V7Z"/><circle cx="7" cy="-1.5" r="1.4" class="ld-eye"/>';
+export function loader(text = 'Loading', sub = '') {
+  const d = document.createElement('div'); d.className = 'ld'; d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite');
+  d.innerHTML = `<svg class="ld-svg" viewBox="0 0 360 150" aria-hidden="true"><defs><linearGradient id="ldw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--vf-cyan)" stop-opacity=".28"/><stop offset="1" stop-color="var(--vf-green)" stop-opacity=".10"/></linearGradient></defs>
+    <rect class="ld-pond" x="2" y="2" width="356" height="146" rx="16" fill="url(#ldw)"/>
+    <g class="ld-bub"><circle cx="40" cy="140" r="3"/><circle cx="92" cy="140" r="2"/><circle cx="150" cy="140" r="3.5"/><circle cx="214" cy="140" r="2"/><circle cx="270" cy="140" r="3"/><circle cx="320" cy="140" r="2.2"/></g>
+    <g class="ld-fish f1"><g class="ld-bob">${FISH}</g></g><g class="ld-fish f2"><g class="ld-bob">${FISH}</g></g><g class="ld-fish f3"><g class="ld-bob">${FISH}</g></g><g class="ld-fish f4"><g class="ld-bob">${FISH}</g></g>
+    <path class="ld-line" d="M14 112 C48 112 52 82 86 84 S130 112 164 96 S214 52 250 62 S300 36 346 30" fill="none"/>
+    <circle class="ld-dot" r="5"><animateMotion dur="2.6s" repeatCount="indefinite" path="M14 112 C48 112 52 82 86 84 S130 112 164 96 S214 52 250 62 S300 36 346 30"/></circle>
+    <g class="ld-wave"><path d="M0 22 q22 -10 45 0 t45 0 t45 0 t45 0 t45 0 t45 0 t45 0 t45 0 t45 0 V0 H0Z"/></g>
+    <g class="ld-wave w2"><path d="M0 22 q22 -10 45 0 t45 0 t45 0 t45 0 t45 0 t45 0 t45 0 t45 0 t45 0 V0 H0Z"/></g></svg>
+    <div class="ld-t"></div><div class="ld-s"></div><div class="ld-bar"><i></i></div>`;
+  d.querySelector('.ld-t').textContent = text.replace(/[….]+$/, ''); d.querySelector('.ld-s').textContent = sub || 'Fetching the latest figures';
+  return d;
+}

@@ -1,12 +1,12 @@
-import { setPonds } from './engine.js?v=202612110700';
-import { h, $, clear, toast } from './util.js?v=202612110700';
-import { db, isDemo } from './db.js?v=202612110700';
-import { S, currentWeek, setWeek } from './state.js?v=202612110700';
-import { weeksAvailable } from './analytics.js?v=202612110700';
-import { ensure, cacheClear } from './state.js?v=202612110700';
-import { initIcons2d } from './icons2d.js?v=202612110700';
-import { startLive } from './realtime.js?v=202612110700';
-import { initNetStatus } from './netstatus.js?v=202612110700';
+import { setPonds } from './engine.js?v=202612110930';
+import { h, $, clear, toast, loader } from './util.js?v=202612110930';
+import { db, isDemo } from './db.js?v=202612110930';
+import { S, currentWeek, setWeek } from './state.js?v=202612110930';
+import { weeksAvailable } from './analytics.js?v=202612110930';
+import { ensure, cacheClear } from './state.js?v=202612110930';
+import { initIcons2d } from './icons2d.js?v=202612110930';
+import { startLive } from './realtime.js?v=202612110930';
+import { initNetStatus } from './netstatus.js?v=202612110930';
 
 const CFG = window.BPM_CONFIG || {};
 const ICON = {
@@ -80,19 +80,19 @@ const ICON3D = {
 };
 const svg3 = name => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i3d'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = ICON3D[name]?.() || ''; return s; };
 const ROUTES = [
-  { id: 'dashboard', label: 'Dashboard', title: 'Dashboard', icon: 'dash', load: () => import('./views/dashboard.js?v=202612110700') },
-  { id: 'entry', label: 'Data Entry', title: 'Data Entry & Import', icon: 'entry', load: () => import('./views/entry.js?v=202612110700') },
-  { id: 'chat', label: 'WhatsApp', title: 'WhatsApp import', icon: 'chat', load: () => import('./views/chat.js?v=202612110700') },
-  { id: 'users', label: 'Users', title: 'User management', icon: 'users', admin: true, load: () => import('./views/users.js?v=202612110700') },
-  { id: 'kpis', label: 'KPIs', title: 'Best Practice KPIs', icon: 'kpi', load: () => import('./views/kpis.js?v=202612110700') },
-  { id: 'contrib', label: 'Contribution', title: 'Audit contribution to company targets', icon: 'contrib', load: () => import('./views/contrib.js?v=202612110700') },
-  { id: 'statistics', label: 'Statistics', title: 'Statistics', icon: 'statistics', load: () => import('./views/statistics.js?v=202612110700') },
-  { id: 'matlab', label: 'AQUALAB', title: 'AQUALAB 3D analysis', icon: 'matlab', load: () => import('./views/matlab.js?v=202612110700') },
-  { id: 'sops', label: 'SOPs', title: 'Standard Operating Procedures', icon: 'sops', load: () => import('./views/sops.js?v=202612110700') },
-  { id: 'reports', label: 'Reports', title: 'Weekly Report', icon: 'rep', load: () => import('./views/reports.js?v=202612110700') },
-  { id: 'present', label: 'Presentation', title: 'Presentation', icon: 'pres', load: () => import('./views/presentation.js?v=202612110700') },
-  { id: 'updates', label: 'App updates', title: 'App updates', icon: 'upd', load: () => import('./views/updates.js?v=202612110700') },
-  { id: 'settings', label: 'Settings', title: 'Settings', icon: 'gear', load: () => import('./views/settings.js?v=202612110700') },
+  { id: 'dashboard', label: 'Dashboard', title: 'Dashboard', icon: 'dash', load: () => import('./views/dashboard.js?v=202612110930') },
+  { id: 'entry', label: 'Data Entry', title: 'Data Entry & Import', icon: 'entry', load: () => import('./views/entry.js?v=202612110930') },
+  { id: 'chat', label: 'WhatsApp', title: 'WhatsApp import', icon: 'chat', load: () => import('./views/chat.js?v=202612110930') },
+  { id: 'users', label: 'Users', title: 'User management', icon: 'users', admin: true, load: () => import('./views/users.js?v=202612110930') },
+  { id: 'kpis', label: 'KPIs', title: 'Best Practice KPIs', icon: 'kpi', load: () => import('./views/kpis.js?v=202612110930') },
+  { id: 'contrib', label: 'Contribution', title: 'Audit contribution to company targets', icon: 'contrib', load: () => import('./views/contrib.js?v=202612110930') },
+  { id: 'statistics', label: 'Statistics', title: 'Statistics', icon: 'statistics', load: () => import('./views/statistics.js?v=202612110930') },
+  { id: 'matlab', label: 'AQUALAB', title: 'AQUALAB 3D analysis', icon: 'matlab', load: () => import('./views/matlab.js?v=202612110930') },
+  { id: 'sops', label: 'SOPs', title: 'Standard Operating Procedures', icon: 'sops', load: () => import('./views/sops.js?v=202612110930') },
+  { id: 'reports', label: 'Reports', title: 'Weekly Report', icon: 'rep', load: () => import('./views/reports.js?v=202612110930') },
+  { id: 'present', label: 'Presentation', title: 'Presentation', icon: 'pres', load: () => import('./views/presentation.js?v=202612110930') },
+  { id: 'updates', label: 'App updates', title: 'App updates', icon: 'upd', load: () => import('./views/updates.js?v=202612110930') },
+  { id: 'settings', label: 'Settings', title: 'Settings', icon: 'gear', load: () => import('./views/settings.js?v=202612110930') },
 ];
 let idleT;
 function idleReset() { clearTimeout(idleT); idleT = setTimeout(signOut, (window.bpmPrefs?.get().idle || CFG.IDLE_LOGOUT_MINUTES || 15) * 60000); }
@@ -186,7 +186,7 @@ let token = 0;
 async function route() {
   const id = (location.hash.replace('#/', '') || 'dashboard').split('?')[0]; const r = ROUTES.find(x => x.id === id && (!x.admin || db.user.role === 'admin')) || ROUTES[0]; const my = ++token;
   document.querySelectorAll('#nav button').forEach(b => b.dataset.r === r.id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  $('#title').textContent = r.title; clear($('#ctx')); const v = clear($('#view')); v.append(h('div', { class: 'empty' }, 'Loading…'));
+  $('#title').textContent = r.title; clear($('#ctx')); const v = clear($('#view')); v.append(loader('Loading'));
   try { const mod = await r.load(); if (my !== token) return; clear(v); await mod.render({ view: v, ctx: $('#ctx') }); v.focus({ preventScroll: true }); }
   catch (e) { console.error(e); clear(v); v.append(h('div', { class: 'err-msg' }, 'Could not open this page: ' + e.message)); }
 }
@@ -203,7 +203,7 @@ let updTimer;
 async function watchUpdates() {
   const check = async () => {
     try {
-      const U = await import('./views/updates.js?v=202612110700'); const v = await U.latestWeb(); const box = $('#banner'); box.querySelector('.updbar')?.remove();
+      const U = await import('./views/updates.js?v=202612110930'); const v = await U.latestWeb(); const box = $('#banner'); box.querySelector('.updbar')?.remove();
       if (v && v > U.runningWeb()) box.append(h('div', { class: 'demo updbar' }, 'A new version of BP Master is available. ', h('button', { class: 'btn sm', onclick: e => U.applyWeb(e.currentTarget) }, 'Update now')));
     } catch { }
   };
@@ -212,7 +212,7 @@ async function watchUpdates() {
 export async function init() {
   // Launch-time self-update: if a newer website version is deployed, load it before the sign-in screen (once per minute at most, so it can never loop)
   try {
-    const U = await import('./views/updates.js?v=202612110700'); const last = Number(sessionStorage.getItem('bpm_autoupd') || 0);
+    const U = await import('./views/updates.js?v=202612110930'); const last = Number(sessionStorage.getItem('bpm_autoupd') || 0);
     if (Date.now() - last > 60000) { const v = await Promise.race([U.latestWeb(), new Promise((_, no) => setTimeout(no, 4000))]); if (v && v > U.runningWeb()) { sessionStorage.setItem('bpm_autoupd', String(Date.now())); await U.applyWeb(); return; } }
   } catch { }
   S.reg = await (await fetch('modules.json')).json();

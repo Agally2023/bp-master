@@ -1,7 +1,7 @@
 // MATLAB tab: interactive 3D surfaces and meshes (rotate, zoom, hover), each with objective, method with formulas, and results. A .m script reproduces each one in desktop MATLAB.
-import { h, clear, download as saveFile } from '../util.js?v=202612110700';
-import { trendSection } from './regcard.js?v=202612110700';
-import { ANALYSES, byId, run, equation, matlabScript, business, PERIODS } from '../matlab3d.js?v=202612110700';
+import { h, clear, download as saveFile, loader } from '../util.js?v=202612110930';
+import { trendSection } from './regcard.js?v=202612110930';
+import { ANALYSES, byId, run, equation, matlabScript, business, PERIODS } from '../matlab3d.js?v=202612110930';
 
 let loading = null;
 const loadPlotly = () => window.Plotly ? Promise.resolve() : (loading ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/plotly-gl3d.min.js'; s.onload = ok; s.onerror = () => { loading = null; no(new Error('3D library could not be loaded')); }; document.head.append(s); }));
@@ -53,7 +53,7 @@ export async function render({ view }) {
   const drawScore = () => { if (!res || res.short) return; clear(score); score.append(h('div', { class: 'lens-grid' }, ...business(res, as, per).map(r => h('div', { class: 'lens' }, h('div', { class: 'lens-h' }, r.lens), h('div', { class: 'lens-t' }, r.text))))); };
   const draw = async () => {
     clear(list); ANALYSES.forEach(a => list.append(h('button', { class: 'btn ' + (a.id === cur ? '' : 'sec'), type: 'button', onclick: () => pick(a.id) }, a.short)));
-    const a = byId(cur); clear(body); body.append(h('div', { class: 'empty' }, 'Calculating…'));
+    const a = byId(cur); clear(body); body.append(loader('Calculating'));
     try { res = await run(a); } catch (e) { clear(body); body.append(h('p', { class: 'muted' }, 'This analysis could not run: ' + e.message)); return; }
     clear(body);
     body.append(h('div', { class: 'card' }, h('h2', {}, a.title), h('p', {}, h('b', {}, 'Objective: '), a.objective)));

@@ -457,3 +457,41 @@ input.cell{width:100%;min-width:70px;border:1px solid transparent;background:tra
 .pst b{font-size:.78em;letter-spacing:.07em;text-transform:uppercase;color:#fff;background:#0e812e;border-radius:4px;padding:2px 6px;text-align:center}
 .pst.ptg{cursor:pointer}.pst.ptg b{background:#1f6fd1}.pst.ptg.bad b{background:#c9582a}.pst.ptg.good b{background:#2e9b57}.pst.ptg:hover{background:#eef4ef}
 .pst.bad b{background:#c9582a}.pst.pon{background:#fff6d6;box-shadow:0 0 0 2px #ffe58a}
+
+/* ---- animated loading scene (pond: waves, fish, bubbles, data line) ---- */
+.ld{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 12px;text-align:center}
+.ld-svg{width:min(460px,92%);height:auto;overflow:hidden;border-radius:16px;filter:drop-shadow(0 6px 14px rgba(14,129,46,.18))}
+.ld-pond{stroke:var(--line);stroke-width:1}
+.ld-wave path{fill:var(--vf-cyan);opacity:.38;animation:ld-wave 3.2s linear infinite}
+.ld-wave.w2 path{opacity:.22;animation-duration:5s;animation-direction:reverse;transform:translateY(7px)}
+.ld-fish{--y:56px;--s:1;fill:var(--vf-green);animation:ld-swim 7s linear infinite}
+.ld-fish.f1{--y:50px}.ld-fish.f2{--y:82px;--s:.8;animation-name:ld-swim-r;animation-duration:9s;animation-delay:-3s;fill:var(--vf-green-dk)}
+.ld-fish.f3{--y:112px;--s:.6;animation-duration:11s;animation-delay:-6s;fill:var(--vf-gold)}.ld-fish.f4{--y:36px;--s:.5;animation-name:ld-swim-r;animation-duration:13s;animation-delay:-1s;fill:var(--vf-cyan)}
+.ld-bob{animation:ld-bob 1.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.ld-fish.f2 .ld-bob{animation-delay:-.5s}.ld-fish.f3 .ld-bob{animation-delay:-.9s}
+.ld-eye{fill:#fff}
+.ld-bub circle{fill:none;stroke:var(--vf-cyan);stroke-width:1.4;opacity:0;animation:ld-up 4s ease-in infinite}
+.ld-bub circle:nth-child(2){animation-delay:.7s}.ld-bub circle:nth-child(3){animation-delay:1.5s}.ld-bub circle:nth-child(4){animation-delay:2.2s}.ld-bub circle:nth-child(5){animation-delay:2.9s}.ld-bub circle:nth-child(6){animation-delay:3.4s}
+.ld-line{stroke:var(--vf-green-dk);stroke-width:3;stroke-linecap:round;stroke-dasharray:520;stroke-dashoffset:520;animation:ld-draw 2.6s ease-in-out infinite;opacity:.9}
+.ld-dot{fill:var(--vf-gold);stroke:#fff;stroke-width:2;animation:ld-pulse 1.3s ease-in-out infinite}
+.ld-t{font-weight:700;font-size:1.05rem;background:linear-gradient(90deg,var(--ink-2) 0%,var(--vf-green) 45%,var(--vf-cyan) 55%,var(--ink-2) 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ld-shine 2.2s linear infinite}
+.ld-t::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:ld-dots 1.4s steps(4,end) infinite}
+.ld-s{color:var(--ink-2);font-size:.85rem}
+.ld-bar{width:min(240px,70%);height:4px;border-radius:4px;background:var(--line);overflow:hidden}
+.ld-bar i{display:block;height:100%;width:38%;border-radius:4px;background:linear-gradient(90deg,var(--vf-green),var(--vf-cyan));animation:ld-sweep 1.3s ease-in-out infinite}
+@keyframes ld-wave{to{transform:translateX(-90px)}}
+@keyframes ld-swim{from{transform:translate(-60px,var(--y)) scale(var(--s))}to{transform:translate(400px,var(--y)) scale(var(--s))}}
+@keyframes ld-swim-r{from{transform:translate(400px,var(--y)) scale(calc(var(--s) * -1),var(--s))}to{transform:translate(-60px,var(--y)) scale(calc(var(--s) * -1),var(--s))}}
+@keyframes ld-bob{50%{transform:translateY(-4px) rotate(-4deg)}}
+@keyframes ld-up{0%{transform:translateY(0);opacity:0}15%{opacity:.8}100%{transform:translateY(-110px);opacity:0}}
+@keyframes ld-draw{0%{stroke-dashoffset:520}55%,70%{stroke-dashoffset:0}100%{stroke-dashoffset:-520}}
+@keyframes ld-pulse{50%{r:7;opacity:.85}}
+@keyframes ld-shine{to{background-position:-220% 0}}
+@keyframes ld-dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%,100%{content:'...'}}
+@keyframes ld-sweep{0%{margin-left:-40%}100%{margin-left:102%}}
+@media (prefers-reduced-motion:reduce){.ld *{animation-duration:0s!important;animation:none!important}.ld-line{stroke-dashoffset:0}.ld-bar i{animation:ld-sweep 3s linear infinite!important}}
+/* first-paint splash, removed when the login or the app appears */
+#boot{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .35s}
+#boot.gone{opacity:0;pointer-events:none}
+#boot{animation:ld-failsafe 0s 20s forwards}
+@keyframes ld-failsafe{to{opacity:0;visibility:hidden;pointer-events:none}}

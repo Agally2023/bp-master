@@ -1,7 +1,7 @@
 // Regression predictor UI: used by the Statistics tab (full card with drivers, model table and what-if) and the AQUALAB tab (2D trend and projection charts).
-import { h, clear } from '../util.js?v=202612110700';
-import { lineChart } from '../charts.js?v=202612110700';
-import { load, project, OUTCOMES, SERIES, METHOD, fmtOf } from '../regress.js?v=202612110700';
+import { h, clear, loader } from '../util.js?v=202612110930';
+import { lineChart } from '../charts.js?v=202612110930';
+import { load, project, OUTCOMES, SERIES, METHOD, fmtOf } from '../regress.js?v=202612110930';
 
 const fp = p => p == null ? 'n/a' : p < 0.001 ? '<0.001' : p.toFixed(3);
 export function projChart(p, title) {
@@ -27,7 +27,7 @@ const methodNote = p => p.method === 'drivers' ? `Predicted from ${p.ds.map(d =>
 export function trendSection() {
   const box = h('div', {}), sel = h('select', { style: 'width:auto', 'aria-label': 'Weeks to project' }, ...[4, 8, 12].map(v => h('option', { value: v, selected: v === 8 }, v + ' weeks'))), grid = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:12px' });
   const draw = async () => {
-    clear(grid); grid.append(h('div', { class: 'empty' }, 'Calculating projections…'));
+    clear(grid); grid.append(loader('Calculating projections'));
     try { await load(); } catch (e) { clear(grid); grid.append(h('p', { class: 'muted' }, 'Could not load the data: ' + e.message)); return; }
     clear(grid);
     for (const id of ['hatch', 'd3', 'term', 'surv', 'pond', 'lake']) {
@@ -46,7 +46,7 @@ export function trendSection() {
 export function regressionCard() {
   const so = h('select', { style: 'width:auto', 'aria-label': 'Outcome' }, ...OUTCOMES.map(id => h('option', { value: id }, SERIES[id].label))), sh = h('select', { style: 'width:auto', 'aria-label': 'Weeks to project' }, ...[4, 8, 12].map(v => h('option', { value: v }, v + ' weeks'))), out = h('div', {});
   const draw = async () => {
-    clear(out); out.append(h('div', { class: 'empty' }, 'Fitting the model…'));
+    clear(out); out.append(loader('Fitting the model'));
     try { await load(); } catch (e) { clear(out); out.append(h('p', { class: 'muted' }, 'Could not load the data: ' + e.message)); return; }
     const p = project(so.value, Number(sh.value)); clear(out);
     if (p.short) { out.append(h('p', { class: 'muted' }, sentence(p))); return; }

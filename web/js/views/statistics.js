@@ -1,15 +1,15 @@
 // Statistics tab = a compact dashboard of the analyses (headline number, verdict, one line; tap a tile for its graph).
 // The full report format (objective, graph, table, editable Hypothesis comment, tick to include in the PowerPoint) is statSection(), shown on the Reports tab.
-import { h, clear, toast } from '../util.js?v=202612110700';
-import { S, ensure, setWeek, currentWeek } from '../state.js?v=202612110700';
-import { db } from '../db.js?v=202612110700';
-import { card, kpi } from './common.js?v=202612110700';
-import { lineChart, barChart } from '../charts.js?v=202612110700';
-import { build } from '../statlist.js?v=202612110700';
-import * as T from '../stats.js?v=202612110700';
-import { METRICS, analyse } from '../forecast.js?v=202612110700';
-import { evidence } from '../evidence.js?v=202612110700';
-import { regressionCard } from './regcard.js?v=202612110700';
+import { h, clear, toast, loader } from '../util.js?v=202612110930';
+import { S, ensure, setWeek, currentWeek } from '../state.js?v=202612110930';
+import { db } from '../db.js?v=202612110930';
+import { card, kpi } from './common.js?v=202612110930';
+import { lineChart, barChart } from '../charts.js?v=202612110930';
+import { build } from '../statlist.js?v=202612110930';
+import * as T from '../stats.js?v=202612110930';
+import { METRICS, analyse } from '../forecast.js?v=202612110930';
+import { evidence } from '../evidence.js?v=202612110930';
+import { regressionCard } from './regcard.js?v=202612110930';
 
 export const STAT_KEYS = ['workstation_audits', 'parasitology_samples', 'ras_parasite_prevalence', 'ras_water_volume', 'stocking_audits', 'fry_transfers', 'fry_culling', 'egg_separation_ratings', 'egg_volumetric_jars', 'do_temp_drone', 'do_temp_mis_truck', 'egg_disinfection', 'egg_viability', 'day3_recounts', 'ibc_method_survival', 'biosecurity_audits', 'pond_flips', 'pond_prep_scoring', 'pond_feeding', 'hapa_wash_dispatch', 'bottom_rope_audits', 'hapa_exchanges', 'broodstock_density', 'hapa_cov_aerated', 'hapa_cov_unaerated', 'sr_efficiency', 'sex_reversal_feed', 'salt_bath', 'transfer_to_lake'];
 export const statKey = id => 'stat_' + id;
@@ -43,7 +43,7 @@ export async function render({ view, ctx }) {
   sel.onchange = () => { setWeek(S.week.y, Number(sel.value)); draw(); };
   ctx.append(h('span', { class: 'muted' }, `Year ${S.week.y}`), sel);
   const draw = async () => {
-    clear(body); body.append(h('div', { class: 'empty' }, 'Calculating statistics…'));
+    clear(body); body.append(loader('Calculating statistics'));
     const { y, w } = S.week, list = await loadStats(y, w); clear(body);
     const cnt = k => list.filter(a => verdictOf(a) === k).length;
     body.append(h('div', { class: 'kpis' }, kpi('Analyses run', list.length), kpi('Significant findings', cnt('sig'), { cls: cnt('sig') ? 'red' : '' }), kpi('No significant difference', cnt('ns'), { cls: 'green' })));
@@ -93,7 +93,7 @@ export async function statSection({ R, y, w, canEdit, locked }) {
 function forecastCard() {
   const sel = h('select', { 'aria-label': 'Measure' }, ...METRICS.map(m => h('option', { value: m.id }, m.label))), out = h('div', {});
   const draw = async () => {
-    clear(out); out.append(h('div', { class: 'empty' }, 'Calculating…'));
+    clear(out); out.append(loader('Calculating'));
     const m = METRICS.find(x => x.id === sel.value), a = await analyse(m); clear(out);
     if (a.short) { out.append(h('p', { class: 'muted' }, `Only ${a.n} weeks of data: at least 8 weeks are needed for a forecast.`)); return; }
     const f = m.pct ? v => (v * 100).toFixed(1) + '%' : v => Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : v.toFixed(2), n = a.n, H = a.flabels.length;
@@ -113,7 +113,7 @@ function forecastCard() {
     out.append(h('p', { class: 'muted' }, `Trend test: slope ${sl} per week, R² ${t.r2.toFixed(2)}, p = ${t.p < 0.001 ? '<0.001' : t.p.toFixed(3)} (${t.p < 0.05 ? 'significant' : 'no significant trend'}). The chance the trend is upward is the one-sided probability from the same test: near 50% means no clear direction, above 80% or below 20% means a likely rise or fall. "Chance above latest" is the probability that the week ends higher than the most recent value, given the spread of past forecast errors. Forecast: Holt linear smoothing (α ${a.hl.alpha}, β ${a.hl.beta}); the shaded band is the 80% prediction range. Control limits are the average ± 3σ from the moving range.`));
     out.append(fl.length ? h('div', { class: 'card' }, h('strong', {}, `${fl.length} alarm${fl.length > 1 ? 's' : ''} for review`), h('ul', {}, ...fl.filter(x => !seen.has(x.i + x.rule) && seen.add(x.i + x.rule)).map(x => h('li', {}, `${a.labels[x.i]} ${a.s[x.i].y}: ${f(a.v[x.i])} (${x.rule})`)))) : h('p', { class: 'muted' }, 'No alarms: the process is in statistical control over this window.'));
   };
-  const all = h('div', {}, h('div', { class: 'empty' }, 'Calculating all measures…'));
+  const all = h('div', {}, loader('Calculating all measures'));
   const glance = async () => {
     const rows = await Promise.all(METRICS.map(async m => { try { return [m, await analyse(m)]; } catch { return [m, { short: true, n: 0 }]; } }));
     clear(all);
