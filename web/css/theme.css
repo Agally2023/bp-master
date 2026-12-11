@@ -539,3 +539,11 @@ body:has(#boot,.ld) .net-pill{display:none}
 .syncpanel .slog>div{display:flex;gap:10px;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding:5px 0;color:var(--ink)}
 .syncpanel .slog .st{display:flex;flex-direction:column;align-items:flex-end;color:var(--ink-2);text-align:right}
 dialog input[type=date],dialog input[type=datetime-local]{color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+/* dialogs (sync choices, date span, date boxes): same surface and text colours as the theme in light and dark */
+dialog{background:var(--card);color:var(--ink)}
+dialog select,dialog input:not([type=checkbox]):not([type=radio]){background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit}
+dialog select option{background:var(--card);color:var(--ink)}
+dialog input[type=date]{min-width:150px}
+dialog input[type=date]::-webkit-calendar-picker-indicator{opacity:.9;cursor:pointer}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) dialog input[type=date]{color-scheme:dark}:root:not([data-theme=light]) dialog input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}}
+:root[data-theme=dark] dialog input[type=date]{color-scheme:dark}:root[data-theme=dark] dialog input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
