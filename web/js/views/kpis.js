@@ -1,9 +1,10 @@
 // KPIs tab: Best Practice monthly scorecard (audit compliance 40%, pond survival 20%, hatch rate 20%, pond/egg efficiency 20%), stars 1 to 5.
-import { h, clear, loader } from '../util.js?v=202612121011';
-import { model, loadAll, mondayOf, today } from '../contrib.js?v=202612121011';
-import { weekly } from '../weekly.js?v=202612121011';
-import { lineChart } from '../charts.js?v=202612121011';
-import { WEIGHTS, BANDS, SAFETY, targetFor, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail, terminalItems } from '../kpi.js?v=202612121011';
+import { h, clear, loader } from '../util.js?v=202612121021';
+import { model, loadAll, mondayOf, today } from '../contrib.js?v=202612121021';
+import { weekly } from '../weekly.js?v=202612121021';
+import { updates } from './kpi-updates.js?v=202612121021';
+import { lineChart } from '../charts.js?v=202612121021';
+import { WEIGHTS, BANDS, SAFETY, targetFor, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail, terminalItems } from '../kpi.js?v=202612121021';
 const NAMES = { audit: 'Audit compliance', survival: 'Pond survival', hatch: 'Hatch rate', eff: 'Pond / egg efficiency' };
 const WHY = { audit: 'Audits conducted ÷ audits planned (active audits only)', survival: 'Day-3: fish recounted ÷ fish stocked. Terminal: average 22-day survival per hapa transferred to the lake, as on the Dashboard', hatch: 'Weekly hatch rate (FIFO) from the Weekly report data, averaged over the weeks of the month', eff: 'Weekly egg efficiency (g eggs per m²) from the Weekly report data, averaged over the weeks of the month' };
 const mlabel = m => new Date(m + '-01T00:00:00Z').toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -29,8 +30,9 @@ export async function render({ view }) {
         h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ...['KPI', 'Weight', 'Result', 'Target', 'Result as % of target', 'Rating', 'Points'].map(x => h('th', {}, x)))), h('tbody', {}, ...rows,
           safetyRow, h('tr', {}, h('td', {}, h('b', {}, 'Total')), h('td', {}, '100%'), h('td', {}), h('td', {}), h('td', {}), h('td', {}, starText(s.total)), h('td', {}, s.total == null ? '–' : s.total.toFixed(2) + ' of 5.00'))))),
         s.wsum < 100 ? h('p', { class: 'muted' }, `Scored on the ${s.wsum}% of the weight that has data. KPIs waiting for their file are left out and the rest are scaled up; they count automatically once the data is imported.`) : null));
-      // weekly trend of hatch rate and egg efficiency (Weekly report data sheet)
       const WEEKLY = weekly();
+      try { body.append(updates(cfg, WEEKLY)); } catch (e) { body.append(h('p', { class: 'muted' }, 'Daily and weekly updates could not be shown: ' + e.message)); }
+      // weekly trend of hatch rate and egg efficiency (Weekly report data sheet)
       const wl = WEEKLY.map(w => String(w.week)), pe = w => w.yield == null ? null : w.yield / w.yieldT * 100, ph = w => w.hatch == null ? null : w.hatch / w.hatchT * 100;
       const slope = ys => { const p = ys.map((y, i) => [i, y]).filter(a => a[1] != null), n = p.length; if (n < 3) return null; const mx = p.reduce((s, a) => s + a[0], 0) / n, my = p.reduce((s, a) => s + a[1], 0) / n, d = p.reduce((s, a) => s + (a[0] - mx) ** 2, 0); return d ? p.reduce((s, a) => s + (a[0] - mx) * (a[1] - my), 0) / d : null; };
       const sh = slope(WEEKLY.map(w => w.hatch == null ? null : w.hatch * 100)), se = slope(WEEKLY.map(w => w.yield)), dir = (v, u) => v == null ? 'not enough weeks' : Math.abs(v) < 0.05 * (u === '%' ? 1 : 0.1) ? 'flat' : v > 0 ? 'rising' : 'falling';
