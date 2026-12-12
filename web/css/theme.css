@@ -508,6 +508,7 @@ input.cell{width:100%;min-width:70px;border:1px solid transparent;background:tra
 /* small fish swimming round a circle (replaces the pond scene) */
 .ld-spin{width:48px;height:48px;overflow:visible;transform:perspective(150px) rotateX(36deg)}
 .ld-ring{fill:none;stroke:var(--vf-cyan);stroke-width:1;stroke-dasharray:2 4;opacity:.45}
+.ld-bubble{fill:rgba(255,255,255,.35);stroke:var(--vf-cyan);stroke-width:.35}
 .ld-orbit{animation:ld-round 2.2s cubic-bezier(.45,.1,.55,.9) infinite}
 .ld-orbit .ld-bob{animation:ld-wag .45s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes ld-round{to{transform:rotate(360deg)}}

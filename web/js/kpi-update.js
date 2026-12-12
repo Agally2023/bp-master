@@ -1,10 +1,10 @@
 // KPIs tab: Daily and Weekly update. One short scoreboard for a chosen day or week (default: yesterday / last completed week),
 // the four Best Practice KPIs against target with stars, the change on the previous day/week, and a text version to copy and send.
-import { h } from './util.js?v=202612121419';
-import { S } from './state.js?v=202612121419';
-import { model, mondayOf, today } from './contrib.js?v=202612121419';
-import { weekly } from './weekly.js?v=202612121419';
-import { WEIGHTS, targetFor, stars, starText, terminalItems } from './kpi.js?v=202612121419';
+import { h } from './util.js?v=202612121429';
+import { S } from './state.js?v=202612121429';
+import { model, mondayOf, today } from './contrib.js?v=202612121429';
+import { weekly } from './weekly.js?v=202612121429';
+import { WEIGHTS, targetFor, stars, starText, terminalItems } from './kpi.js?v=202612121429';
 const NAMES = { audit: 'Audit compliance', survival: 'Pond survival', hatch: 'Hatch rate', eff: 'Egg efficiency (g/m²)' };
 const D = s => new Date(s + 'T00:00:00Z'), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const lab = s => D(s).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
