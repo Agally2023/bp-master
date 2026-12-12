@@ -34,10 +34,10 @@ async function salvageZip(buf, err) {
 }
 
 export async function openWorkbook(buf) {
-  { const h = new Uint8Array(buf, 0, 2); if (!(h[0] === 0x50 && h[1] === 0x4B) && !(h[0] === 0xD0 && h[1] === 0xCF)) { const w = (await import('./csvwb.js?v=202612121021')).openVolumetricCsv(buf); if (w) return w; throw new Error('This text file is not a recognised export (expected the volumetric separation CSV)'); } }   // volumetric separation CSV
-  { const h = new Uint8Array(buf, 0, 4); if (h[0] === 0xD0 && h[1] === 0xCF && h[2] === 0x11 && h[3] === 0xE0) return (await import('./xls.js?v=202612121021')).openXls(buf); }   // .xls (Excel 97-2003)
+  { const h = new Uint8Array(buf, 0, 2); if (!(h[0] === 0x50 && h[1] === 0x4B) && !(h[0] === 0xD0 && h[1] === 0xCF)) { const w = (await import('./csvwb.js?v=202612121152')).openVolumetricCsv(buf); if (w) return w; throw new Error('This text file is not a recognised export (expected the volumetric separation CSV)'); } }   // volumetric separation CSV
+  { const h = new Uint8Array(buf, 0, 4); if (h[0] === 0xD0 && h[1] === 0xCF && h[2] === 0x11 && h[3] === 0xE0) return (await import('./xls.js?v=202612121152')).openXls(buf); }   // .xls (Excel 97-2003)
   let zip; try { zip = await (await zipLib()).loadAsync(buf); } catch (e) { zip = await salvageZip(buf, e); }
-  if (zip.file('xl/workbook.bin')) return (await import('./xlsb.js?v=202612121021')).openXlsb(zip);   // .xlsb (Excel binary)
+  if (zip.file('xl/workbook.bin')) return (await import('./xlsb.js?v=202612121152')).openXlsb(zip);   // .xlsb (Excel binary)
   const get = async p => { const f = zip.file(p); return f ? f.async('string') : null; };
   const wb = await get('xl/workbook.xml'); if (!wb) throw new Error('Not a valid .xlsx file');
   const rels = await get('xl/_rels/workbook.xml.rels') || '';
