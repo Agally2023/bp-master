@@ -6,6 +6,11 @@ from . import period as _P
 def _pp(a, b):
     return None if a is None or b is None else (a - b) * 100
 
+WS_FIX = {'Lunch break': 'arrange a relief person for breaks', 'Breakfast / tea break': 'arrange a relief person for breaks', 'Washroom': 'arrange a relief person for short absences',
+          'Meeting': 'brief the team away from shift hours or leave a covering person at the station', 'Leave / sickness': 'name a standby person for absences',
+          'Stocking / transfer duties': 'plan stocking and transfers so a second person covers the station', 'Recount / sampling': 'plan recounts and sampling so a second person covers the station',
+          'Harvest / feeding': 'plan harvest and feeding so a second person covers the station', 'Sump / maintenance': 'do sump and maintenance work with the station covered'}
+
 def workstation(trend, nc: pd.DataFrame, reasons: pd.Series):
     cur = trend[-1][1]; prev = trend[-2][1] if len(trend) > 1 else None
     d = _pp(cur, prev)
@@ -19,6 +24,12 @@ def workstation(trend, nc: pd.DataFrame, reasons: pd.Series):
     if len(reasons):
         top = '; '.join(f"{r} ({n})" for r, n in reasons.items())
         lines.append(f"Main reasons: {top}.")
+    if len(nc):
+        lines.append("Standard: the egg and fry stations are attended every time to prevent egg and fry losses and to monitor egg to larvae to fry, "
+                     "with water flow, pressure and quality monitored and every operation documented (egg weight or volume, non-viable eggs, egg biosecurity).")
+        fix = WS_FIX.get(reasons.index[0]) if len(reasons) else None
+        if fix:
+            lines.append(f"Corrective action: {fix}.")
     lines.append("[Add your own comment / corrective action here]")
     return lines
 

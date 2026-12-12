@@ -1,10 +1,10 @@
 // SOPs tab: the company SOP behind each audit, with its objective (the SOP's own stated purpose), what is checked, the standards and the records.
-import { h, clear } from '../util.js?v=202612121218';
-import { modByKey } from '../state.js?v=202612121218';
-import { SOPS } from '../sops-data.js?v=202612121218';
-import { PCS, RATE, TNAME, SOP_TARGETS } from '../targets-data.js?v=202612121218';
-import { loadCfg, load as kload, compute, auditDetail } from '../kpi.js?v=202612121218';
-import { S } from '../state.js?v=202612121218';
+import { h, clear } from '../util.js?v=202612121219';
+import { modByKey } from '../state.js?v=202612121219';
+import { SOPS } from '../sops-data.js?v=202612121219';
+import { PCS, RATE, TNAME, SOP_TARGETS } from '../targets-data.js?v=202612121219';
+import { loadCfg, load as kload, compute, auditDetail } from '../kpi.js?v=202612121219';
+import { S } from '../state.js?v=202612121219';
 const N = v => v == null ? '–' : Math.round(v).toLocaleString('en-GB'), P = v => v == null ? '–' : (v * 100).toFixed(1) + '%';
 let MONTH = null, ACT = null;   // selected month and the app's actuals for it
 // target, actual, gap for one target key in the chosen month. Rates are fractions; actual from the app's own data.

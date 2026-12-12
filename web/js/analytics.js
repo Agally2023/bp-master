@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202612121218';
+import { S } from './state.js?v=202612121219';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202612121218';
-import { MONTHS, dayShort } from './period.js?v=202612121218';
+import { mean, sum, weekRange } from './util.js?v=202612121219';
+import { MONTHS, dayShort } from './period.js?v=202612121219';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -310,11 +310,20 @@ export function flips(data, y, w) {
 export const flipHead = ['Type', 'Pond', 'Scheduled', 'Stages done', 'Next stage', 'Over expected (days)'];
 export const flipRow = (r, fmtDate) => [r.kind, r.pond, fmtDate(r.scheduled), `${r.done} of ${r.total}`, r.next, r.over.map(o => `${o.stage} ${o.days}d (exp. ${o.exp}d)`).join('; ') || '–'];
 
+// Workstation compliance standard for the RAS egg and fry station personnel: used in the drafted comment and shown on the Reports tab.
+export const WS_STANDARD = [
+  ['Attendance', ['Egg and fry stations are attended every time, only to prevent egg and fry losses and to monitor the egg to larvae to fry transition.', 'Help with egg reception, weighing, cleaning and disinfection in real time.', 'Separate the larvae from the eggs and make sure all larvae transition to fry.']],
+  ['Conditions for larvae and fry', ['Monitor the water flow rate and pressure.', 'Monitor water quality: temperature, DO, ammonia, nitrate, nitrite, calcium hardness, pH, alkalinity, turbidity and the like.']],
+  ['RAS water in proper condition', ['Adjust the parameters at the sump.', 'Culture nitrifying bacteria to eliminate the organic components of the water.', 'Adjust the water levels at the tank.', 'Flush the system.']],
+  ['Documentation', ['Capture the non-viable egg weight or volume.', 'Record egg biosecurity.', 'Record the egg weight or volume.']],
+];
+// corrective action suggested for the main reason the station was left unattended
+export const WS_FIX = { 'Lunch break': 'arrange a relief person for breaks', 'Breakfast / tea break': 'arrange a relief person for breaks', 'Washroom': 'arrange a relief person for short absences', 'Meeting': 'brief the team away from shift hours or leave a covering person at the station', 'Leave / sickness': 'name a standby person for absences', 'Stocking / transfer duties': 'plan stocking and transfers so a second person covers the station', 'Recount / sampling': 'plan recounts and sampling so a second person covers the station', 'Harvest / feeding': 'plan harvest and feeding so a second person covers the station', 'Sump / maintenance': 'do sump and maintenance work with the station covered' };
 // Automatic first-draft comments (a person edits them; same wording as the PPT engine).
 export function draftComment(key, a) {
   const p = v => v == null ? '–' : (v * 100).toFixed(1) + '%';
   switch (key) {
-    case 'workstation': return a.current == null ? 'No workstation audits this week.' : `Workstation compliance was ${p(a.current)} this week from ${a.audits} audits; ${a.nc.length} audit(s) had non-compliant islands.${a.reasons.length ? ' Main reasons: ' + a.reasons.map(r => `${r[0]} (${r[1]})`).join(', ') + '.' : ''}`;
+    case 'workstation': return a.current == null ? 'No workstation audits this week.' : `Workstation compliance was ${p(a.current)} this week from ${a.audits} audits; ${a.nc.length} audit(s) had non-compliant islands.${a.reasons.length ? ' Main reasons: ' + a.reasons.map(r => `${r[0]} (${r[1]})`).join(', ') + '.' : ''}${a.nc.length ? ' Standard: the egg and fry stations are attended every time to prevent egg and fry losses and to monitor egg to larvae to fry, with water flow, pressure and quality monitored and every operation documented (egg weight or volume, non-viable eggs, egg biosecurity).' : ''}${WS_FIX[a.reasons[0]?.[0]] ? ' Corrective action: ' + WS_FIX[a.reasons[0][0]] + '.' : ''}`;
     case 'biosecurity': return a.current == null ? 'No biosecurity audits this week.' : `Overall biosecurity score was ${p(a.current)}.${a.cats[0] ? ` Weakest category: ${a.lowest[0].category} (${p(a.lowest[0].score)}).` : ''}`;
     case 'day3': return a.total ? `${a.total - a.failed} of ${a.total} hapas met the 97% three-day survival target (average ${p(a.avg)}).` : 'No 3-day recounts completed this week.';
     case 'stocking': return a.length ? `Daily average variance ranged ${p(Math.min(...a.map(r => r.variance)))} to ${p(Math.max(...a.map(r => r.variance)))}; ${a.filter(r => Math.abs(r.variance) <= 0.05).length} of ${a.length} days within ±5%.` : 'No stocking audits this week.';
