@@ -1,7 +1,7 @@
 // Regression predictor UI: used by the Statistics tab (full card with drivers, model table and what-if) and the AQUALAB tab (2D trend and projection charts).
-import { h, clear, loader } from '../util.js?v=202612121429';
-import { lineChart } from '../charts.js?v=202612121429';
-import { load, project, OUTCOMES, SERIES, METHOD, fmtOf } from '../regress.js?v=202612121429';
+import { h, clear, loader } from '../util.js?v=202612121452';
+import { lineChart } from '../charts.js?v=202612121452';
+import { load, project, OUTCOMES, SERIES, METHOD, LINK, fmtOf } from '../regress.js?v=202612121452';
 
 const fp = p => p == null ? 'n/a' : p < 0.001 ? '<0.001' : p.toFixed(3);
 export function projChart(p, title) {
@@ -63,7 +63,7 @@ export function regressionCard() {
     const p = project(so.value, Number(sh.value)); clear(out);
     if (p.short) { out.append(h('p', { class: 'muted' }, sentence(p))); return; }
     const f = fmtOf(p.meta);
-    out.append(projChart(p), h('p', {}, sentence(p)), h('div', { class: 'statchips' }, h('span', { class: 'chip' }, h('b', {}, 'Method: '), METHOD[p.method]), h('span', { class: 'chip' }, 'n = ' + p.model.n + ' weeks'),
+    out.append(projChart(p), h('p', {}, sentence(p)), h('div', { class: 'statchips' }, h('span', { class: 'chip' }, h('b', {}, 'Method: '), METHOD[p.method]), p.meta.pct && p.cmpLink ? h('span', { class: 'chip', title: p.cmpLink.logit == null ? 'Logistic fit not used: ' + p.cmpLink.na : `Cross-validated error: straight line ${(p.cmpLink.linear * 100).toFixed(2)} points, logistic ${(p.cmpLink.logit * 100).toFixed(2)} points` }, h('b', {}, 'Fit: '), LINK[p.link]) : null, h('span', { class: 'chip' }, 'n = ' + p.model.n + ' weeks'),
       h('span', { class: 'chip' }, 'R² ' + p.model.r2.toFixed(2)), h('span', { class: 'chip' }, 'Adj. R² ' + p.model.adj.toFixed(2)), h('span', { class: 'chip' }, 'Model p ' + fp(p.model.pF)), h('span', { class: 'chip' }, 'Typical error ' + f(p.model.sigma))), h('p', { class: 'muted' }, methodNote(p)));
     const dr = p.model.drivers;
     if (dr.length) {

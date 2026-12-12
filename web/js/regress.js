@@ -3,10 +3,10 @@
 // direction; a driver whose fitted sign contradicts biology is dropped, and the rest are pruned by leave-one-out error (cross-validation).
 // The method actually used for a projection (drivers, time trend, or the plain average) is the one with the smallest leave-one-out error,
 // so a weak model is never presented as a good one. Projection bands are 80% prediction intervals.
-import { S, ensure } from './state.js?v=202612121429';
-import { weekly } from './weekly.js?v=202612121429';
-import { METRICS, holt } from './forecast.js?v=202612121429';
-import { tP, tInv, fP } from './stats.js?v=202612121429';
+import { S, ensure } from './state.js?v=202612121452';
+import { weekly } from './weekly.js?v=202612121452';
+import { METRICS, holt } from './forecast.js?v=202612121452';
+import { tP, tInv, fP } from './stats.js?v=202612121452';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -44,7 +44,7 @@ export function fit(cols, y) {
   const hat = Z.map(z => z.reduce((s, v, a) => s + v * Ai[a].reduce((q, w, b) => q + w * z[b], 0), 0));
   const loo = Math.sqrt(mean(res.map((e, i) => (e / Math.max(1e-6, 1 - hat[i])) ** 2)));
   const r2 = sst ? 1 - sse / sst : 0, F = k && sse ? ((sst - sse) / k) / s2 : 0;
-  return { n, k, df, mu, sdv, Ai, beta, fitted, res, sigma: Math.sqrt(s2), r2, adj: 1 - (1 - r2) * (n - 1) / df, F, pF: k ? fP(F, k, df) : 1, se, t, p, loo, t90: tInv(0.9, df),
+  return { n, k, df, mu, sdv, Ai, beta, fitted, res, looRes: res.map((e, i) => e / Math.max(1e-6, 1 - hat[i])), sigma: Math.sqrt(s2), r2, adj: 1 - (1 - r2) * (n - 1) / df, F, pF: k ? fP(F, k, df) : 1, se, t, p, loo, t90: tInv(0.9, df),
     // coefficient of driver j in the driver's own units
     b: j => beta[j + 1] / sdv[j],
     lev: x => { const z = [1, ...x.map((v, j) => (v - mu[j]) / sdv[j])]; return { z, lev: z.reduce((s, v, a) => s + v * Ai[a].reduce((q, w, b) => q + w * z[b], 0), 0) }; },
@@ -96,10 +96,21 @@ export async function load() { await ensure(TABLES, -Infinity, true); }
 const sorted = m => [...m].sort((a, b) => a[0] - b[0]);
 
 // build the model for one outcome and project it `H` weeks ahead
+// Percentages are modelled two ways: linear (the outcome moves in a straight line with its drivers) and logistic (S-curve: logit(y) is linear in the drivers, so the outcome
+// can never leave 0 to 100% and gains flatten near the ceiling). Both are scored by leave-one-out error on the percentage scale and the logistic fit is used only when it
+// is clearly better (2% margin), because the straight line is simpler to read. Logistic is not tried when the series has values outside 0 to 100% (terminal survival can pass 100%).
 export function project(id, H = 8, last = 52) {
+  const a = projectLink(id, H, last, 'linear'); if (!SERIES[id].pct || a.short) return a;
+  const b = projectLink(id, H, last, 'logit'); a.cmpLink = { linear: a.score, logit: b.na ? null : b.score, na: b.na ? 'the series has values outside 0 to 100%' : null };
+  if (b.na || !(b.score < a.score * 0.98)) return a;
+  b.cmpLink = a.cmpLink; return b;
+}
+function projectLink(id, H, last, link) {
   const meta = SERIES[id], all = SERIES[id].get(), ks = sorted(all).map(x => x[0]).slice(-last);
   if (ks.length < 10) return { id, meta, short: true, n: ks.length };
-  const y = new Map(ks.map(k => [k, all.get(k)])), L = ks.at(-1), first = ks[0];
+  const logit = link === 'logit', cl = v => Math.min(0.999, Math.max(0.001, v)), tf = v => logit ? Math.log(cl(v) / (1 - cl(v))) : v, bk = z => logit ? 1 / (1 + Math.exp(-z)) : z;
+  if (logit) { const v = ks.map(k => all.get(k)); if (v.some(x => x < 0 || x > 1) || v.filter(x => x <= 0.001 || x >= 0.999).length > 2) return { id, meta, na: true }; }
+  const y = new Map(ks.map(k => [k, tf(all.get(k))])), L = ks.at(-1), first = ks[0];
   // driver candidates: pick the lag that agrees best with the expected sign; need 20 overlapping weeks
   let ds = [], tried = [];
   for (const d of MODELS[id]) {
@@ -125,7 +136,7 @@ export function project(id, H = 8, last = 52) {
   const yv = ks.map(k => y.get(k)), tAll = fit([ks.map(k => k - first)], yv);
   const labels = [...ks.map(labelOf)], flabels = [], fc = [], lo = [], hi = [], fitted = ks.map(() => null);
   for (let h = 1; h <= H; h++) flabels.push(labelOf(L + h));
-  const out = { id, meta, n: ks.length, labels: [...labels, ...flabels], actual: [...yv, ...Array(H).fill(null)], method, cmp, tried, target: meta.target ? targetOf(meta.target) : null, first, last: L, H, ds: drv ? drv.l : [] };
+  const out = { id, meta, n: ks.length, labels: [...labels, ...flabels], actual: [...ks.map(k => all.get(k)), ...Array(H).fill(null)], link, method, cmp, tried, target: meta.target ? targetOf(meta.target) : null, first, last: L, H, ds: drv ? drv.l : [] };
   if (method === 'drivers') {
     const m = drv.m, l = drv.l;
     ks.forEach((k, i) => { const j = drv.b.R.indexOf(k); if (j >= 0) fitted[i] = m.fitted[j]; });
@@ -145,9 +156,21 @@ export function project(id, H = 8, last = 52) {
     out.fitted = ks.map(() => mu); for (let h = 1; h <= H; h++) { fc.push(mu); lo.push(mu - w); hi.push(mu + w); }
     out.model = { n: yv.length, r2: 0, adj: 0, pF: 1, sigma: sd(yv), loo: mLoo, drivers: [] };
   }
-  if (meta.pct) { const c = v => Math.max(0, v); fc.forEach((v, i) => { fc[i] = c(v); lo[i] = c(lo[i]); hi[i] = c(hi[i]); }); } else { const c = v => Math.max(0, v); fc.forEach((v, i) => { fc[i] = c(v); lo[i] = c(lo[i]); hi[i] = c(hi[i]); }); }
+  // leave-one-out error of the method that is used, on the percentage (or natural) scale, so the two links can be compared
+  { const sc = (keys, zs, rs) => Math.sqrt(mean(keys.map((k, i) => (all.get(k) - bk(zs[i] - rs[i])) ** 2)));
+    out.score = method === 'drivers' ? sc(drv.b.R, drv.b.yy, drv.m.looRes) : method === 'trend' && tAll ? sc(ks, yv, tAll.looRes) : sc(ks, yv, yv.map(v => (v - mean(yv)) * yv.length / (yv.length - 1))); }
+  if (logit) {
+    const conv = a => a.map(v => v == null ? null : bk(v)); out.fitted = conv(out.fitted); const nf = out.fitted.map(v => v == null ? null : v), ids = ks.map((k, i) => i).filter(i => nf[i] != null);
+    const fac = ids.length ? mean(ids.map(i => nf[i] * (1 - nf[i]))) : 0.2;           // slope of the S-curve at the typical level: logit effect -> effect in percentage points
+    fc.forEach((v, i) => { fc[i] = bk(v); lo[i] = bk(lo[i]); hi[i] = bk(hi[i]); });
+    const act = ids.map(i => all.get(ks[i])), my = mean(act), sse = ids.reduce((q, i) => q + (all.get(ks[i]) - nf[i]) ** 2, 0), sst = act.reduce((q, v) => q + (v - my) ** 2, 0);
+    out.model = { ...out.model, sigma: Math.sqrt(sse / Math.max(1, ids.length - 1 - (out.model.drivers.length || 0))), r2: sst ? 1 - sse / sst : 0, loo: out.score, drivers: out.model.drivers.map(d => ({ ...d, b: d.b * fac, effectSd: d.effectSd * fac })) };
+    if (out.model.slope != null) out.model.slope *= fac; out.model.adj = 1 - (1 - out.model.r2) * (ids.length - 1) / Math.max(1, ids.length - 1 - (out.model.drivers.length || 1));
+  }
+  if (meta.pct) { const cap = ks.every(k => all.get(k) <= 1) ? 1 : Infinity, c = v => Math.min(cap, Math.max(0, v));   // a percentage that has never passed 100% is not projected past it fc.forEach((v, i) => { fc[i] = c(v); lo[i] = c(lo[i]); hi[i] = c(hi[i]); }); } else { const c = v => Math.max(0, v); fc.forEach((v, i) => { fc[i] = c(v); lo[i] = c(lo[i]); hi[i] = c(hi[i]); }); }
   out.fc = fc; out.lo = lo; out.hi = hi;
   return out;
 }
+export const LINK = { linear: 'Straight-line regression', logit: 'Logistic regression (S-curve)' };
 export const METHOD = { drivers: 'Regression on its drivers', trend: 'Regression on time (trend)', mean: 'Average (no reliable pattern)' };
 export const fmtOf = meta => meta.pct ? v => (v * 100).toFixed(1) + '%' : v => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : Math.abs(v) >= 1e4 ? Math.round(v / 1e3) + 'k' : Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : v.toFixed(2);

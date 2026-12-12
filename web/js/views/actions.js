@@ -1,8 +1,8 @@
 // AQUALAB: practical actions for the company, worked out live from the regression models (drivers, lags, effects, projections) and the recent weekly data.
-import { h, clear, loader } from '../util.js?v=202612121429';
-import { S } from '../state.js?v=202612121429';
-import { load, project, SERIES, fmtOf, labelOf } from '../regress.js?v=202612121429';
-import { targetFor } from '../kpi.js?v=202612121429';
+import { h, clear, loader } from '../util.js?v=202612121452';
+import { S } from '../state.js?v=202612121452';
+import { load, project, SERIES, fmtOf, labelOf } from '../regress.js?v=202612121452';
+import { targetFor } from '../kpi.js?v=202612121452';
 const avg = a => a.reduce((s, x) => s + x, 0) / (a.length || 1), sdv = a => { const m = avg(a); return Math.sqrt(avg(a.map(x => (x - m) ** 2))); };
 const GOOD = { stk: -1, tv: -1, para: -1, delay: -1, ws: 1, d3: 1, hatch: 1, egg: 1, surv: 1, term: 1 };
 const LEVEL = { act: ['Act now', '#b3261e'], watch: ['Watch', '#b26a00'], ok: ['On track', '#0b7a2a'], plan: ['Plan with it', '#1f5fbf'], info: ['Record more', '#6b4aa5'] }, ORDER = { act: 0, watch: 1, info: 2, plan: 3, ok: 4 };
