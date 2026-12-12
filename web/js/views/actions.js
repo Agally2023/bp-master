@@ -1,8 +1,8 @@
 // AQUALAB: practical actions for the company, worked out live from the regression models (drivers, lags, effects, projections) and the recent weekly data.
-import { h, clear, loader } from '../util.js?v=202612121152';
-import { S } from '../state.js?v=202612121152';
-import { load, project, SERIES, fmtOf, labelOf } from '../regress.js?v=202612121152';
-import { targetFor } from '../kpi.js?v=202612121152';
+import { h, clear, loader } from '../util.js?v=202612121218';
+import { S } from '../state.js?v=202612121218';
+import { load, project, SERIES, fmtOf, labelOf } from '../regress.js?v=202612121218';
+import { targetFor } from '../kpi.js?v=202612121218';
 const avg = a => a.reduce((s, x) => s + x, 0) / (a.length || 1), sdv = a => { const m = avg(a); return Math.sqrt(avg(a.map(x => (x - m) ** 2))); };
 const GOOD = { stk: -1, tv: -1, para: -1, delay: -1, ws: 1, d3: 1, hatch: 1, egg: 1, surv: 1, term: 1 };
 const LEVEL = { act: ['Act now', '#b3261e'], watch: ['Watch', '#b26a00'], ok: ['On track', '#0b7a2a'], plan: ['Plan with it', '#1f5fbf'], info: ['Record more', '#6b4aa5'] }, ORDER = { act: 0, watch: 1, info: 2, plan: 3, ok: 4 };
@@ -33,7 +33,7 @@ function dataQuality() {
 }
 function build() {
   const P = Object.fromEntries(['hatch', 'd3', 'term', 'surv', 'pond', 'lake', 'kg'].map(id => [id, project(id, 6)])), ok = id => P[id] && !P[id].short;
-  const C = [], add = (n, title, level, facts, acts, why) => C.push({ n, title, level, facts: facts.filter(Boolean), acts, why });
+  const C = [], add = (n, title, level, facts, acts, why, groups = []) => C.push({ n, title, level, facts: facts.filter(Boolean), acts, why, groups });
   // 1. stocking accuracy and fry transfer temperature (day-3 survival)
   add(1, 'Make stocking counts and transfer temperature accurate', worst([state('stk')?.level, state('tv')?.level, state('d3')?.level]),
     [sline('stk'), effect(P.d3, 'stk') || notKept(P.d3, 'stk'), sline('tv'), effect(P.d3, 'tv') || notKept(P.d3, 'tv'), sline('d3')],
@@ -52,10 +52,13 @@ function build() {
     ['Sample on a fixed weekly cycle and set a trigger level; start salt baths or treatment before the cohort moves, not after.', 'Record the treatment and the result in the same week so the next projection learns from it.', 'Include broodstock and egg-handling stations in the sampling, not only the ponds.'],
     'Parasite prevalence shows up in the egg output, day-3, nursery and fingerling models, always in the harmful direction.');
   // 4. broodstock workstations
-  add(4, 'Keep broodstock workstations compliant (egg output)', state('ws')?.level || 'ok',
+  add(4, 'Keep the egg and fry workstations attended and compliant (egg output)', state('ws')?.level || 'ok',
     [sline('ws'), effect(P.kg, 'ws') || notKept(P.kg, 'ws'), ok('kg') ? 'Eggs per week, next weeks: ' + fcLine(P.kg, 3, fmtOf(SERIES.kg)) + ' kg.' : null],
-    ['Treat a failed workstation audit as an alert for egg output the following week and close the findings within days.', 'Re-audit the stations with the lowest scores before the next spawning round.'],
-    'Egg output follows the workstation audit score by about a week.');
+    ['Attend the egg and fry stations every time. The sole reasons are to prevent egg and fry losses and to monitor the egg to larvae to fry transition.', 'Help with egg reception, weighing, cleaning and disinfection in real time.', 'Separate the larvae from the eggs, and make sure all larvae transition to fry.', 'Treat a failed workstation audit as an alert for egg output the following week and close the findings within days.'],
+    'Egg output follows the workstation audit score by about a week. These are the workstation compliance points for the RAS personnel.',
+    [['Give the larvae and fry the right conditions', ['Monitor the water flow rate and pressure.', 'Monitor water quality: temperature, DO, ammonia, nitrate, nitrite, calcium hardness, pH, alkalinity, turbidity and the like.']],
+      ['Keep the water circulating in the RAS in proper condition', ['Adjust the parameters at the sump.', 'Culture nitrifying bacteria to eliminate the organic components of the water.', 'Adjust the water levels at the tank.', 'Flush the system.']],
+      ['Document every operation', ['Capture the non-viable egg weight or volume.', 'Record egg biosecurity.', 'Record the egg weight or volume.']]]);
   // 5. planning
   const lk = ok('lake') ? P.lake : null, pd = ok('pond') ? P.pond : null;
   add(5, 'Plan pond and lake stocking from the projection', 'plan',
@@ -85,7 +88,7 @@ export function actionsSection() {
       const nAct = C.filter(c => c.level === 'act').length, nW = C.filter(c => c.level === 'watch').length;
       out.append(h('div', { class: 'plain' }, nAct || nW ? `${nAct} action${nAct === 1 ? '' : 's'} need attention now and ${nW} to watch. Start at the top.` : 'Nothing is moving the wrong way at the moment. Keep the routines below.'),
         ...C.map(c => { const [t, col] = LEVEL[c.level]; return h('div', { class: 'card', style: 'margin:10px 0' }, h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, c.n + '. ' + c.title), h('span', { class: 'sp' }), h('b', { style: 'color:' + col }, t)),
-          h('p', { class: 'muted small' }, c.why), c.facts.length ? h('div', {}, h('b', {}, 'What the models show'), h('ul', {}, ...c.facts.map(f => h('li', {}, f)))) : null, h('b', {}, 'Do this'), h('ul', {}, ...c.acts.map(a => h('li', {}, a)))); }),
+          h('p', { class: 'muted small' }, c.why), c.facts.length ? h('div', {}, h('b', {}, 'What the models show'), h('ul', {}, ...c.facts.map(f => h('li', {}, f)))) : null, h('b', {}, 'Do this'), h('ul', {}, ...c.acts.map(a => h('li', {}, a))), ...c.groups.flatMap(([t, l]) => [h('b', {}, t), h('ul', {}, ...l.map(a => h('li', {}, a)))])); }),
         h('p', { class: 'muted small' }, 'Effects are associations that held up when tested on weeks the model was not fitted to; they show where to look first, not proof of cause. They are re-calculated from the data each time this page opens.'));
     } catch (e) { clear(out); out.append(h('p', { class: 'muted' }, 'Could not work out the actions: ' + e.message)); }
   };
