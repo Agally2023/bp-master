@@ -3,10 +3,10 @@
 // direction; a driver whose fitted sign contradicts biology is dropped, and the rest are pruned by leave-one-out error (cross-validation).
 // The method actually used for a projection (drivers, time trend, or the plain average) is the one with the smallest leave-one-out error,
 // so a weak model is never presented as a good one. Projection bands are 80% prediction intervals.
-import { S, ensure } from './state.js?v=202612121343';
-import { weekly } from './weekly.js?v=202612121343';
-import { METRICS, holt } from './forecast.js?v=202612121343';
-import { tP, tInv, fP } from './stats.js?v=202612121343';
+import { S, ensure } from './state.js?v=202612121357';
+import { weekly } from './weekly.js?v=202612121357';
+import { METRICS, holt } from './forecast.js?v=202612121357';
+import { tP, tInv, fP } from './stats.js?v=202612121357';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -62,6 +62,8 @@ const para = () => { const a = new Map(), b = new Map(); for (const r of S.data.
 const ws = () => wk(S.data.workstation_audits, r => num(r.score));
 export const TABLES = ['weekly_report', 'day3_recounts', 'transfer_to_lake', 'hapa_exchanges', 'stocking_audits', 'workstation_audits', 'parasitology_samples', 'egg_volumetric_jars', 'fry_transfers'];
 
+// Hapa exchange (nursery or broodstock) is deliberately NOT a driver of fingerling survival: broodstock exchange does not touch it, and nursery exchange
+// compliance has stayed at 96-100% with no significant effect on survival.
 // ---- what drives what. sign = expected direction of the effect; lags are the plausible delays (weeks) between cause and effect.
 export const SERIES = {
   hatch: { label: 'Hatch rate', unit: '%', pct: true, get: fromWeekly('hatch'), target: 'hatchT' },
@@ -82,8 +84,8 @@ export const SERIES = {
 export const MODELS = {
   hatch: [{ id: 'egg', sign: 1, lags: [0, 1, 2], why: 'Cleaner, better-managed egg jars give eggs that hatch.' }, { id: 'ws', sign: 1, lags: [0, 1, 2], why: 'A compliant workstation means less handling damage and contamination.' }, { id: 'para', sign: -1, lags: [0, 1, 2], why: 'Parasites on the broodstock and eggs lower hatch.' }],
   d3: [{ id: 'hatch', sign: 1, lags: [0, 1], why: 'Eggs that hatch well produce stronger fry.' }, { id: 'egg', sign: 1, lags: [0, 1, 2], why: 'Egg quality at the jars carries through to fry.' }, { id: 'tv', sign: -1, lags: [0, 1], why: 'A big bucket-to-pond temperature gap shocks the fry.' }, { id: 'stk', sign: -1, lags: [0, 1], why: 'A stocking count far from target means rough handling or miscounts.' }, { id: 'para', sign: -1, lags: [0, 1, 2], why: 'Parasites lower early survival.' }],
-  term: [{ id: 'd3', sign: 1, lags: [3, 4], why: 'Fry that survive the first 3 days are the cohort that is counted 22 days later.' }, { id: 'gpd', sign: 1, lags: [0, 1], why: 'Faster growing fingerlings are healthier.' }, { id: 'delay', sign: -1, lags: [0, 1, 2], why: 'Late hapa exchange means crowded, stressed fish.' }, { id: 'para', sign: -1, lags: [0, 1, 2], why: 'Parasites lower survival in the nursery.' }],
-  surv: [{ id: 'd3', sign: 1, lags: [2, 3, 4], why: 'The 3-day survival of the cohort stocked about 3 weeks earlier.' }, { id: 'delay', sign: -1, lags: [0, 1, 2], why: 'Late hapa exchange means crowded, stressed fish.' }, { id: 'stk', sign: -1, lags: [2, 3, 4], why: 'Stocking counts far from target.' }, { id: 'para', sign: -1, lags: [0, 1, 2], why: 'Parasites lower survival.' }],
+  term: [{ id: 'd3', sign: 1, lags: [3, 4], why: 'Fry that survive the first 3 days are the cohort that is counted 22 days later.' }, { id: 'gpd', sign: 1, lags: [0, 1], why: 'Faster growing fingerlings are healthier.' }, { id: 'para', sign: -1, lags: [0, 1, 2], why: 'Parasites lower survival in the nursery.' }],
+  surv: [{ id: 'd3', sign: 1, lags: [2, 3, 4], why: 'The 3-day survival of the cohort stocked about 3 weeks earlier.' }, { id: 'stk', sign: -1, lags: [2, 3, 4], why: 'Stocking counts far from target.' }, { id: 'para', sign: -1, lags: [0, 1, 2], why: 'Parasites lower survival.' }],
   pond: [{ id: 'kg', sign: 1, lags: [0, 1, 2], why: 'More eggs incubated means more fry to stock.' }, { id: 'hatch', sign: 1, lags: [0, 1, 2], why: 'A higher hatch rate gives more fry from the same eggs.' }],
   lake: [{ id: 'pond', sign: 1, lags: [2, 3, 4], why: 'Fish stocked to ponds are moved to the lake after the 22-day nursery.' }, { id: 'surv', sign: 1, lags: [0, 1], why: 'Higher fingerling survival leaves more fish to stock.' }],
   kg: [{ id: 'ws', sign: 1, lags: [0, 1], why: 'Well-run broodstock stations give more eggs.' }, { id: 'para', sign: -1, lags: [0, 1, 2], why: 'Parasites reduce spawning.' }],

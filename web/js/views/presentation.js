@@ -1,9 +1,9 @@
 // Presentation tab: the approved weekly reports shown as a slide show on screen, with a spoken (text-to-speech) walk-through in the style of a NotebookLM overview.
-import { db } from '../db.js?v=202612121343';
-import { pdfOf, markdownPack } from './nlm.js?v=202612121343';
-import { rasterize } from '../rasterize.js?v=202612121343';
-import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612121343';
-import { serviceOn, VOICES, voiceUrl, canRecord, startRecording, saveComment, loadComments } from '../media.js?v=202612121343';
+import { db } from '../db.js?v=202612121357';
+import { pdfOf, markdownPack } from './nlm.js?v=202612121357';
+import { rasterize } from '../rasterize.js?v=202612121357';
+import { h, clear, toast, weekRange, fmtDate, download } from '../util.js?v=202612121357';
+import { serviceOn, VOICES, voiceUrl, canRecord, startRecording, saveComment, loadComments } from '../media.js?v=202612121357';
 
 const LS = { get: k => { try { return localStorage.getItem('bpm.pres.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('bpm.pres.' + k, v); } catch { } } };
 const TTS = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
@@ -69,7 +69,7 @@ const STRAT = {
   day3: ['Confirm each hapa meets the 97% three-day survival standard.', 'pond'], stocking: ['Make sure the fry counts stocked match the plan.', 'ponds'], transfers: ['Move fry from incubation to ponds with the least stress.', 'pond'],
   flipping: ['Complete pond flipping on plan so ponds are ready for stocking.', 'ponds'], days_late: ['Show which ponds are late, and by how many days.', 'ponds'], prep_scoring: ['Score pond preparation so ponds support survival.', 'nursery'],
   bottom_rope: ['Keep bottom ropes in standard so hapas hold fry safely.', 'nursery'], rope_analysis: ['Find the bottom rope metrics that fail most.', 'nursery'], sinkers: ['Keep sinkers at the standard so ropes hold hapas down.', 'nursery'],
-  hapa_exchange: ['Exchange hapas on schedule to keep water flowing and fry healthy.', 'nursery'], dyke: ['Collect dirty hapas quickly so they are washed and reused.', 'nursery'], hapa_wash: ['Wash, dispatch and install hapas to plan.', 'nursery'],
+  hapa_exchange: ['Exchange hapas on schedule to keep water flowing. Nursery exchange has stayed at 96 to 100%, with no significant effect on survival.', 'nursery'], dyke: ['Collect dirty hapas quickly so they are washed and reused.', 'nursery'], hapa_wash: ['Wash, dispatch and install hapas to plan.', 'nursery'],
   brood_density: ['Keep broodstock at the right density and sex ratio for egg output.', 'eggs'], sr_efficiency: ['Make sure enough fry convert to males.', 'nursery'], sr_feed: ['Feed the hormone feed correctly through sex reversal.', 'nursery'],
 };
 const TG = {   // company target each audit protects: label, weekly report field, target field, kind
@@ -323,7 +323,7 @@ function player(deck, host) {
 
 export async function render({ view }) {
   stopCurrent?.();
-  const { deckFor } = await import('./reports.js?v=202612121343');
+  const { deckFor } = await import('./reports.js?v=202612121357');
   const body = h('div', {}); view.append(body);
   window.addEventListener('hashchange', function once() { if (!/#\/present/.test(location.hash)) { stopCurrent?.(); window.removeEventListener('hashchange', once); } });
   let list = []; try { list = await db.approvedReports(); } catch (e) { console.error(e); }
@@ -340,6 +340,6 @@ export async function render({ view }) {
   body.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, 'Presentation'), h('span', { class: 'sp' }), sel, status),
     h('p', { class: 'muted' }, 'Approved weekly reports, shown slide by slide with a spoken walk-through. Press play for the narration, use Expand for a larger screen or Full screen for landscape presenting.')), stageHost);
   const vids = h('div', { id: 'pvids', style: 'margin-top:16px' }); body.append(vids);   // the MP4 maker and the made videos live on this tab too
-  import('./videos.js?v=202612121343').then(m => m.render({ view: vids })).catch(e => { console.error(e); vids.append(h('div', { class: 'note stale' }, 'Videos could not be loaded: ' + e.message)); });
+  import('./videos.js?v=202612121357').then(m => m.render({ view: vids })).catch(e => { console.error(e); vids.append(h('div', { class: 'note stale' }, 'Videos could not be loaded: ' + e.message)); });
   await open();
 }

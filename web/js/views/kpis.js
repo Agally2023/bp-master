@@ -1,10 +1,11 @@
 // KPIs tab: Best Practice monthly scorecard (audit compliance 40%, pond survival 20%, hatch rate 20%, pond/egg efficiency 20%), stars 1 to 5.
-import { h, clear, loader } from '../util.js?v=202612121343';
-import { model, loadAll, mondayOf, today } from '../contrib.js?v=202612121343';
-import { weekly } from '../weekly.js?v=202612121343';
-import { updates } from './kpi-updates.js?v=202612121343';
-import { lineChart } from '../charts.js?v=202612121343';
-import { WEIGHTS, BANDS, SAFETY, targetFor, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail, terminalItems } from '../kpi.js?v=202612121343';
+import { h, clear, loader } from '../util.js?v=202612121357';
+import { model, loadAll, mondayOf, today } from '../contrib.js?v=202612121357';
+import { weekly } from '../weekly.js?v=202612121357';
+import { updates } from './kpi-updates.js?v=202612121357';
+import { updateCard } from '../kpi-update.js?v=202612121357';
+import { lineChart } from '../charts.js?v=202612121357';
+import { WEIGHTS, BANDS, SAFETY, targetFor, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail, terminalItems } from '../kpi.js?v=202612121357';
 const NAMES = { audit: 'Audit compliance', survival: 'Pond survival', hatch: 'Hatch rate', eff: 'Pond / egg efficiency' };
 const WHY = { audit: 'Audits conducted ÷ audits planned (active audits only)', survival: 'Day-3: fish recounted ÷ fish stocked. Terminal: average 22-day survival per hapa transferred to the lake, as on the Dashboard', hatch: 'Weekly hatch rate (FIFO) from the Weekly report data, averaged over the weeks of the month', eff: 'Weekly egg efficiency (g eggs per m²) from the Weekly report data, averaged over the weeks of the month' };
 const mlabel = m => new Date(m + '-01T00:00:00Z').toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -18,6 +19,7 @@ export async function render({ view }) {
     try { await load(cfg); } catch (e) { clear(body); body.append(h('p', { class: 'muted' }, 'Could not load the data: ' + e.message)); return; }
     c = compute(cfg); const months = [...new Set([...c.months, ...Object.keys(cfg.manual || {}).filter(m => cfg.manual[m] != null)])].sort().slice(-12); if (!month || !months.includes(month)) month = months.at(-1);
     clear(body);
+    try { await loadAll(cfg); body.append(updateCard(cfg)); } catch (e) { body.append(h('div', { class: 'card' }, h('p', { class: 'muted' }, 'Daily and weekly update unavailable: ' + e.message))); }
     if (!months.length) { body.append(h('div', { class: 'card' }, h('p', { class: 'muted' }, 'No monthly data yet. Import the audit and survival files on the Data Entry tab, or tick audits as active below.'))); }
     else {
       const s = scoreMonth(cfg, c, month), sel = h('select', { 'aria-label': 'Month' }, ...months.slice().reverse().map(m => h('option', { value: m }, mlabel(m))));

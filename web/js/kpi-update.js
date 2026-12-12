@@ -1,0 +1,62 @@
+// KPIs tab: Daily and Weekly update. One short scoreboard for a chosen day or week (default: yesterday / last completed week),
+// the four Best Practice KPIs against target with stars, the change on the previous day/week, and a text version to copy and send.
+import { h } from './util.js?v=202612121357';
+import { S } from './state.js?v=202612121357';
+import { model, mondayOf, today } from './contrib.js?v=202612121357';
+import { weekly } from './weekly.js?v=202612121357';
+import { WEIGHTS, targetFor, stars, starText, terminalItems } from './kpi.js?v=202612121357';
+const NAMES = { audit: 'Audit compliance', survival: 'Pond survival', hatch: 'Hatch rate', eff: 'Egg efficiency (g/m²)' };
+const D = s => new Date(s + 'T00:00:00Z'), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const lab = s => D(s).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const isoWeek = m => { const d = D(add(m, 3)), y = d.getUTCFullYear(); return Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7); };
+const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
+const fv = (k, v) => v == null ? '–' : k === 'eff' ? v.toFixed(2) : v.toFixed(1) + '%';
+
+// survival of the pond fish stocked/transferred between s and e, on the basis chosen in the scorecard
+function survival(cfg, s, e) {
+  if (cfg.basis === 'd3') {
+    let a = 0, b = 0; for (const r of S.data.day3_recounts || []) { const d = String(r.recount_date || '').slice(0, 10), x = num(r.recount_pcs), y = num(r.in_fish_no); if (d >= s && d <= e && x > 0 && y > 0) { a += x; b += y; } }
+    return b > 0 ? a / b * 100 : null;
+  }
+  const l = terminalItems().filter(x => x.d >= s && x.d <= e).map(x => x.v * 100); return l.length ? l.reduce((p, q) => p + q, 0) / l.length : null;
+}
+// all four KPI values for a period {s,e,week?}; hatch and egg efficiency exist per week only, so a day shows its week's figure
+function values(cfg, M, p, WK) {
+  const mo = add(p.e, -3).slice(0, 7), man = cfg.manual?.[p.week ? mo : p.s.slice(0, 7)], c = M.compliance({ key: p.s, s: p.s, e: p.e });
+  const w = WK.find(x => x.end >= p.s && x.end >= p.e - (p.week ? 0 : 6) && x.end <= add(p.e, p.week ? 0 : 6)) || null;
+  const wkOf = p.week ? WK.find(x => x.end === p.e) : WK.find(x => x.end >= p.s && add(x.end, -6) <= p.s);
+  return { v: { audit: p.week && man != null ? +Number(man).toFixed(1) : c.pct, survival: survival(cfg, p.s, p.e), hatch: wkOf?.hatch != null ? wkOf.hatch * 100 : null, eff: wkOf?.yield ?? null }, c, wk: wkOf, month: p.week ? mo : p.s.slice(0, 7), w };
+}
+const rate = (cfg, x) => {
+  const pct = {}, st = {}, tg = {}; for (const k of Object.keys(WEIGHTS)) { tg[k] = targetFor(k, x.month); pct[k] = x.v[k] == null ? null : x.v[k] / tg[k] * 100; st[k] = stars(k, pct[k]); }
+  const av = Object.keys(st).filter(k => st[k] != null), ws = av.reduce((s, k) => s + WEIGHTS[k], 0);
+  return { pct, st, tg, total: ws ? av.reduce((s, k) => s + WEIGHTS[k] * st[k], 0) / ws : null, ws };
+};
+const arrow = (k, a, b) => { if (a == null || b == null) return h('span', { class: 'muted' }, '–'); const d = a - b, ok = Math.abs(d) < (k === 'eff' ? 0.005 : 0.05); return h('span', { class: ok ? 'muted' : d > 0 ? 'good' : 'bad' }, ok ? '→ same' : (d > 0 ? '▲ ' : '▼ ') + Math.abs(d).toFixed(k === 'eff' ? 2 : 1) + (k === 'eff' ? '' : ' pts')); };
+
+export function updateCard(cfg) {
+  const T = today(), box = h('div', { class: 'card' }), out = h('div', {});
+  let mode = 'week', day = add(T, -1), week = add(mondayOf(T), -7);
+  const draw = () => {
+    const M = model(cfg, T), WK = weekly(), p = mode === 'day' ? { s: day, e: day } : { s: week, e: add(week, 6), week: true }, q = mode === 'day' ? { s: add(day, -1), e: add(day, -1) } : { s: add(week, -7), e: add(week, -1), week: true };
+    const A = values(cfg, M, p, WK), B = values(cfg, M, q, WK), RA = rate(cfg, A), RB = rate(cfg, B), title = mode === 'day' ? lab(day) : `Week ${isoWeek(week)}, ${lab(week)} to ${lab(add(week, 6))}`, prev = mode === 'day' ? 'previous day' : 'previous week';
+    const wkOnly = k => mode === 'day' && (k === 'hatch' || k === 'eff');
+    const rows = Object.keys(WEIGHTS).map(k => h('tr', {}, h('td', {}, h('b', {}, NAMES[k]), wkOnly(k) ? h('div', { class: 'muted small' }, 'Weekly figure (the week this day falls in)') : k === 'audit' && mode === 'day' ? h('div', { class: 'muted small' }, `${A.c.done} of ${A.c.exp} planned audits recorded`) : null),
+      h('td', {}, A.v[k] == null ? h('span', { class: 'muted' }, k === 'hatch' && mode === 'week' ? 'Ongoing / no data' : 'No data') : fv(k, A.v[k])), h('td', {}, k === 'eff' ? RA.tg[k].toFixed(2) : RA.tg[k].toFixed(1) + '%'),
+      h('td', {}, RA.pct[k] == null ? '–' : RA.pct[k].toFixed(0) + '%'), h('td', { style: 'white-space:nowrap' }, starText(RA.st[k])), h('td', {}, wkOnly(k) ? h('span', { class: 'muted' }, '–') : arrow(k, A.v[k], B.v[k]))));
+    const have = Object.keys(WEIGHTS).filter(k => A.v[k] != null), miss = Object.keys(WEIGHTS).filter(k => A.v[k] == null).map(k => NAMES[k].toLowerCase());
+    const say = RA.total == null ? 'No KPI data is recorded for this period yet.' : `${mode === 'day' ? 'The day' : 'The week'} rates ${RA.total.toFixed(1)} of 5` + (RB.total != null ? ` (${RB.total.toFixed(1)} the ${prev})` : '') + `, on ${have.length} of 4 KPIs` + (miss.length ? `; waiting for ${miss.join(', ')}.` : '.');
+    const text = [`BP Master KPI update, ${title}`, ...Object.keys(WEIGHTS).map(k => `${NAMES[k]}: ${fv(k, A.v[k])} (target ${k === 'eff' ? RA.tg[k].toFixed(2) : RA.tg[k].toFixed(1) + '%'}${RA.st[k] ? ', ' + RA.st[k] + ' stars' : ''})`), say].join('\n');
+    const copy = h('button', { class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied'; } catch { prompt('Copy this update', text); } } }, 'Copy as text');
+    const WS = []; for (let i = 0; i < 12; i++) WS.push(add(mondayOf(T), -7 * i));
+    const pick = mode === 'day' ? h('input', { type: 'date', max: T, value: day, 'aria-label': 'Day', onchange: e => { if (e.target.value) { day = e.target.value; draw(); } } })
+      : h('select', { 'aria-label': 'Week', onchange: e => { week = e.target.value; draw(); } }, ...WS.map(m => h('option', { value: m, selected: m === week }, `Week ${isoWeek(m)}: ${lab(m).slice(5)} to ${lab(add(m, 6)).slice(5)}`)));
+    const tab = (m, t) => h('button', { class: 'btn' + (mode === m ? ' on' : ''), 'aria-pressed': String(mode === m), onclick: () => { mode = m; draw(); } }, t);
+    out.replaceChildren(h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;margin:6px 0' }, tab('day', 'Daily'), tab('week', 'Weekly'), pick, h('span', { class: 'sp' }), copy),
+      h('div', { class: 'kpis' }, h('div', { class: 'kpi' }, h('div', { class: 'v' }, RA.total == null ? '–' : RA.total.toFixed(1) + ' / 5'), h('div', { class: 'l' }, mode === 'day' ? 'Day rating' : 'Week rating')), h('div', { class: 'kpi' }, h('div', { class: 'v' }, starText(RA.total)), h('div', { class: 'l' }, title))),
+      h('div', { class: 'plain' }, say),
+      h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ...['KPI', 'Result', 'Target', '% of target', 'Rating', 'Change on ' + prev].map(x => h('th', {}, x)))), h('tbody', {}, ...rows))));
+  };
+  box.append(h('h2', {}, 'Daily and weekly update'), h('p', { class: 'muted' }, 'The four Best Practice KPIs for one day or one week, against target, with the change on the previous period. Hatch rate and egg efficiency are weekly measures, so a day shows its week’s figure.'), out);
+  draw(); return box;
+}
