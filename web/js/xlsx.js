@@ -15,11 +15,29 @@ function fmtKind(code) {
   if (hasD) return 'date'; if (hasT) return 'time'; if (hasM && !/[0#]/.test(c)) return 'date'; return null;
 }
 
+// A cut-off .xlsx (interrupted copy or download) has no central directory, so JSZip refuses it. The sheets are normally stored
+// before the end, so read the entries one by one from their local headers and keep every one that is complete.
+async function salvageZip(buf, err) {
+  const u = new Uint8Array(buf), dv = new DataView(buf), files = {}; let p = 0;
+  const inflate = async d => { const r = new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))); return new Uint8Array(await r.arrayBuffer()); };
+  while (p + 30 <= u.length && dv.getUint32(p, true) === 0x04034b50) {
+    const flag = dv.getUint16(p + 6, true), method = dv.getUint16(p + 8, true), csize = dv.getUint32(p + 18, true);
+    const nl = dv.getUint16(p + 26, true), el = dv.getUint16(p + 28, true), start = p + 30 + nl + el;
+    const name = new TextDecoder().decode(u.subarray(p + 30, p + 30 + nl));
+    if ((flag & 8) || csize === 0 && method !== 0) break;           // sizes unknown without the central directory
+    if (start + csize > u.length) break;                              // this entry is cut off
+    try { const raw = u.subarray(start, start + csize); files[name] = method === 0 ? raw : await inflate(raw); } catch { }
+    p = start + csize;
+  }
+  if (!files['xl/workbook.xml']) throw new Error('The file is damaged (incomplete copy or download) and nothing could be recovered. Copy it again from the original and retry. (' + err.message + ')');
+  return { file: n => files[n] ? { async: async () => new TextDecoder().decode(files[n]) } : null };
+}
+
 export async function openWorkbook(buf) {
-  { const h = new Uint8Array(buf, 0, 2); if (!(h[0] === 0x50 && h[1] === 0x4B) && !(h[0] === 0xD0 && h[1] === 0xCF)) { const w = (await import('./csvwb.js?v=202612121005')).openVolumetricCsv(buf); if (w) return w; throw new Error('This text file is not a recognised export (expected the volumetric separation CSV)'); } }   // volumetric separation CSV
-  { const h = new Uint8Array(buf, 0, 4); if (h[0] === 0xD0 && h[1] === 0xCF && h[2] === 0x11 && h[3] === 0xE0) return (await import('./xls.js?v=202612121005')).openXls(buf); }   // .xls (Excel 97-2003)
-  const zip = await (await zipLib()).loadAsync(buf);
-  if (zip.file('xl/workbook.bin')) return (await import('./xlsb.js?v=202612121005')).openXlsb(zip);   // .xlsb (Excel binary)
+  { const h = new Uint8Array(buf, 0, 2); if (!(h[0] === 0x50 && h[1] === 0x4B) && !(h[0] === 0xD0 && h[1] === 0xCF)) { const w = (await import('./csvwb.js?v=202612121011')).openVolumetricCsv(buf); if (w) return w; throw new Error('This text file is not a recognised export (expected the volumetric separation CSV)'); } }   // volumetric separation CSV
+  { const h = new Uint8Array(buf, 0, 4); if (h[0] === 0xD0 && h[1] === 0xCF && h[2] === 0x11 && h[3] === 0xE0) return (await import('./xls.js?v=202612121011')).openXls(buf); }   // .xls (Excel 97-2003)
+  let zip; try { zip = await (await zipLib()).loadAsync(buf); } catch (e) { zip = await salvageZip(buf, e); }
+  if (zip.file('xl/workbook.bin')) return (await import('./xlsb.js?v=202612121011')).openXlsb(zip);   // .xlsb (Excel binary)
   const get = async p => { const f = zip.file(p); return f ? f.async('string') : null; };
   const wb = await get('xl/workbook.xml'); if (!wb) throw new Error('Not a valid .xlsx file');
   const rels = await get('xl/_rels/workbook.xml.rels') || '';
