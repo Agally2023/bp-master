@@ -3,10 +3,10 @@
 // direction; a driver whose fitted sign contradicts biology is dropped, and the rest are pruned by leave-one-out error (cross-validation).
 // The method actually used for a projection (drivers, time trend, or the plain average) is the one with the smallest leave-one-out error,
 // so a weak model is never presented as a good one. Projection bands are 80% prediction intervals.
-import { S, ensure } from './state.js?v=202612121219';
-import { weekly } from './weekly.js?v=202612121219';
-import { METRICS, holt } from './forecast.js?v=202612121219';
-import { tP, tInv, fP } from './stats.js?v=202612121219';
+import { S, ensure } from './state.js?v=202612121343';
+import { weekly } from './weekly.js?v=202612121343';
+import { METRICS, holt } from './forecast.js?v=202612121343';
+import { tP, tInv, fP } from './stats.js?v=202612121343';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -65,8 +65,8 @@ export const TABLES = ['weekly_report', 'day3_recounts', 'transfer_to_lake', 'ha
 // ---- what drives what. sign = expected direction of the effect; lags are the plausible delays (weeks) between cause and effect.
 export const SERIES = {
   hatch: { label: 'Hatch rate', unit: '%', pct: true, get: fromWeekly('hatch'), target: 'hatchT' },
-  d3: { label: 'Pond survival (3-day)', unit: '%', pct: true, get: fromMetric('d3') },
-  term: { label: 'Nursery survival (22-day terminal)', unit: '%', pct: true, get: fromMetric('lake') },
+  d3: { label: 'Day-3 survival', unit: '%', pct: true, get: fromMetric('d3') },
+  term: { label: 'Terminal survival (22-day)', unit: '%', pct: true, get: fromMetric('lake') },
   surv: { label: 'Fingerling survival (weekly report)', unit: '%', pct: true, get: fromWeekly('surv'), target: 'survT' },
   pond: { label: 'Stocked to ponds', unit: 'pcs', get: fromWeekly('pond'), target: 'pondT' },
   lake: { label: 'Stocked to lake', unit: 'pcs', get: fromWeekly('lake'), target: 'lakeT' },

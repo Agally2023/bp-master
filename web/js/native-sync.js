@@ -3,8 +3,8 @@
 //  Android app: scans the phone's Documents, Download, Desktop, OneDrive and WhatsApp-documents folders (after a one-time "All files access" switch).
 // Files are picked by their markers: a BPM_ name marker first, then the known audit workbook names; each is read once per change and its content
 // fingerprint is shared with the other device, so the phone and the PC never load the same file twice.
-import { ingest, sha256Hex, wanted, markOf, alreadyLoaded, logAdd } from './folder-sync.js?v=202612121219';
-import { S } from './state.js?v=202612121219';
+import { ingest, sha256Hex, wanted, markOf, alreadyLoaded, logAdd } from './folder-sync.js?v=202612121343';
+import { S } from './state.js?v=202612121343';
 
 export const NAMES = String.raw`^bpm|masterfile|survival|egg.?collection|hatchery|hatch|pond|biosecurity|best.?practice|incubat|transfer|audit|aqualab|^vf[\s_-]|victory|kpi.?pull`;
 const C = () => window.Capacitor, P = () => { const c = C(); return c?.isNativePlatform?.() && c.nativePromise ? (m, o) => c.nativePromise('BpmFiles', m, o) : null; };

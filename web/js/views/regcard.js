@@ -1,24 +1,36 @@
 // Regression predictor UI: used by the Statistics tab (full card with drivers, model table and what-if) and the AQUALAB tab (2D trend and projection charts).
-import { h, clear, loader } from '../util.js?v=202612121219';
-import { lineChart } from '../charts.js?v=202612121219';
-import { load, project, OUTCOMES, SERIES, METHOD, fmtOf } from '../regress.js?v=202612121219';
+import { h, clear, loader } from '../util.js?v=202612121343';
+import { lineChart } from '../charts.js?v=202612121343';
+import { load, project, OUTCOMES, SERIES, METHOD, fmtOf } from '../regress.js?v=202612121343';
 
 const fp = p => p == null ? 'n/a' : p < 0.001 ? '<0.001' : p.toFixed(3);
 export function projChart(p, title) {
   const f = fmtOf(p.meta), n = p.actual.length - p.H, pad = (a, lead) => [...Array(lead).fill(null), ...a];
   const join = a => [...Array(n - 1).fill(null), p.actual[n - 1], ...a];
-  const series = [{ name: 'Actual', values: p.actual, color: '#0E812E' }, { name: p.method === 'drivers' ? 'Model fit' : p.method === 'trend' ? 'Trend line' : 'Average', values: [...p.fitted.slice(0, n), ...Array(p.H).fill(null)], color: '#7A8794', noDots: true },
-    { name: 'Projection', values: join(p.fc), color: '#3B6FD4', dash: '7 5', noDots: true }, { name: 'Upper 80%', values: join(p.hi), color: '#9DB7EA', dash: '3 4', noDots: true }, { name: 'Lower 80%', values: join(p.lo), color: '#9DB7EA', dash: '3 4', noDots: true }];
-  if (p.target != null) series.push({ name: 'Target', values: Array(p.actual.length).fill(p.target), color: '#CB8306' });
+  const series = [{ name: 'Actual', values: p.actual, color: '#0E812E' }, { name: p.method === 'drivers' ? 'Model estimate' : p.method === 'trend' ? 'Trend line' : 'Average', values: [...p.fitted.slice(0, n), ...Array(p.H).fill(null)], color: '#7A8794', noDots: true },
+    { name: 'Projection', values: join(p.fc), color: '#3B6FD4', dash: '7 5', noDots: true }, { name: 'Likely high', values: join(p.hi), color: '#9DB7EA', dash: '3 4', noDots: true }, { name: 'Likely low', values: join(p.lo), color: '#9DB7EA', dash: '3 4', noDots: true }];
+  if (p.target != null) series.push({ name: 'Target', values: Array(p.actual.length).fill(p.target), color: '#CB8306', noDots: true });
   return lineChart({ labels: p.labels, title: title || p.meta.label + ': trend and projection', yTitle: p.meta.label, xTitle: 'ISO week', series, fmt: p.meta.pct ? v => (v * 100).toFixed(0) + '%' : fmtOf(p.meta) });
 }
 // one plain sentence on what the projection says
 export function sentence(p) {
-  if (p.short) return `Only ${p.n} weeks of data: at least 10 are needed.`;
+  if (p.short) return `Only ${p.n} weeks of data are available, and at least 10 are needed.`;
   const f = fmtOf(p.meta), a = p.fc[0], z = p.fc.at(-1), last = p.actual[p.actual.length - p.H - 1];
-  let s = `${p.labels[p.actual.length - p.H]}: ${f(a)}, ${p.labels.at(-1)}: ${f(z)} (80% range ${f(p.lo.at(-1))} to ${f(p.hi.at(-1))}). Latest actual ${f(last)}.`;
-  if (p.target != null) s += z >= p.target ? ' Projected to be at or above target.' : ` Projected below target (${f(p.target)}).`;
+  let s = `Expected ${p.labels[p.actual.length - p.H]}: ${f(a)}. Expected ${p.labels.at(-1)}: ${f(z)}, most likely between ${f(p.lo.at(-1))} and ${f(p.hi.at(-1))}. Latest actual: ${f(last)}.`;
+  if (p.target != null) s += z >= p.target ? ' The projection is at or above the target.' : ` The projection is below the target of ${f(p.target)}.`;
   return s;
+}
+// plain-language reliability for people who do not use statistics
+export function reliability(p) {
+  const r2 = p.model?.r2 ?? 0;
+  if (p.method === 'drivers') return r2 >= 0.5 ? 'Good' : 'Moderate';
+  return p.method === 'trend' ? 'Moderate' : 'Low';
+}
+export function plainNote(p) {
+  const f = fmtOf(p.meta), r = reliability(p), err = p.model?.sigma != null ? ` Typically the actual result is within ±${p.meta.pct ? (p.model.sigma * 100).toFixed(1) + ' points' : f(p.model.sigma)} of the estimate.` : '';
+  if (p.method === 'drivers') return `Reliability: ${r}. Worked out from ${p.model.drivers.map(d => d.label.replace(/^./, c => c.toLowerCase())).join(', ')}. The model explains about ${Math.round(p.model.r2 * 100)}% of the weekly ups and downs.${err}`;
+  if (p.method === 'trend') return `Reliability: ${r}. No audit measure explained this result well, so the line follows the recent trend.${err}`;
+  return `Reliability: ${r}. There is no clear pattern, so the projection stays flat at the average. Do not plan around it.${err}`;
 }
 const methodNote = p => p.method === 'drivers' ? `Predicted from ${p.ds.map(d => d.id && SERIES[d.id].label.toLowerCase()).join(', ')} (leave-one-out error ${fmtOf(p.meta)(p.cmp.drivers)} against ${fmtOf(p.meta)(Math.min(p.cmp.trend ?? 1e99, p.cmp.mean))} for the next best method).`
   : p.method === 'trend' ? 'No audit driver improved on a simple time trend, so the projection follows the regression trend line.' : 'No driver or trend beat the plain average in cross-validation, so the projection is flat. Treat it as "no reliable pattern", not as a promise.';
@@ -32,13 +44,13 @@ export function trendSection() {
     clear(grid);
     for (const id of ['hatch', 'd3', 'term', 'surv', 'pond', 'lake']) {
       const p = project(id, Number(sel.value)); if (p.short) { grid.append(h('div', { class: 'card' }, h('h3', {}, SERIES[id].label), h('p', { class: 'muted' }, sentence(p)))); continue; }
-      grid.append(h('div', { class: 'card' }, projChart(p), h('p', {}, sentence(p)), h('p', { class: 'muted small' }, h('b', {}, METHOD[p.method] + '. '), methodNote(p) + (p.model.drivers.length ? ` R² ${p.model.r2.toFixed(2)}, p ${fp(p.model.pF)}, ${p.model.n} weeks.` : ''))));
+      grid.append(h('div', { class: 'card' }, projChart(p), h('p', {}, sentence(p)), h('p', { class: 'muted small' }, plainNote(p))));
     }
   };
   sel.onchange = draw; draw();
-  box.append(h('div', { class: 'card' }, h('h2', {}, 'Trends and projections'),
-    h('p', { class: 'muted' }, 'Each graph shows the weekly actuals up to now, then the regression projection with its 80% range. Hatch rate, survival and pieces stocked are predicted from the audit measures and upstream production that drive them (for example egg jar score and parasite prevalence for hatch rate, pieces stocked to ponds 3 weeks earlier for stock to lake). Open Statistics for the model, the drivers and what-if.'),
-    h('div', { class: 'row' }, h('label', { class: 'muted' }, 'Project '), sel)), grid);
+  box.append(h('div', { class: 'card' }, h('h2', {}, '2. Where we are heading'),
+    h('p', { class: 'muted' }, 'Each graph shows the weekly results so far, then the projection as a dashed line. The two dotted lines show the range the result is most likely to fall in. Hatch rate, survival and stocking are projected from the audit results and the earlier production that drive them. Open Statistics for the full model.'),
+    h('div', { class: 'row' }, h('label', { class: 'muted' }, 'Project the next '), sel)), grid);
   return box;
 }
 
