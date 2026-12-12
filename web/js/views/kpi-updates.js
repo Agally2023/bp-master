@@ -1,9 +1,9 @@
 // KPIs tab: Daily update and Weekly update. Same KPIs, targets and star bands as the monthly scorecard, taken for one day or one Monday-to-Sunday week.
-import { h, clear } from '../util.js?v=202612121357';
-import { S } from '../state.js?v=202612121357';
-import { mondayOf, today } from '../contrib.js?v=202612121357';
-import { lineChart } from '../charts.js?v=202612121357';
-import { AUDITS, plannedOn, targetFor, stars, starText, terminalItems } from '../kpi.js?v=202612121357';
+import { h, clear } from '../util.js?v=202612121419';
+import { S } from '../state.js?v=202612121419';
+import { mondayOf, today } from '../contrib.js?v=202612121419';
+import { lineChart } from '../charts.js?v=202612121419';
+import { AUDITS, plannedOn, targetFor, stars, starText, terminalItems } from '../kpi.js?v=202612121419';
 const iso = d => d.toISOString().slice(0, 10), add = (s, n) => iso(new Date(Date.parse(s) + n * 864e5)), wd = s => new Date(s + 'T00:00:00Z').getUTCDay() || 7;
 const dfield = k => S.reg.modules.find(m => m.key === k)?.dateField, lab = k => S.reg.modules.find(m => m.key === k)?.label || k;
 const fnum = v => v != null && v !== '' && Number.isFinite(+v) ? +v : null, mean = a => a.reduce((s, x) => s + x, 0) / a.length;
