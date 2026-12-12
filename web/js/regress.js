@@ -3,10 +3,10 @@
 // direction; a driver whose fitted sign contradicts biology is dropped, and the rest are pruned by leave-one-out error (cross-validation).
 // The method actually used for a projection (drivers, time trend, or the plain average) is the one with the smallest leave-one-out error,
 // so a weak model is never presented as a good one. Projection bands are 80% prediction intervals.
-import { S, ensure } from './state.js?v=202612121452';
-import { weekly } from './weekly.js?v=202612121452';
-import { METRICS, holt } from './forecast.js?v=202612121452';
-import { tP, tInv, fP } from './stats.js?v=202612121452';
+import { S, ensure } from './state.js?v=202612121721';
+import { weekly } from './weekly.js?v=202612121721';
+import { METRICS, holt } from './forecast.js?v=202612121721';
+import { tP, tInv, fP } from './stats.js?v=202612121721';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -167,7 +167,9 @@ function projectLink(id, H, last, link) {
     out.model = { ...out.model, sigma: Math.sqrt(sse / Math.max(1, ids.length - 1 - (out.model.drivers.length || 0))), r2: sst ? 1 - sse / sst : 0, loo: out.score, drivers: out.model.drivers.map(d => ({ ...d, b: d.b * fac, effectSd: d.effectSd * fac })) };
     if (out.model.slope != null) out.model.slope *= fac; out.model.adj = 1 - (1 - out.model.r2) * (ids.length - 1) / Math.max(1, ids.length - 1 - (out.model.drivers.length || 1));
   }
-  if (meta.pct) { const cap = ks.every(k => all.get(k) <= 1) ? 1 : Infinity, c = v => Math.min(cap, Math.max(0, v));   // a percentage that has never passed 100% is not projected past it fc.forEach((v, i) => { fc[i] = c(v); lo[i] = c(lo[i]); hi[i] = c(hi[i]); }); } else { const c = v => Math.max(0, v); fc.forEach((v, i) => { fc[i] = c(v); lo[i] = c(lo[i]); hi[i] = c(hi[i]); }); }
+  // a percentage that has never passed 100% is not projected past it
+  if (meta.pct) { const cap = ks.every(k => all.get(k) <= 1) ? 1 : Infinity, c = v => Math.min(cap, Math.max(0, v));
+    fc.forEach((v, i) => { fc[i] = c(v); lo[i] = c(lo[i]); hi[i] = c(hi[i]); }); } else { const c = v => Math.max(0, v); fc.forEach((v, i) => { fc[i] = c(v); lo[i] = c(lo[i]); hi[i] = c(hi[i]); }); }
   out.fc = fc; out.lo = lo; out.hi = hi;
   return out;
 }
