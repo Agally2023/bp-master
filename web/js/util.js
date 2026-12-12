@@ -111,7 +111,8 @@ const FISH = '<defs><linearGradient id="tilB" x1="0" y1="0" x2="0" y2="1"><stop 
   + '<path fill="none" stroke="#fff" stroke-opacity=".25" stroke-width=".5" d="M8-5.2C6.5-2 6.5 2 8 5"/><path fill="#1c2024" stroke="rgba(190,200,210,.35)" stroke-width=".3" d="M9 2.5C12 5.5 16 5 17 3.5C14 3.8 11.5 3.2 9 2.5Z"/>'
   + '<ellipse cx="17" cy="-4.4" rx="11" ry="1.7" fill="#fff" opacity=".3"/>'
   + '<circle cx="4.4" cy="-1.6" r="1.5" fill="#d8dde2"/><circle cx="4.6" cy="-1.6" r=".8" fill="#000"/>';
-export const fishSvg = (cls = 'ld-spin') => `<svg class="${cls}" viewBox="-24 -24 48 48" aria-hidden="true"><circle class="ld-ring" r="16"/><g class="ld-orbit"><g transform="translate(0 -16) scale(-.5 .5) translate(-22 0)"><g class="ld-bob">${FISH}</g></g></g></svg>`;
+let fishN = 0;   // every fish gets its own gradient ids: a gradient defined inside a hidden SVG (the slow-connection pill) would otherwise leave every other fish unpainted
+export const fishSvg = (cls = 'ld-spin') => { const id = ++fishN, art = FISH.replace(/tilB/g, 'tilB' + id).replace(/tilF/g, 'tilF' + id); return `<svg class="${cls}" viewBox="-24 -24 48 48" aria-hidden="true"><circle class="ld-ring" r="16"/><g class="ld-orbit"><g transform="translate(0 -16) scale(-.5 .5) translate(-22 0)"><g class="ld-bob">${art}</g></g></g></svg>`; };
 export function loader(text = 'Loading', sub = '') {
   const d = document.createElement('div'); d.className = 'ld'; d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite');
   d.innerHTML = `${fishSvg()}<div class="ld-t"></div><div class="ld-s"></div>`;
