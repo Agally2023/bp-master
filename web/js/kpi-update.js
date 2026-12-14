@@ -1,10 +1,10 @@
 // KPIs tab: Daily and Weekly update. One short scoreboard for a chosen day or week (default: yesterday / last completed week),
 // the four Best Practice KPIs against target with stars, the change on the previous day/week, and a text version to copy and send.
-import { h } from './util.js?v=202612141103';
-import { S } from './state.js?v=202612141103';
-import { model, mondayOf, today } from './contrib.js?v=202612141103';
-import { weekly } from './weekly.js?v=202612141103';
-import { WEIGHTS, targetFor, stars, starText, terminalItems } from './kpi.js?v=202612141103';
+import { h } from './util.js?v=202612141104';
+import { S } from './state.js?v=202612141104';
+import { model, mondayOf, today } from './contrib.js?v=202612141104';
+import { weekly } from './weekly.js?v=202612141104';
+import { WEIGHTS, targetFor, stars, starText, terminalItems } from './kpi.js?v=202612141104';
 const NAMES = { audit: 'Audit compliance', survival: 'Pond survival', hatch: 'Hatch rate', eff: 'Egg efficiency (g/m²)' };
 const D = s => new Date(s + 'T00:00:00Z'), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const lab = s => D(s).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -38,14 +38,18 @@ export function updateCard(cfg) {
   const T = today(), box = h('div', { class: 'card' }), out = h('div', {});
   let mode = 'week', day = add(T, -1), week = add(mondayOf(T), -7);
   const tab = (m, t) => h('button', { class: 'btn' + (mode === m ? ' on' : ''), 'aria-pressed': String(mode === m), onclick: () => { mode = m; draw(); } }, t);
-  // Planned audit completion over the last 7 days (today and the 6 days before): for each audit the days it was planned (activity plan) and the days it was recorded
+  // Planned audit completion over the last 6 working days (Monday to Saturday, Sundays skipped, ending today or the last working day): for each audit the days it was
+  // planned (activity plan) and the days it was recorded. Each day is taken on its own and summed, so a Sunday never counts as planned.
+  const sixDays = end => { const l = []; for (let d = end; l.length < 6; d = add(d, -1)) if ((D(d).getUTCDay() || 7) !== 7) l.push(d); return l.reverse(); };
+  const sumDays = (M, days) => { const pe = {}, per = {}, plan = new Set(); let exp = 0, done = 0; for (const d of days) { const c = M.compliance({ s: d, e: d, key: d }); for (const k of c.plan) { plan.add(k); pe[k] = (pe[k] || 0) + c.pe[k]; per[k] = (per[k] || 0) + c.per[k]; } }
+    for (const k of plan) { exp += pe[k]; done += per[k]; } return { plan, pe, per, exp, done, pct: plan.size ? [...plan].reduce((t, k) => t + per[k] / pe[k], 0) / plan.size * 100 : null }; };
   const seven = () => {
-    const M = model(cfg, T), p = { s: add(T, -6), e: T, key: add(T, -6) }, c = M.compliance(p), q = M.compliance({ s: add(T, -13), e: add(T, -7), key: add(T, -13) }), used = [...c.plan];
+    const M = model(cfg, T), days = sixDays(T), c = sumDays(M, days), q = sumDays(M, sixDays(add(days[0], -1))), p = { s: days[0], e: days.at(-1) }, used = [...c.plan];
     const rows = used.map(k => ({ k, pe: c.pe[k], dn: c.per[k], pct: c.pe[k] ? c.per[k] / c.pe[k] * 100 : null })).sort((a, b) => (a.pct ?? 0) - (b.pct ?? 0));
-    const say = c.pct == null ? 'No planned audits fall in these 7 days.' : `Audit completion over the last 7 days is ${c.pct.toFixed(1)}% (${c.done} audit days recorded against ${c.exp} planned)` + (q.pct != null ? `; the 7 days before were ${q.pct.toFixed(1)}%.` : '.') + (rows.filter(r => r.pct < 100).length ? ` Behind plan: ${rows.filter(r => r.pct < 100).slice(0, 4).map(r => M.label(r.k)).join(', ')}.` : ' Every planned audit is on or above plan.');
-    const text = [`BP Master audit completion, ${lab(p.s)} to ${lab(p.e)}`, ...rows.map(r => `${M.label(r.k)}: ${r.dn} of ${r.pe} planned days (${r.pct == null ? '–' : r.pct.toFixed(0) + '%'})`), say].join('\n');
+    const say = c.pct == null ? 'No planned audits fall in these 6 working days.' : `Audit completion over the last 6 working days is ${c.pct.toFixed(1)}% (${c.done} audit days recorded against ${c.exp} planned)` + (q.pct != null ? `; the 6 working days before were ${q.pct.toFixed(1)}%.` : '.') + (rows.filter(r => r.pct < 100).length ? ` Behind plan: ${rows.filter(r => r.pct < 100).slice(0, 4).map(r => M.label(r.k)).join(', ')}.` : ' Every planned audit is on or above plan.');
+    const text = [`BP Master audit completion, last 6 working days, ${lab(p.s)} to ${lab(p.e)}`, ...rows.map(r => `${M.label(r.k)}: ${r.dn} of ${r.pe} planned days (${r.pct == null ? '–' : r.pct.toFixed(0) + '%'})`), say].join('\n');
     const copy = h('button', { class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied'; } catch { prompt('Copy this update', text); } } }, 'Copy as text');
-    out.replaceChildren(h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;margin:6px 0' }, tab('day', 'Daily'), tab('week', 'Weekly'), tab('seven', 'Last 7 days'), h('span', { class: 'sp' }), copy),
+    out.replaceChildren(h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;margin:6px 0' }, tab('day', 'Daily'), tab('week', 'Weekly'), tab('seven', 'Last 6 working days'), h('span', { class: 'sp' }), copy),
       h('div', { class: 'kpis' }, h('div', { class: 'kpi' }, h('div', { class: 'v' }, c.pct == null ? '–' : c.pct.toFixed(1) + '%'), h('div', { class: 'l' }, 'Audit completion, ' + lab(p.s).slice(0, -5) + ' to ' + lab(p.e).slice(0, -5))), h('div', { class: 'kpi' }, h('div', { class: 'v' }, `${c.done} / ${c.exp}`), h('div', { class: 'l' }, 'Audit days recorded / planned'))),
       h('div', { class: 'plain' }, say),
       h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ...['Audit', 'Planned days', 'Recorded days', 'Completion'].map(x => h('th', {}, x)))), h('tbody', {}, ...rows.map(r => h('tr', {}, h('td', {}, M.label(r.k)), h('td', {}, String(r.pe)), h('td', {}, String(r.dn)), h('td', { class: r.pct != null && r.pct < 100 ? 'bad' : 'good' }, r.pct == null ? '–' : r.pct.toFixed(0) + '%')))))));
@@ -65,7 +69,7 @@ export function updateCard(cfg) {
     const WS = []; for (let i = 0; i < 12; i++) WS.push(add(mondayOf(T), -7 * i));
     const pick = mode === 'day' ? h('input', { type: 'date', max: T, value: day, 'aria-label': 'Day', onchange: e => { if (e.target.value) { day = e.target.value; draw(); } } })
       : h('select', { 'aria-label': 'Week', onchange: e => { week = e.target.value; draw(); } }, ...WS.map(m => h('option', { value: m, selected: m === week }, `Week ${isoWeek(m)}: ${lab(m).slice(5)} to ${lab(add(m, 6)).slice(5)}`)));
-    out.replaceChildren(h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;margin:6px 0' }, tab('day', 'Daily'), tab('week', 'Weekly'), tab('seven', 'Last 7 days'), pick, h('span', { class: 'sp' }), copy),
+    out.replaceChildren(h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;margin:6px 0' }, tab('day', 'Daily'), tab('week', 'Weekly'), tab('seven', 'Last 6 working days'), pick, h('span', { class: 'sp' }), copy),
       h('div', { class: 'kpis' }, h('div', { class: 'kpi' }, h('div', { class: 'v' }, RA.total == null ? '–' : RA.total.toFixed(1) + ' / 5'), h('div', { class: 'l' }, mode === 'day' ? 'Day rating' : 'Week rating')), h('div', { class: 'kpi' }, h('div', { class: 'v' }, starText(RA.total)), h('div', { class: 'l' }, title))),
       h('div', { class: 'plain' }, say),
       h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ...['KPI', 'Result', 'Target', '% of target', 'Rating', 'Change on ' + prev].map(x => h('th', {}, x)))), h('tbody', {}, ...rows))));
