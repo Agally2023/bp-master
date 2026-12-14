@@ -1,6 +1,6 @@
-import { h, pct } from '../util.js?v=202612141104';
-import { lineChart } from '../charts.js?v=202612141104';
-import { table } from './common.js?v=202612141104';
+import { h, pct } from '../util.js?v=202612141106';
+import { lineChart } from '../charts.js?v=202612141106';
+import { table } from './common.js?v=202612141106';
 
 const COLORS = ['#C0392B', '#CB8306', '#0E812E', '#00BDF0', '#7030A0'];
 // Frequency of non-conformances by incubation (RAS), every week of the year to date: table + one curve per incubation.
