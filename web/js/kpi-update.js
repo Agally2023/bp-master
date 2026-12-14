@@ -1,10 +1,10 @@
 // KPIs tab: Daily and Weekly update. One short scoreboard for a chosen day or week (default: yesterday / last completed week),
 // the four Best Practice KPIs against target with stars, the change on the previous day/week, and a text version to copy and send.
-import { h } from './util.js?v=202612121723';
-import { S } from './state.js?v=202612121723';
-import { model, mondayOf, today } from './contrib.js?v=202612121723';
-import { weekly } from './weekly.js?v=202612121723';
-import { WEIGHTS, targetFor, stars, starText, terminalItems } from './kpi.js?v=202612121723';
+import { h } from './util.js?v=202612141055';
+import { S } from './state.js?v=202612141055';
+import { model, mondayOf, today } from './contrib.js?v=202612141055';
+import { weekly } from './weekly.js?v=202612141055';
+import { WEIGHTS, targetFor, stars, starText, terminalItems } from './kpi.js?v=202612141055';
 const NAMES = { audit: 'Audit compliance', survival: 'Pond survival', hatch: 'Hatch rate', eff: 'Egg efficiency (g/m²)' };
 const D = s => new Date(s + 'T00:00:00Z'), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const lab = s => D(s).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -25,7 +25,7 @@ function values(cfg, M, p, WK) {
   const mo = add(p.e, -3).slice(0, 7), man = cfg.manual?.[p.week ? mo : p.s.slice(0, 7)], c = M.compliance({ key: p.s, s: p.s, e: p.e });
   const w = WK.find(x => x.end >= p.s && x.end >= p.e - (p.week ? 0 : 6) && x.end <= add(p.e, p.week ? 0 : 6)) || null;
   const wkOf = p.week ? WK.find(x => x.end === p.e) : WK.find(x => x.end >= p.s && add(x.end, -6) <= p.s);
-  return { v: { audit: p.week && man != null ? +Number(man).toFixed(1) : c.pct, survival: survival(cfg, p.s, p.e), hatch: wkOf?.hatch != null ? wkOf.hatch * 100 : null, eff: wkOf?.yield ?? null }, c, wk: wkOf, month: p.week ? mo : p.s.slice(0, 7), w };
+  return { v: { audit: p.week ? (wkOf?.comp != null ? +wkOf.comp.toFixed(1) : man != null ? +Number(man).toFixed(1) : c.pct) : c.pct, survival: survival(cfg, p.s, p.e), hatch: wkOf?.hatch != null ? wkOf.hatch * 100 : null, eff: wkOf?.yield ?? null }, c, wk: wkOf, month: p.week ? mo : p.s.slice(0, 7), w };
 }
 const rate = (cfg, x) => {
   const pct = {}, st = {}, tg = {}; for (const k of Object.keys(WEIGHTS)) { tg[k] = targetFor(k, x.month); pct[k] = x.v[k] == null ? null : x.v[k] / tg[k] * 100; st[k] = stars(k, pct[k]); }

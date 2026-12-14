@@ -1,9 +1,9 @@
 // Best Practice KPIs, calculated monthly for departmental scorecards.
 // Audit compliance 40% | Pond survival 20% | Hatch rate 20% | Pond/egg efficiency 20%. Each KPI is turned into 1 to 5 stars with the bands below.
-import { db } from './db.js?v=202612121723';
-import { weekly } from './weekly.js?v=202612121723';
-import { RATE } from './targets-data.js?v=202612121723';
-import { S, ensure } from './state.js?v=202612121723';
+import { db } from './db.js?v=202612141055';
+import { weekly } from './weekly.js?v=202612141055';
+import { RATE } from './targets-data.js?v=202612141055';
+import { S, ensure } from './state.js?v=202612141055';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 export const WEIGHTS = { audit: 40, survival: 20, hatch: 20, eff: 20 };
@@ -85,6 +85,9 @@ export function compute(cfg) {
   for (const [m, l] of Object.entries(we)) { eff[m] = mean(l); src.eff[m] = 'weekly'; months.add(m); }
   return { months: [...months].sort(), aud, surv, hatch, eff, src };
 }
+// Audit compliance from the weekly files: mean of the weekly compliance (a week belongs to the month of its Thursday). null when no week of the month has rates,
+// and then the manual entry or the audit records are used as before.
+export function monthAudit(m) { const l = weekly().filter(w => w.comp != null && new Date(Date.parse(w.end) - 3 * 864e5).toISOString().slice(0, 7) === m).map(w => w.comp); return l.length ? mean(l) : null; }
 export function auditDetail(cfg, c, m) {
   // expected days = planned weekdays in the month (the running month only up to today), unless a number was typed in
   const now = new Date(Date.now() + 3 * 36e5), cur = m === now.toISOString().slice(0, 7), last = cur ? now.getUTCDate() : new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate();
@@ -94,10 +97,10 @@ export function auditDetail(cfg, c, m) {
   return { rows, pct: exp ? done / exp * 100 : null, exp, done };
 }
 export function scoreMonth(cfg, c, m) {
-  const a = auditDetail(cfg, c, m), man = cfg.manual?.[m] ?? null, v = { audit: man ?? a.pct, survival: c.surv[m] ?? null, hatch: c.hatch[m] ?? null, eff: c.eff[m] ?? null };
+  const a = auditDetail(cfg, c, m), wk = monthAudit(m), man = wk != null ? null : cfg.manual?.[m] ?? null, v = { audit: wk ?? man ?? a.pct, survival: c.surv[m] ?? null, hatch: c.hatch[m] ?? null, eff: c.eff[m] ?? null };
   const tg = Object.fromEntries(Object.keys(v).map(k => [k, targetFor(k, m)])), pct = Object.fromEntries(Object.keys(v).map(k => [k, v[k] == null ? null : v[k] / tg[k] * 100]));
   const st = Object.fromEntries(Object.keys(v).map(k => [k, stars(k, pct[k])]));
   const avail = Object.keys(v).filter(k => st[k] != null), wsum = avail.reduce((s, k) => s + WEIGHTS[k], 0), base = wsum ? avail.reduce((s, k) => s + WEIGHTS[k] * st[k], 0) / wsum : null;
   const mult = SAFETY.find(x => x[0] === (cfg.safety?.[m] || 'none'))[2], total = base == null ? null : base * mult;
-  return { v, pct, tg, st, total, base, mult, wsum, a, manual: man != null };
+  return { v, pct, tg, st, total, base, mult, wsum, a, manual: man != null, fromWeekly: wk != null };
 }
