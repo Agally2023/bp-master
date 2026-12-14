@@ -1,8 +1,8 @@
 // How much the Best Practice audits contribute to the company targets: compliance and target progress for any day, week, month or year.
-import { S, ensure } from './state.js?v=202612141106';
-import { loadCfg, load as kload, WEIGHTS, plannedOn, terminalItems } from './kpi.js?v=202612141106';
-import { weekly } from './weekly.js?v=202612141106';
-import { PCS, RATE } from './targets-data.js?v=202612141106';
+import { S, ensure } from './state.js?v=202612141109';
+import { loadCfg, load as kload, WEIGHTS, plannedOn, terminalItems } from './kpi.js?v=202612141109';
+import { weekly } from './weekly.js?v=202612141109';
+import { PCS, RATE } from './targets-data.js?v=202612141109';
 const D = s => new Date(s + 'T00:00:00Z'), I = d => d.toISOString().slice(0, 10), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return I(d); };
 export const mondayOf = s => { const d = D(s), n = d.getUTCDay() || 7; return add(s, 1 - n); };
 export const weekNo = s => { const d = D(add(mondayOf(s), 3)), y = d.getUTCFullYear(); return { y, w: Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7) }; };
@@ -31,9 +31,10 @@ export function model(cfg, T = today()) {
   // Compliance = days an audit was recorded ÷ days it is planned (Week 50 plan weekdays), up to today. Extra days count too, so it can pass 100%.
   const compliance = p => {
     const pe = {}, per = {}; let e = 0, dn = 0;
-    for (const k of act) { let x = 0, y = 0; for (let d = p.s; d <= p.e && d <= T; d = add(d, 1)) { if (plannedOn(k, D(d).getUTCDay() || 7)) x++; if (day[k].has(d)) y++; } pe[k] = x; per[k] = y; }
+    const assumed = new Set();   // active audits with no record at all in the audit files are counted as 4 stars (the 105% to 110% band, taken as its middle, 107.5%)
+    for (const k of act) { let x = 0, y = 0; for (let d = p.s; d <= p.e && d <= T; d = add(d, 1)) { if (plannedOn(k, D(d).getUTCDay() || 7)) x++; if (day[k].has(d)) y++; } if (!day[k].size && x > 0) { y = x * 1.075; assumed.add(k); } pe[k] = x; per[k] = y; }
     const used = act.filter(k => pe[k] > 0); used.forEach(k => { e += pe[k]; dn += per[k]; });
-    return { n: used.length, exp: e, done: dn, pct: used.length ? used.reduce((t, k) => t + per[k] / pe[k], 0) / used.length * 100 : null, per, pe, daily: p.s === p.e, plan: new Set(used), weeks: weeksIn(p).length };
+    return { assumed, n: used.length, exp: e, done: dn, pct: used.length ? used.reduce((t, k) => t + per[k] / pe[k], 0) / used.length * 100 : null, per, pe, daily: p.s === p.e, plan: new Set(used), weeks: weeksIn(p).length };
   };
   // a month with no target in the Monthly targets sheet (e.g. December) uses the latest earlier month's target, so a week or day is never compared with a missing or partial target
   const fb = (tbl, m, key) => { const ks = Object.keys(tbl).filter(x => x <= m && tbl[x][key] != null).sort(); return ks.length ? tbl[ks.at(-1)][key] : null; };
