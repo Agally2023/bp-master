@@ -1,7 +1,7 @@
 // Regression predictor UI: used by the Statistics tab (full card with drivers, model table and what-if) and the AQUALAB tab (2D trend and projection charts).
-import { h, clear, loader } from '../util.js?v=202612160356';
-import { lineChart } from '../charts.js?v=202612160356';
-import { load, project, OUTCOMES, SERIES, METHOD, fmtOf } from '../regress.js?v=202612160356';
+import { h, clear, loader } from '../util.js?v=202612161306';
+import { lineChart } from '../charts.js?v=202612161306';
+import { load, project, OUTCOMES, SERIES, METHOD, fmtOf } from '../regress.js?v=202612161306';
 
 const fp = p => p == null ? 'n/a' : p < 0.001 ? '<0.001' : p.toFixed(3);
 export function projChart(p, title) {

@@ -1,6 +1,6 @@
-import { download } from './util.js?v=202612160356';
-import { S } from './state.js?v=202612160356';
-import { periodWord } from './period.js?v=202612160356';
+import { download } from './util.js?v=202612161306';
+import { S } from './state.js?v=202612161306';
+import { periodWord } from './period.js?v=202612161306';
 // Dependency-free SVG charts in the Victory Farms palette.
 // Bars never use red (red is reserved for targets / non-compliance markers): their own palette, in order
 export const BARPAL = ['#0E812E', '#CB8306', '#00BDF0', '#3B6FD4', '#9B59D0', '#14A3A3'];
@@ -146,5 +146,31 @@ export function candleChart(o0) {
   const wrap = finish(c, o), lg = document.createElement('div'); lg.className = 'legend';
   [['#0E812E', 'Ended higher than it started'], ['#CB8306', 'Ended lower']].forEach(([col, t]) => { const sp = document.createElement('span'), sw = document.createElement('i'); sw.style.background = col; sp.append(sw, ' ' + t); lg.append(sp); });
   if (o.lowIsBad && o.target != null) { const sp = document.createElement('span'); sp.textContent = 'Red outline: lowest reading below target'; lg.append(sp); }
+  wrap.append(lg); return wrap;
+}
+
+// Violin chart: the shape of the readings in each group. groups: [{ vals: [...] }]. A smoothed density (Gaussian kernel) is mirrored around the group's centre line, scaled so the
+// widest point of every violin is the same width (the chart compares shapes; the reading count is printed under each label). Median dot and a bar for the middle half of the readings.
+// A group with fewer than `minN` readings is not drawn, because its shape would be invented.
+const quant = (a, q) => { const p = (a.length - 1) * q, i = Math.floor(p); return a[i] + (a[Math.min(a.length - 1, i + 1)] - a[i]) * (p - i); };
+export function violinChart(o0) {
+  const gs = o0.groups.map(g => ({ ...g, vals: [...g.vals].filter(v => Number.isFinite(v)).sort((a, b) => a - b) })), n = gs.length, minN = o0.minN || 8;
+  const all = [...gs.flatMap(g => g.vals), ...(o0.target != null ? [o0.target] : [])], L = Math.min(...all), H = Math.max(...all), pad = (H - L) * 0.1 || 1, st = (H - L) > 40 ? 10 : (H - L) > 15 ? 5 : (H - L) > 6 ? 2 : 1;
+  const o = norm({ ...o0, min: o0.min ?? Math.max(0, Math.floor((L - pad) / st) * st), series: [{ name: o0.name || 'value', values: [L, H] }], labels: o0.labels }), c = frame(o), { svg, m, iw, y, f } = c, x = i => m.l + (i + 0.5) * iw / n, hw = Math.min(iw / n * 0.44, 38);
+  o.labels.forEach((l, i) => { if ((n - 1 - i) % c.step === 0) { svg.append(el('text', { x: x(i), y: c.H - m.b + 15, 'text-anchor': 'middle', fill: '#444' }, l)); svg.append(el('text', { x: x(i), y: c.H - m.b + 27, 'text-anchor': 'middle', fill: '#777', 'font-size': 9 }, 'n = ' + gs[i].vals.length)); } });
+  gs.forEach((g, i) => {
+    const v = g.vals; if (v.length < minN) { svg.append(el('text', { x: x(i), y: y((c.lo + c.hi) / 2), 'text-anchor': 'middle', fill: '#888', 'font-size': 10 }, 'too few')); return; }
+    const sd = Math.sqrt(v.reduce((s, q) => s + (q - v.reduce((a, b) => a + b, 0) / v.length) ** 2, 0) / (v.length - 1)), iqr = quant(v, 0.75) - quant(v, 0.25), bw = Math.max(0.9 * Math.min(sd, iqr / 1.34 || sd) * Math.pow(v.length, -0.2), (H - L) / 60 || 0.1);
+    const a = Math.max(c.lo, v[0] - bw), b = Math.min(c.hi, v.at(-1) + bw), K = 48, ys = Array.from({ length: K }, (_, k) => a + (b - a) * k / (K - 1));
+    const d = ys.map(t => v.reduce((s, q) => s + Math.exp(-0.5 * ((t - q) / bw) ** 2), 0)), mx = Math.max(...d) || 1;
+    const right = ys.map((t, k) => `${k ? 'L' : 'M'}${(x(i) + d[k] / mx * hw).toFixed(1)},${y(t).toFixed(1)}`).join(''), left = ys.map((t, k) => `L${(x(i) - d[ys.length - 1 - k] / mx * hw).toFixed(1)},${y(ys[ys.length - 1 - k]).toFixed(1)}`).join('');
+    const q1 = quant(v, 0.25), md = quant(v, 0.5), q3 = quant(v, 0.75), low = o.lowIsBad && o.target != null && v[0] < o.target, col = PAL[(o.colorBy ? i : 0) % PAL.length];
+    const grp = el('g', {}); grp.append(el('path', { d: right + left + 'Z', fill: col, 'fill-opacity': 0.3, stroke: low ? '#D7263D' : col, 'stroke-width': low ? 1.8 : 1.2 }),
+      el('line', { x1: x(i), x2: x(i), y1: y(q3), y2: y(q1), stroke: '#222', 'stroke-width': 4, 'stroke-linecap': 'round' }), el('circle', { cx: x(i), cy: y(md), r: 3, fill: '#fff' }),
+      el('title', {}, `${o.labels[i]}: ${v.length} readings. Lowest ${f(v[0])}, middle half ${f(q1)} to ${f(q3)}, median ${f(md)}, highest ${f(v.at(-1))}`)); svg.append(grp);
+  });
+  const wrap = finish(c, o), lg = document.createElement('div'); lg.className = 'legend';
+  const sp = document.createElement('span'); sp.textContent = 'Width = how many readings sit at that value. White dot = median, black bar = middle half of the readings.'; lg.append(sp);
+  if (o.lowIsBad && o.target != null) { const s2 = document.createElement('span'); s2.textContent = 'Red outline: some readings below target'; lg.append(s2); }
   wrap.append(lg); return wrap;
 }
