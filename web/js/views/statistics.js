@@ -1,15 +1,16 @@
 // Statistics tab = a compact dashboard of the analyses (headline number, verdict, one line; tap a tile for its graph).
 // The full report format (objective, graph, table, editable Hypothesis comment, tick to include in the PowerPoint) is statSection(), shown on the Reports tab.
-import { h, clear, toast, loader } from '../util.js?v=202612151749';
-import { S, ensure, setWeek, currentWeek } from '../state.js?v=202612151749';
-import { db } from '../db.js?v=202612151749';
-import { card, kpi } from './common.js?v=202612151749';
-import { lineChart, barChart } from '../charts.js?v=202612151749';
-import { build } from '../statlist.js?v=202612151749';
-import * as T from '../stats.js?v=202612151749';
-import { METRICS, analyse } from '../forecast.js?v=202612151749';
-import { evidence } from '../evidence.js?v=202612151749';
-import { regressionCard } from './regcard.js?v=202612151749';
+import { h, clear, toast, loader } from '../util.js?v=202612160356';
+import { S, ensure, setWeek, currentWeek } from '../state.js?v=202612160356';
+import { db } from '../db.js?v=202612160356';
+import { card, kpi } from './common.js?v=202612160356';
+import { lineChart, barChart } from '../charts.js?v=202612160356';
+import { build } from '../statlist.js?v=202612160356';
+import * as T from '../stats.js?v=202612160356';
+import { METRICS, analyse } from '../forecast.js?v=202612160356';
+import { evidence } from '../evidence.js?v=202612160356';
+import { candleCard } from '../candles.js?v=202612160356';
+import { regressionCard } from './regcard.js?v=202612160356';
 
 export const STAT_KEYS = ['workstation_audits', 'parasitology_samples', 'ras_parasite_prevalence', 'ras_water_volume', 'stocking_audits', 'fry_transfers', 'fry_culling', 'egg_separation_ratings', 'egg_volumetric_jars', 'do_temp_drone', 'do_temp_mis_truck', 'egg_disinfection', 'egg_viability', 'day3_recounts', 'ibc_method_survival', 'biosecurity_audits', 'pond_flips', 'pond_prep_scoring', 'pond_feeding', 'hapa_wash_dispatch', 'bottom_rope_audits', 'hapa_exchanges', 'broodstock_density', 'hapa_cov_aerated', 'hapa_cov_unaerated', 'sr_efficiency', 'sex_reversal_feed', 'salt_bath', 'transfer_to_lake'];
 export const statKey = id => 'stat_' + id;
@@ -56,6 +57,7 @@ export async function render({ view, ctx }) {
       h('p', { class: 'muted small' }, 'Open the full comment, objective and graph of any analysis in step 4. Wording, editing and the choice of analyses for the PowerPoint are on the ', h('a', { href: '#/reports' }, 'Reports tab'), '.'))));
     body.append(sec('st-pred', regressionCard()));
     body.append(sec('st-fc', forecastCard()));
+    body.append(candleCard(['hatch', 'surv3', 'survT', 'do', 'temp'], 'Spread within each week: candlestick view'));
     if (!list.length) body.append(card('Not enough data yet', h('p', {}, 'No analysis has enough records for this period. Import or enter more data, then press Refresh.')));
     body.append(sec('st-all', h('div', { class: 'card' }, h('h2', {}, '4. All analyses'), h('p', { class: 'muted' }, 'Grouped by area. Tap a tile to open its comment and objective.'))));
     let grid = null, group = '';

@@ -1,8 +1,9 @@
 // MATLAB tab: interactive 3D surfaces and meshes (rotate, zoom, hover), each with objective, method with formulas, and results. A .m script reproduces each one in desktop MATLAB.
-import { h, clear, download as saveFile, loader } from '../util.js?v=202612151749';
-import { trendSection } from './regcard.js?v=202612151749';
-import { actionsSection } from './actions.js?v=202612151749';
-import { ANALYSES, byId, run, equation, matlabScript, business, PERIODS } from '../matlab3d.js?v=202612151749';
+import { h, clear, download as saveFile, loader } from '../util.js?v=202612160356';
+import { trendSection } from './regcard.js?v=202612160356';
+import { candleCard } from '../candles.js?v=202612160356';
+import { actionsSection } from './actions.js?v=202612160356';
+import { ANALYSES, byId, run, equation, matlabScript, business, PERIODS } from '../matlab3d.js?v=202612160356';
 
 let loading = null;
 const loadPlotly = () => window.Plotly ? Promise.resolve() : (loading ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/plotly-gl3d.min.js'; s.onload = ok; s.onerror = () => { loading = null; no(new Error('3D library could not be loaded')); }; document.head.append(s); }));
@@ -76,6 +77,7 @@ export async function render({ view }) {
     h('p', { class: 'muted small' }, 'Solid line: what happened. Dashed line: the projection. Dotted lines: the range the result is most likely to fall in. Reliability tells you how far to trust a projection: Good, Moderate or Low.')));
   view.append(sec('al-act', actionsSection()));
   view.append(sec('al-trend', trendSection()));
+  view.append(h('div', { id: 'al-candles', style: 'scroll-margin-top:70px' }, candleCard(['do', 'temp', 'hatch', 'surv3', 'survT'], 'Water quality and production by week: candlestick view')));
   view.append(sec('al-detail', h('div', { class: 'card' }, h('h2', {}, '3. Detailed analysis'),
     h('p', { class: 'muted' }, 'This section is for analysts and managers who want the detail. Each analysis shows the input, output, profitability, production, the decision, management and the projection, then the 3D surface and the statistics behind it. Enter your prices once and every KES figure updates.'),
     h('div', { class: 'row', style: 'gap:16px;flex-wrap:wrap' }, money('v', 'Value of one surviving fry (KES)', 'Selling or transfer value of one fry that survives'), money('c', 'Cost of one stocked fry (KES)', 'Cost of one fry put into a hapa or pond')), h('div', { class: 'mt' }, list))), body);

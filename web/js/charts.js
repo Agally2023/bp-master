@@ -1,6 +1,6 @@
-import { download } from './util.js?v=202612151749';
-import { S } from './state.js?v=202612151749';
-import { periodWord } from './period.js?v=202612151749';
+import { download } from './util.js?v=202612160356';
+import { S } from './state.js?v=202612160356';
+import { periodWord } from './period.js?v=202612160356';
 // Dependency-free SVG charts in the Victory Farms palette.
 // Bars never use red (red is reserved for targets / non-compliance markers): their own palette, in order
 export const BARPAL = ['#0E812E', '#CB8306', '#00BDF0', '#3B6FD4', '#9B59D0', '#14A3A3'];
@@ -127,4 +127,24 @@ function downloadPng(c, o0) {
     cv.toBlob(b => { const nm = (o.title || o.yTitle || 'graph').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60); download(`${nm || 'graph'}.png`, b); }, 'image/png');
   };
   img.onerror = () => { URL.revokeObjectURL(url); alert('Could not create the PNG for this graph.'); }; img.src = url;
+}
+
+// Candlestick chart. candles: [{ o, c, h, l, n }] (first reading, last reading, highest, lowest, number of readings); a gap is null.
+// Body green when the period ended higher than it started, gold when lower (red stays reserved for targets); a candle whose lowest reading is under `target`
+// (when lowIsBad) gets a red outline. A single reading is drawn as a short flat tick.
+export function candleChart(o0) {
+  const cs = o0.candles, hs = cs.map(c => c && c.h), ls = cs.map(c => c && c.l), n = cs.length;
+  const all = [...hs, ...ls, ...(o0.target != null ? [o0.target] : [])].filter(v => v != null), L = Math.min(...all), H = Math.max(...all), pad = (H - L) * 0.12 || 1;   // a candle chart is about the spread, so the scale does not start at zero
+  const o = norm({ ...o0, min: o0.min ?? Math.max(0, Math.floor((L - pad) / ((H - L) > 40 ? 10 : (H - L) > 15 ? 5 : (H - L) > 6 ? 2 : 1)) * ((H - L) > 40 ? 10 : (H - L) > 15 ? 5 : (H - L) > 6 ? 2 : 1)), series: [{ name: o0.name || 'value', values: [...hs, ...ls] }], labels: o0.labels }), c = frame(o), { svg, m, iw, y, f } = c, x = i => m.l + (i + 0.5) * iw / n, bw = Math.max(4, Math.min(22, iw / n * 0.55));
+  o.labels.forEach((l, i) => { if ((n - 1 - i) % c.step === 0) svg.append(el('text', { x: x(i), y: c.H - m.b + 15, 'text-anchor': 'middle', fill: '#444' }, l)); });
+  cs.forEach((k, i) => {
+    if (!k) return; const up = k.c >= k.o, col = up ? '#0E812E' : '#CB8306', low = o.lowIsBad && o.target != null && k.l < o.target, g = el('g', {});
+    g.append(el('line', { x1: x(i), x2: x(i), y1: y(k.h), y2: y(k.l), stroke: col, 'stroke-width': 1.6 }),
+      el('rect', { x: x(i) - bw / 2, y: Math.min(y(k.o), y(k.c)), width: bw, height: Math.max(2, Math.abs(y(k.o) - y(k.c))), fill: col, 'fill-opacity': up ? 0.85 : 0.9, stroke: low ? '#D7263D' : col, 'stroke-width': low ? 2 : 1 }),
+      el('title', {}, `${o.labels[i]}: first ${f(k.o)}, last ${f(k.c)}, highest ${f(k.h)}, lowest ${f(k.l)} (${k.n} reading${k.n === 1 ? '' : 's'})`)); svg.append(g);
+  });
+  const wrap = finish(c, o), lg = document.createElement('div'); lg.className = 'legend';
+  [['#0E812E', 'Ended higher than it started'], ['#CB8306', 'Ended lower']].forEach(([col, t]) => { const sp = document.createElement('span'), sw = document.createElement('i'); sw.style.background = col; sp.append(sw, ' ' + t); lg.append(sp); });
+  if (o.lowIsBad && o.target != null) { const sp = document.createElement('span'); sp.textContent = 'Red outline: lowest reading below target'; lg.append(sp); }
+  wrap.append(lg); return wrap;
 }
