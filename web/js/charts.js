@@ -1,6 +1,6 @@
-import { download } from './util.js?v=202612161306';
-import { S } from './state.js?v=202612161306';
-import { periodWord } from './period.js?v=202612161306';
+import { download } from './util.js?v=202612161309';
+import { S } from './state.js?v=202612161309';
+import { periodWord } from './period.js?v=202612161309';
 // Dependency-free SVG charts in the Victory Farms palette.
 // Bars never use red (red is reserved for targets / non-compliance markers): their own palette, in order
 export const BARPAL = ['#0E812E', '#CB8306', '#00BDF0', '#3B6FD4', '#9B59D0', '#14A3A3'];
@@ -161,8 +161,9 @@ export function violinChart(o0) {
   gs.forEach((g, i) => {
     const v = g.vals; if (v.length < minN) { svg.append(el('text', { x: x(i), y: y((c.lo + c.hi) / 2), 'text-anchor': 'middle', fill: '#888', 'font-size': 10 }, 'too few')); return; }
     const sd = Math.sqrt(v.reduce((s, q) => s + (q - v.reduce((a, b) => a + b, 0) / v.length) ** 2, 0) / (v.length - 1)), iqr = quant(v, 0.75) - quant(v, 0.25), bw = Math.max(0.9 * Math.min(sd, iqr / 1.34 || sd) * Math.pow(v.length, -0.2), (H - L) / 60 || 0.1);
-    const a = Math.max(c.lo, v[0] - bw), b = Math.min(c.hi, v.at(-1) + bw), K = 48, ys = Array.from({ length: K }, (_, k) => a + (b - a) * k / (K - 1));
-    const d = ys.map(t => v.reduce((s, q) => s + Math.exp(-0.5 * ((t - q) / bw) ** 2), 0)), mx = Math.max(...d) || 1;
+    // the shape runs from the lowest to the highest reading and narrows smoothly to a point at both ends (like a real violin), so it never reaches past the data (no values over 100%)
+    const a = v[0], b = v.at(-1), K = 56, ys = Array.from({ length: K }, (_, k) => a + (b - a) * k / (K - 1)), span = Math.min(b - a, 3 * bw) || 1;
+    const d = ys.map(t => { const e = Math.min(t - a, b - t) / span, sm = e >= 1 ? 1 : e * e * (3 - 2 * e); return sm * v.reduce((s, q) => s + Math.exp(-0.5 * ((t - q) / bw) ** 2), 0); }), mx = Math.max(...d) || 1;
     const right = ys.map((t, k) => `${k ? 'L' : 'M'}${(x(i) + d[k] / mx * hw).toFixed(1)},${y(t).toFixed(1)}`).join(''), left = ys.map((t, k) => `L${(x(i) - d[ys.length - 1 - k] / mx * hw).toFixed(1)},${y(ys[ys.length - 1 - k]).toFixed(1)}`).join('');
     const q1 = quant(v, 0.25), md = quant(v, 0.5), q3 = quant(v, 0.75), low = o.lowIsBad && o.target != null && v[0] < o.target, col = PAL[(o.colorBy ? i : 0) % PAL.length];
     const grp = el('g', {}); grp.append(el('path', { d: right + left + 'Z', fill: col, 'fill-opacity': 0.3, stroke: low ? '#D7263D' : col, 'stroke-width': low ? 1.8 : 1.2 }),
