@@ -3,10 +3,10 @@
 // direction; a driver whose fitted sign contradicts biology is dropped, and the rest are pruned by leave-one-out error (cross-validation).
 // The method actually used for a projection (drivers, time trend, or the plain average) is the one with the smallest leave-one-out error,
 // so a weak model is never presented as a good one. Projection bands are 80% prediction intervals.
-import { S, ensure } from './state.js?v=202612161309';
-import { weekly } from './weekly.js?v=202612161309';
-import { METRICS, holt } from './forecast.js?v=202612161309';
-import { tP, tInv, fP } from './stats.js?v=202612161309';
+import { S, ensure } from './state.js?v=202612161800';
+import { weekly } from './weekly.js?v=202612161800';
+import { METRICS, holt } from './forecast.js?v=202612161800';
+import { tP, tInv, fP } from './stats.js?v=202612161800';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -56,11 +56,13 @@ const corr = (a, b) => { const ma = mean(a), mb = mean(b); let sab = 0, saa = 0,
 // ---- weekly series, all keyed by the running week index
 const wk = (rows, f, agg = 'mean') => { const m = new Map(); for (const r of rows || []) { const v = f(r); if (v == null || !r.iso_year || !r.iso_week) continue; const k = idxOf(r.iso_year, r.iso_week); (m.get(k) || m.set(k, []).get(k)).push(v); } return new Map([...m].map(([k, a]) => [k, agg === 'sum' ? a.reduce((s, x) => s + x, 0) : mean(a)])); };
 const fromMetric = (id, tf = x => x) => () => { const m = METRICS.find(x => x.id === id); return new Map(m.get(S.data[m.table] || []).map(o => [idxOf(o.y, o.w), tf(o.v)])); };
+// terminal survival = transfers to the lake and salt-bath hapas together (the weekly mean of both, weighted by the number of records), as in the KPIs
+const terminal = () => { const m = new Map(); for (const id of ['lake', 'term']) { const me = METRICS.find(x => x.id === id); for (const o of me.get(S.data[me.table] || [])) { const k = idxOf(o.y, o.w), a = m.get(k) || [0, 0]; a[0] += o.v * o.n; a[1] += o.n; m.set(k, a); } } return new Map([...m].map(([k, a]) => [k, a[0] / a[1]])); };
 const fromWeekly = f => () => new Map(weekly().filter(r => r[f] != null).map(r => [idxOfEnd(r.end), r[f]]));
 const targetOf = f => { const r = weekly().filter(x => x[f] != null).at(-1); return r ? r[f] : null; };
 const para = () => { const a = new Map(), b = new Map(); for (const r of S.data.parasitology_samples || []) { const i = num(r.infected_samples), s = num(r.samples_collected); if (i == null || !(s > 0) || !r.iso_year || !r.iso_week) continue; const k = idxOf(r.iso_year, r.iso_week); a.set(k, (a.get(k) || 0) + i); b.set(k, (b.get(k) || 0) + s); } return new Map([...b].map(([k, s]) => [k, a.get(k) / s])); };
 const ws = () => wk(S.data.workstation_audits, r => num(r.score));
-export const TABLES = ['weekly_report', 'day3_recounts', 'transfer_to_lake', 'hapa_exchanges', 'stocking_audits', 'workstation_audits', 'parasitology_samples', 'egg_volumetric_jars', 'fry_transfers'];
+export const TABLES = ['weekly_report', 'day3_recounts', 'transfer_to_lake', 'salt_bath', 'hapa_exchanges', 'stocking_audits', 'workstation_audits', 'parasitology_samples', 'egg_volumetric_jars', 'fry_transfers'];
 
 // Hapa exchange (nursery or broodstock) is deliberately NOT a driver of fingerling survival: broodstock exchange does not touch it, and nursery exchange
 // compliance has stayed at 96-100% with no significant effect on survival.
@@ -68,7 +70,7 @@ export const TABLES = ['weekly_report', 'day3_recounts', 'transfer_to_lake', 'ha
 export const SERIES = {
   hatch: { label: 'Hatch rate', unit: '%', pct: true, get: fromWeekly('hatch'), target: 'hatchT' },
   d3: { label: 'Day-3 survival', unit: '%', pct: true, get: fromMetric('d3') },
-  term: { label: 'Terminal survival (22-day)', unit: '%', pct: true, get: fromMetric('lake') },
+  term: { label: 'Terminal survival (22-day)', unit: '%', pct: true, get: terminal },
   surv: { label: 'Fingerling survival (weekly report)', unit: '%', pct: true, get: fromWeekly('surv'), target: 'survT' },
   pond: { label: 'Stocked to ponds', unit: 'pcs', get: fromWeekly('pond'), target: 'pondT' },
   lake: { label: 'Stocked to lake', unit: 'pcs', get: fromWeekly('lake'), target: 'lakeT' },

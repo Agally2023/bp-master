@@ -1,23 +1,32 @@
 // Forecasting and process control on weekly KPIs: Holt linear-trend forecast with an 80% band, OLS trend (slope, R², t-test),
 // individuals control chart (centre ± 3σ from the average moving range) and the two standard alarm rules (point beyond 3σ, run of 8 on one side).
-import { S, ensure } from './state.js?v=202612161309';
+import { S, ensure } from './state.js?v=202612161800';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
 const sd = a => a.length < 2 ? 0 : Math.sqrt(a.reduce((s, x) => s + (x - mean(a)) ** 2, 0) / (a.length - 1));
 const isoKey = (y, w) => y * 100 + w;
 
 // weekly series: key = ISO year*100+week. agg: 'mean' | 'sum'
+// A record keeps its ISO year and week when it has them; a record without (older files, rows saved before the week columns existed) gets them from its own date.
+const DATES = ['recount_date', 'date_stocked_to_lake', 'transfer_date', 'date', 'stocking_date', 'date_stocked'];
+function isoOf(r) {
+  if (r.iso_year && r.iso_week) return [r.iso_year, r.iso_week];
+  for (const f of DATES) { const t = Date.parse(String(r[f] || '').slice(0, 10)); if (Number.isFinite(t)) { const d = new Date(t), dow = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - dow + 3); const y = d.getUTCFullYear(); return [y, Math.floor((d - Date.UTC(y, 0, 1)) / 864e5 / 7) + 1]; } }
+  return null;
+}
+// survival as a fraction: the stored value, or pieces counted over pieces put in when the stored value is blank
+const ratio = (a, b) => { const x = num(a), y = num(b); return x != null && y != null && x > 0 && y > 0 ? x / y : null; };
 function weekly(rows, f, agg = 'mean') {
   const m = new Map();
-  for (const r of rows || []) { const v = f(r); if (v == null || !r.iso_year || !r.iso_week) continue; const k = isoKey(r.iso_year, r.iso_week); (m.get(k) || m.set(k, []).get(k)).push(v); }
+  for (const r of rows || []) { const v = f(r), iw = isoOf(r); if (v == null || !iw) continue; const k = isoKey(iw[0], iw[1]); (m.get(k) || m.set(k, []).get(k)).push(v); }
   return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([k, a]) => ({ k, y: Math.floor(k / 100), w: k % 100, v: agg === 'sum' ? a.reduce((s, x) => s + x, 0) : mean(a), n: a.length }));
 }
 export const METRICS = [
-  { id: 'd3', label: 'Day-3 survival', table: 'day3_recounts', pct: true, good: 'high', get: rows => weekly(rows, r => { const v = num(r.survival); return v != null && v > 0 && v < 1.5 ? v : null; }) },
+  { id: 'd3', label: 'Day-3 survival', table: 'day3_recounts', pct: true, good: 'high', get: rows => weekly(rows, r => { const v = num(r.survival) ?? ratio(r.recount_pcs, r.in_fish_no); return v != null && v > 0 && v < 1.5 ? v : null; }) },
   { id: 'washed', label: 'Hapas washed per week', table: 'hapa_wash_dispatch', good: 'high', get: rows => weekly(rows, r => num(r.washed), 'sum') },
   { id: 'dispatched', label: 'Hapas dispatched per week', table: 'hapa_wash_dispatch', good: 'high', get: rows => weekly(rows, r => num(r.dispatched), 'sum') },
   { id: 'cost', label: 'Wash cost per week (KES)', table: 'hapa_wash_dispatch', good: 'low', get: rows => weekly(rows, r => num(r.cost), 'sum') },
-  { id: 'lake', label: 'Terminal survival: transfer to lake', table: 'transfer_to_lake', pct: true, good: 'high', get: rows => weekly(rows, r => { const v = num(r.survival); return v != null && v > 0 && v <= 1.5 ? v : null; }) },
+  { id: 'lake', label: 'Terminal survival: transfer to lake', table: 'transfer_to_lake', pct: true, good: 'high', get: rows => weekly(rows, r => { const v = num(r.survival) ?? ratio(r.pcs_to_lake, r.pcs_stocked); return v != null && v > 0 && v <= 1.5 ? v : null; }) },
   { id: 'term', label: 'Terminal survival: salt-bath hapas', table: 'salt_bath', pct: true, good: 'high', get: rows => weekly(rows, r => { const v = num(r.terminal_survival); return v != null && v > 0 && v <= 1.5 ? v : null; }) },
   { id: 'gpd', label: 'Growth per day in nursery (g/day)', table: 'transfer_to_lake', good: 'high', get: rows => weekly(rows, r => num(r.gpd)) },
   { id: 'pm', label: 'Sex reversal: % males', table: 'sr_efficiency', pct: true, good: 'high', get: rows => weekly(rows, r => num(r.pct_males)) },
