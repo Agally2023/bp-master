@@ -4,12 +4,20 @@ export const isDemo = () => !CFG.SUPABASE_URL;
 const uuid = () => crypto.randomUUID();
 const P = 'bpm_', BUCKET = 'bpm-report-images';   // all BP Master tables/buckets are prefixed (the Supabase project is shared with another app)
 
+// short, readable device label from the browser's user agent, for the sign-in log
+export function deviceLabel(ua = (typeof navigator !== 'undefined' ? navigator.userAgent : '')) {
+  const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Mac OS X/i.test(ua) ? 'Mac' : /CrOS/i.test(ua) ? 'ChromeOS' : /Linux/i.test(ua) ? 'Linux' : 'Unknown device';
+  const br = /Electron/i.test(ua) ? 'Desktop app' : /; wv\)|BPMasterApp/i.test(ua) ? 'Android app' : /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  return br + ' on ' + os;
+}
 class DemoDB {
   constructor() { this.mode = 'demo'; this.t = {}; this.user = null; this.batchesL = []; this.reports = []; this.users = [{ id: 'demo', email: 'admin@demo.local', full_name: 'Demo admin', role: 'admin', active: true, status: 'active', requested_at: '2026-11-01T08:00:00Z' }, { id: 'u2', email: 'auditor.one@example.com', full_name: 'Auditor One', role: 'auditor', active: false, status: 'pending', requested_at: '2026-11-18T09:30:00Z' }, { id: 'u3', email: 'auditor.two@example.com', full_name: 'Auditor Two', role: 'auditor', active: true, status: 'active', requested_at: '2026-11-05T10:00:00Z' }]; this.sections = []; this.images = []; this.auditL = []; }
   async init() {
     try { const r = await fetch('demo-data.json', { cache: 'no-store' }); if (r.ok) this.t = await r.json(); } catch { /* no seed file */ }
   }
-  async signIn(email) { this.user = { id: 'demo', email: email || 'admin@demo.local', name: 'Demo admin', role: 'admin' }; return { user: this.user }; }
+  async signIn(email) { this.user = { id: 'demo', email: email || 'admin@demo.local', name: 'Demo admin', role: 'admin' }; await this.logEvent('sign_in'); return { user: this.user }; }
+  async logEvent(event) { (this.t.login_log ||= []).unshift({ id: Date.now(), at: new Date().toISOString(), user_id: 'demo', email: this.user?.email, full_name: this.user?.name, role: this.user?.role, event, device: deviceLabel() }); }
+  async loginLog(sinceIso) { return (this.t.login_log || []).filter(r => r.at >= sinceIso); }
   async signUp(name, email) { return { created: true, needsConfirm: false }; }
   async requestPasswordReset() { }
   takeRecovery() { return null; }
@@ -22,7 +30,7 @@ class DemoDB {
     Object.assign(u, patch); return { ...u };
   }
   async removeUser(id) { if (id === this.user?.id) throw new Error('You cannot change your own access'); this.users = this.users.filter(x => x.id !== id); }
-  async signOut() { this.user = null; }
+  async signOut(event) { if (event && this.user) await this.logEvent(event); this.user = null; }
   async load(table, filter = '', cols = '*') { const m = /iso_year=gte\.(\d+)/.exec(filter); const rows = (this.t[table] || []).slice(); return m ? rows.filter(r => r.iso_year == null || r.iso_year >= +m[1]) : rows; }
   async recent(table, df, n = 100) { const all = (this.t[table] || []).slice().sort((a, b) => String(b[df] || '').localeCompare(String(a[df] || ''))); return { rows: all.slice(0, n), total: all.length }; }
   async insert(table, rows, o = {}) {
@@ -113,7 +121,7 @@ class SupabaseDB {
   async resume() {
     let o = null; try { o = JSON.parse(sessionStorage.getItem('bpm_resume') || 'null'); sessionStorage.removeItem('bpm_resume'); } catch { }
     if (!o || !o.rt || Date.now() - o.t > 180000) return false;
-    try { this.refresh_token = o.rt; await this._refresh(); await this._finishSignIn(); return !!this.user; } catch { this.tok = this.refresh_token = this.user = null; return false; }
+    try { this.refresh_token = o.rt; this._resumed = true; await this._refresh(); await this._finishSignIn(); return !!this.user; } catch { this.tok = this.refresh_token = this.user = null; return false; }
   }
   async _finishSignIn() {
     const me = this.authUser && this.authUser.id ? this.authUser : await (await this._f('/auth/v1/user')).json();   // the token response already carries the user
@@ -124,8 +132,11 @@ class SupabaseDB {
       await this.signOut(); throw new Error('Request sent. An administrator must approve your account before you can use BP Master. You will be able to sign in once approved.');
     }
     if (!p.active) { const st = p.status; await this.signOut(); throw new Error(st === 'disabled' ? 'This account has been disabled. Contact the administrator.' : 'Your account is still waiting for administrator approval.'); }
-    this.user = { id: me.id, email: me.email, name: p.full_name, role: p.role }; return { user: this.user };
+    this.user = { id: me.id, email: me.email, name: p.full_name, role: p.role }; this.logEvent(this._resumed ? 'session_resumed' : 'sign_in'); this._resumed = false; return { user: this.user };
   }
+  // sign-in activity log: best effort, never blocks or breaks signing in
+  async logEvent(event) { try { const u = this.user; await this._f(`/rest/v1/${P}login_log`, { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: u.id, email: u.email, full_name: u.name, role: u.role, event, device: deviceLabel(), user_agent: String(navigator.userAgent || '').slice(0, 300) }) }); } catch { } }
+  async loginLog(sinceIso) { return await (await this._f(`/rest/v1/${P}login_log?select=*&at=gte.${encodeURIComponent(sinceIso)}&order=at.desc&limit=1000`)).json(); }
   // ---- forgot password: Supabase emails a link that returns here as #access_token=...&type=recovery ----
   async requestPasswordReset(email) {
     const back = encodeURIComponent(location.origin + location.pathname);
@@ -149,7 +160,7 @@ class SupabaseDB {
   async listUsers() { return this.load('profiles', '&order=requested_at.desc'); }
   async updateUser(id, patch) { const r = await this._f(`/rest/v1/${P}profiles?id=eq.${id}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(patch) }); const j = await r.json(); if (!j.length) throw new Error('Not allowed'); return j[0]; }
   async removeUser(id) { const r = await this._f(`/rest/v1/${P}profiles?id=eq.${id}`, { method: 'DELETE', headers: { Prefer: 'return=representation' } }); if (!(await r.json()).length) throw new Error('Not allowed'); }
-  async signOut() { try { if (this.tok) await this._f('/auth/v1/logout', { method: 'POST', noRefresh: true }); } catch { } this.tok = this.refresh_token = this.user = null; }
+  async signOut(event) { try { if (event && this.user) await this.logEvent(event); } catch { } try { if (this.tok) await this._f('/auth/v1/logout', { method: 'POST', noRefresh: true }); } catch { } this.tok = this.refresh_token = this.user = null; }
   async load(table, filter = '', cols = '*') {
     // First page also returns the total (Content-Range); the remaining pages are then fetched in parallel instead of one after another.
     const PG = 1000, url = `/rest/v1/${P}${table}?select=${cols}${filter}`;

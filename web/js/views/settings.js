@@ -1,5 +1,6 @@
-import { h, clear, toast } from '../util.js?v=202612161800';
-import { db } from '../db.js?v=202612161800';
+import { h, clear, toast } from '../util.js?v=202612170357';
+import { db } from '../db.js?v=202612170357';
+import { loginLogCard } from './loginlog.js?v=202612170357';
 
 const P = () => window.bpmPrefs;
 const CFG = window.BPM_CONFIG || {};
@@ -78,5 +79,5 @@ export async function render({ view }) {
   }
   const wrap = h('div', { class: 'set-grid' }); view.append(wrap);
   const render2 = () => { clear(view); render({ view }); };
-  wrap.append(appearance, session, account, ...(pqcCard ? [pqcCard] : []), links, sync, about);
+  wrap.append(appearance, session, account, ...(db.user?.role === 'admin' ? [loginLogCard()] : []), ...(pqcCard ? [pqcCard] : []), links, sync, about);
 }
