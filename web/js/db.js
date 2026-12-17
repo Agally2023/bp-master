@@ -99,7 +99,7 @@ class SupabaseDB {
   _set(j) { this.tok = j.access_token; this.refresh_token = j.refresh_token; this.exp = Date.now() + (j.expires_in || 3600) * 1000; if (j.user) this.authUser = j.user; }
   async _refresh() { const r = await this._f('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: this.refresh_token }), noRefresh: true }); this._set(await r.json()); }
   async signIn(email, password) {
-    const r = await this._f('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }), noRefresh: true });
+    let r; try { r = await this._f('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }), noRefresh: true }); } catch (e) { this._logFail(email, /invalid login/i.test(e.message) ? 'Wrong email or password' : e.message); throw e; }
     this._set(await r.json());
     if (!(window.BPM_CONFIG || {}).MFA_REQUIRED) return await this._finishSignIn();   // two-step verification switched off
     const factors = (this.authUser.factors || []).filter(f => f.factor_type === 'totp' && f.status === 'verified');
@@ -112,7 +112,7 @@ class SupabaseDB {
   }
   async verifyMfa(factorId, code) {
     const c = await (await this._f(`/auth/v1/factors/${factorId}/challenge`, { method: 'POST', body: '{}' })).json();
-    const v = await this._f(`/auth/v1/factors/${factorId}/verify`, { method: 'POST', body: JSON.stringify({ challenge_id: c.id, code }) });
+    let v; try { v = await this._f(`/auth/v1/factors/${factorId}/verify`, { method: 'POST', body: JSON.stringify({ challenge_id: c.id, code }) }); } catch (e) { this._logFail(this.authUser?.email, 'Wrong two-step code'); throw e; }
     this._set(await v.json());
     return await this._finishSignIn();
   }
@@ -131,11 +131,13 @@ class SupabaseDB {
       await this._f(`/rest/v1/rpc/bpm_request_access`, { method: 'POST', body: JSON.stringify({ p_name: name }) });
       await this.signOut(); throw new Error('Request sent. An administrator must approve your account before you can use BP Master. You will be able to sign in once approved.');
     }
-    if (!p.active) { const st = p.status; await this.signOut(); throw new Error(st === 'disabled' ? 'This account has been disabled. Contact the administrator.' : 'Your account is still waiting for administrator approval.'); }
+    if (!p.active) { const st = p.status; this._logFail(me.email, st === 'disabled' ? 'Disabled account tried to sign in' : 'Signed in before administrator approval'); await this.signOut(); throw new Error(st === 'disabled' ? 'This account has been disabled. Contact the administrator.' : 'Your account is still waiting for administrator approval.'); }
     this.user = { id: me.id, email: me.email, name: p.full_name, role: p.role }; this.logEvent(this._resumed ? 'session_resumed' : 'sign_in'); this._resumed = false; return { user: this.user };
   }
   // sign-in activity log: best effort, never blocks or breaks signing in
   async logEvent(event) { try { const u = this.user; await this._f(`/rest/v1/${P}login_log`, { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ user_id: u.id, email: u.email, full_name: u.name, role: u.role, event, device: deviceLabel(), user_agent: String(navigator.userAgent || '').slice(0, 300) }) }); } catch { } }
+  // a failed attempt: the person is not signed in, so the server function records it together with the address the request came from
+  _logFail(email, detail) { if (/^could not reach/i.test(String(detail))) return; this._f('/rest/v1/rpc/bpm_log_failed_login', { method: 'POST', noRefresh: true, body: JSON.stringify({ p_email: email || '', p_detail: String(detail || '').slice(0, 200), p_device: deviceLabel(), p_ua: String(navigator.userAgent || '').slice(0, 300) }) }).catch(() => { }); }
   async loginLog(sinceIso) { return await (await this._f(`/rest/v1/${P}login_log?select=*&at=gte.${encodeURIComponent(sinceIso)}&order=at.desc&limit=1000`)).json(); }
   // ---- forgot password: Supabase emails a link that returns here as #access_token=...&type=recovery ----
   async requestPasswordReset(email) {
