@@ -548,3 +548,8 @@ dialog input[type=date]{min-width:150px}
 dialog input[type=date]::-webkit-calendar-picker-indicator{opacity:.9;cursor:pointer}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) dialog input[type=date]{color-scheme:dark}:root:not([data-theme=light]) dialog input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}}
 :root[data-theme=dark] dialog input[type=date]{color-scheme:dark}:root[data-theme=dark] dialog input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}
+/* friendly dashboard header and install button */
+.greet{margin:0 0 16px}.greet h2{font-size:28px;color:var(--vf-green-dk);letter-spacing:-.01em}.greet p{margin:4px 0 0;color:var(--ink-2);font-size:15px}
+.install-btn{width:100%;margin-bottom:8px;background:var(--vf-green);color:#fff;border-color:var(--vf-green)}
+:root[data-theme=amoled] .greet h2{color:#7be59d}
+@media (max-width:700px){.greet h2{font-size:22px}}
