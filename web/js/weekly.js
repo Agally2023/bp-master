@@ -1,7 +1,7 @@
 // Weekly report data (hatch rate, egg efficiency, eggs, pieces stocked to ponds and to the lake) with their targets.
 // Source: the weekly_report table (Data Entry > Weekly Production Report, or an import of the "Weekly report data, PPT" sheet). Until it has rows the built-in copy of weeks 34 to 48 is used.
-import { S } from './state.js?v=202612181253';
-import { WEEKLY } from './weekly-data.js?v=202612181253';
+import { S } from './state.js?v=202612181258';
+import { WEEKLY } from './weekly-data.js?v=202612181258';
 const n = v => v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
 // Compliance rates that come with the weekly files (VF KPI Pull): incubation workstation RAS1 and RAS2, sex ratio, density, PNS and BS. Audit compliance for a week is the
 // average of the rates the week has, as a percentage (100% = full compliance); a week with none has comp = null.

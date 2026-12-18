@@ -15,10 +15,19 @@ function countUp(el, delay) {
   requestAnimationFrame(tick);
 }
 
+// Each chart animates once, at the moment it comes into the reader's view (at once if it is already on screen)
+const seen = typeof IntersectionObserver === 'function' ? new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { seen.unobserve(e.target); animateSvg(e.target, 0, 0); } }, { threshold: 0.2 }) : null;
 function charts(root, base) {
   let i = 0;
   for (const svg of root.querySelectorAll('.chartbox svg')) {
-    const W = svg.viewBox?.baseVal?.width || svg.clientWidth || 300, d0 = base + 250 + (i++ % 6) * 90;
+    if (svg._an) continue; svg._an = 1;
+    const r = svg.getBoundingClientRect(), n = i++;
+    if (!seen || (r.top < innerHeight * 0.9 && r.bottom > 0)) animateSvg(svg, base, n); else seen.observe(svg);
+  }
+}
+function animateSvg(svg, base, i) {
+  {
+    const W = svg.viewBox?.baseVal?.width || svg.clientWidth || 300, d0 = base + 250 + (i % 6) * 90;
     for (const p of svg.querySelectorAll('path')) {
       if (p.getAttribute('fill') !== 'none') { run(p, [{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: d0 + 500 }); continue; }
       let len = 0; try { len = p.getTotalLength(); } catch { }
@@ -62,3 +71,8 @@ document.addEventListener('bpm:redrawn', e => {
   v.querySelectorAll('.kpi').forEach((k, i) => { const d = i * 50; run(k, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 450, delay: d }); const n = k.querySelector('.v'); if (n) countUp(n, d + 80); });
   charts(v, 0);
 });
+
+// Any page: animate its charts as they scroll into view (also after a redraw)
+{ let t = 0; const go = () => { t = 0; const v = document.getElementById('view'); if (v && !reduce()) charts(v, 0); };
+  const start = () => { const v = document.getElementById('view'); if (!v) return setTimeout(start, 300); new MutationObserver(() => { if (!t) t = setTimeout(go, 150); }).observe(v, { childList: true, subtree: true }); };
+  start(); }
