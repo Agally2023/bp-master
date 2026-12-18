@@ -57,8 +57,8 @@ document.addEventListener('bpm:view-ready', () => {
 });
 
 // Changing the week, day, month or year redraws the figures: count them up again (no menu or page-entry effects)
-document.addEventListener('bpm:redrawn', () => {
-  const v = document.getElementById('view'); if (!v || !v.querySelector('.kpi') || reduce()) return;
+document.addEventListener('bpm:redrawn', e => {
+  const v = e.detail?.root || document.getElementById('view'); if (!v || !v.querySelector('.kpi') || reduce()) return;
   v.querySelectorAll('.kpi').forEach((k, i) => { const d = i * 50; run(k, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 450, delay: d }); const n = k.querySelector('.v'); if (n) countUp(n, d + 80); });
   charts(v, 0);
 });

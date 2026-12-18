@@ -1,12 +1,12 @@
 // Contribution tab: how much the weekly Best Practice audits add to the company targets, for a day, week, month or year.
-import { h, clear, loader } from '../util.js?v=202612181247';
-import { barChart } from '../charts.js?v=202612181247';
-import { weekly } from '../weekly.js?v=202612181247';
-import { WEIGHTS, AUDITS, stars, loadCfg, saveCfg, monthAudit } from '../kpi.js?v=202612181247';
-import { S } from '../state.js?v=202612181247';
-import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612181247';
-import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612181247';
-import { SOPS } from '../sops-data.js?v=202612181247';
+import { h, clear, loader } from '../util.js?v=202612181253';
+import { barChart } from '../charts.js?v=202612181253';
+import { weekly } from '../weekly.js?v=202612181253';
+import { WEIGHTS, AUDITS, stars, loadCfg, saveCfg, monthAudit } from '../kpi.js?v=202612181253';
+import { S } from '../state.js?v=202612181253';
+import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612181253';
+import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612181253';
+import { SOPS } from '../sops-data.js?v=202612181253';
 const N = v => v == null ? '–' : Math.round(v).toLocaleString('en-GB'), P = (v, d = 0) => v == null ? '–' : v.toFixed(d) + '%';
 // Audits that have no SOP in the SOPs list yet but are on the weekly plan: the target each one protects (set from what the audit checks; edit here if the team sees it differently).
 const EXTRA = { workstation_audits: ['hatch'], bottom_rope_audits: ['eggs', 'pond'], hapa_exchanges: ['eggs'], hapa_cov_unaerated: ['eggs'], hapa_cov_aerated: ['eggs'], hapa_stocked: ['eggs'], salt_bath: ['lake', 'nursery'], pond_feeding: ['nursery', 'lake'], egg_separation_ratings: ['hatch'], egg_volumetric_jars: ['hatch', 'eggs'], day3_recounts: ['pond', 'nursery'], hapa_wash_dispatch: ['eggs'], dirty_hapas: ['hatch'] };
@@ -29,7 +29,7 @@ export async function render({ view }) {
     h('div', { class: 'chips', style: 'margin-top:8px' }, ...AUDITS.map(([k, , pl]) => { const lab = (S.reg?.modules || []).find(x => x.key === k)?.label || k, days = pl.length === 7 ? 'daily' : pl.length ? pl.length + ' d/wk' : 'not planned';
       const cb = h('input', { type: 'checkbox', checked: !!cfg.active[k], onchange: () => { cfg.active[k] = cb.checked; saveCfg(cfg); draw(); } }); return h('label', { class: 'chip', style: 'cursor:pointer;display:inline-flex;gap:6px;align-items:center' }, cb, lab, h('span', { class: 'muted small' }, days)); })),
     h('p', { class: 'muted small' }, 'Planned days come from the Aqua Best Practice weekly activity plan (Week 50). The same list drives the KPIs tab.'));
-  const draw = async () => {
+  const draw0 = async () => {
     clear(body); body.append(loader('Calculating'));
     try { await loadAll(cfg); } catch (e) { clear(body); body.append(h('p', { class: 'muted' }, 'Could not load the data: ' + e.message)); return; }
     const M = model(cfg, T), ps = periods(mode, T); idx = idx == null || idx >= ps.length ? (mode === 'week' ? ps.length - 2 : ps.length - 1) : idx; const p = ps[idx];
@@ -109,5 +109,6 @@ export async function render({ view }) {
       h('li', {}, 'Target reached = pieces counted at the lake ÷ the monthly target spread evenly over the days (target to date). Rates (survival, hatch) are compared with the month\'s target rate.'),
       h('li', {}, 'Choose which audits are active under "Active audits" at the top; the KPIs tab follows the same list.'))));
   };
+  let _n = 0; const draw = async () => { await draw0(); if (_n++) document.dispatchEvent(new CustomEvent('bpm:redrawn', { detail: { root: body } })); };
   view.append(body); draw();
 }

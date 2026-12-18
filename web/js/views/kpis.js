@@ -1,11 +1,11 @@
 // KPIs tab: Best Practice monthly scorecard (audit compliance 40%, pond survival 20%, hatch rate 20%, pond/egg efficiency 20%), stars 1 to 5.
-import { h, clear, loader } from '../util.js?v=202612181247';
-import { model, loadAll, mondayOf, today } from '../contrib.js?v=202612181247';
-import { weekly } from '../weekly.js?v=202612181247';
-import { updates } from './kpi-updates.js?v=202612181247';
-import { updateCard } from '../kpi-update.js?v=202612181247';
-import { lineChart } from '../charts.js?v=202612181247';
-import { WEIGHTS, BANDS, SAFETY, targetFor, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail, terminalItems } from '../kpi.js?v=202612181247';
+import { h, clear, loader } from '../util.js?v=202612181253';
+import { model, loadAll, mondayOf, today } from '../contrib.js?v=202612181253';
+import { weekly } from '../weekly.js?v=202612181253';
+import { updates } from './kpi-updates.js?v=202612181253';
+import { updateCard } from '../kpi-update.js?v=202612181253';
+import { lineChart } from '../charts.js?v=202612181253';
+import { WEIGHTS, BANDS, SAFETY, targetFor, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail, terminalItems } from '../kpi.js?v=202612181253';
 const NAMES = { audit: 'Audit compliance', survival: 'Pond survival', hatch: 'Hatch rate', eff: 'Pond / egg efficiency' };
 const WHY = { audit: 'Audits conducted ÷ audits planned (active audits only)', survival: 'Day-3: fish recounted ÷ fish stocked. Terminal: average 22-day survival per hapa transferred to the lake, as on the Dashboard', hatch: 'Weekly hatch rate (FIFO) from the Weekly report data, averaged over the weeks of the month', eff: 'Weekly egg efficiency (g eggs per m²) from the Weekly report data, averaged over the weeks of the month' };
 const mlabel = m => new Date(m + '-01T00:00:00Z').toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -14,7 +14,7 @@ const cls = n => n == null ? '' : n >= 4 ? 'good' : n >= 3 ? '' : 'bad';
 export async function render({ view }) {
   const cfg = loadCfg(); let month = null, c = null;
   const top = h('div', {}), body = h('div', {});
-  const draw = async () => {
+  const draw0 = async () => {
     clear(body); body.append(loader('Calculating'));
     try { await load(cfg); } catch (e) { clear(body); body.append(h('p', { class: 'muted' }, 'Could not load the data: ' + e.message)); return; }
     c = compute(cfg); const months = [...new Set([...c.months, ...Object.keys(cfg.manual || {}).filter(m => cfg.manual[m] != null)])].sort().slice(-12); if (!month || !months.includes(month)) month = months.at(-1);
@@ -81,6 +81,7 @@ export async function render({ view }) {
       h('div', { class: 'evidence' }, ...Object.keys(BANDS).map(bandBox)),
       h('p', { class: 'muted' }, 'Every KPI is rated on its result as a percentage of its target (hatch and survival targets come from the Monthly targets sheet, egg yield target 1.7 g/m²). Below the lowest band is rated 1 star. Safety, compliance and integrity multiplies the overall rating: ×1 no incidents, ×0.5 minor, ×0 major. Results are calculated per calendar month from the recorded dates.')));
   };
+  let _n = 0; const draw = async () => { await draw0(); if (_n++) document.dispatchEvent(new CustomEvent('bpm:redrawn', { detail: { root: body } })); };
   view.append(h('div', { class: 'card' }, h('h2', {}, 'Best Practice KPIs'), h('p', { class: 'muted' }, 'Monthly departmental scorecard: audit compliance 40%, pond survival 20%, hatch rate 20% and pond/egg efficiency 20%, each rated 1 to 5 stars on its result as a % of target.')), body);
   draw();
 }

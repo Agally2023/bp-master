@@ -1,10 +1,10 @@
 // KPIs tab: Daily and Weekly update. One short scoreboard for a chosen day or week (default: yesterday / last completed week),
 // the four Best Practice KPIs against target with stars, the change on the previous day/week, and a text version to copy and send.
-import { h } from './util.js?v=202612181247';
-import { S } from './state.js?v=202612181247';
-import { model, loadAll, mondayOf, today } from './contrib.js?v=202612181247';
-import { weekly } from './weekly.js?v=202612181247';
-import { WEIGHTS, targetFor, stars, starText, terminalItems } from './kpi.js?v=202612181247';
+import { h } from './util.js?v=202612181253';
+import { S } from './state.js?v=202612181253';
+import { model, loadAll, mondayOf, today } from './contrib.js?v=202612181253';
+import { weekly } from './weekly.js?v=202612181253';
+import { WEIGHTS, targetFor, stars, starText, terminalItems } from './kpi.js?v=202612181253';
 const NAMES = { audit: 'Audit compliance', survival: 'Pond survival', hatch: 'Hatch rate', eff: 'Egg efficiency (g/m²)' };
 const D = s => new Date(s + 'T00:00:00Z'), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const lab = s => D(s).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -58,7 +58,7 @@ export function updateCard(cfg) {
       h('div', { class: 'plain' }, say),
       h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ...['Audit', 'Planned days', 'Recorded days', 'Completion', 'Last recorded'].map(x => h('th', {}, x)))), h('tbody', {}, ...rows.map(r => h('tr', {}, h('td', {}, M.label(r.k)), h('td', {}, String(r.pe)), h('td', {}, r.assumed ? 'None in the files' : String(r.dn)), h('td', { class: r.pct != null && r.pct < 100 ? 'bad' : 'good' }, r.pct == null ? '–' : r.pct.toFixed(0) + '%' + (r.assumed ? ' (4 stars assumed)' : '')), h('td', { class: 'muted' }, r.last ? lab(r.last).slice(0, -5) : 'No record')))))));
   };
-  const draw = () => {
+  const draw0 = () => {
     if (mode === 'seven') return seven();
     const M = model(cfg, T), WK = weekly(), p = mode === 'day' ? { s: day, e: day } : { s: week, e: add(week, 6), week: true }, q = mode === 'day' ? { s: add(day, -1), e: add(day, -1) } : { s: add(week, -7), e: add(week, -1), week: true };
     const A = values(cfg, M, p, WK), B = values(cfg, M, q, WK), RA = rate(cfg, A), RB = rate(cfg, B), title = mode === 'day' ? lab(day) : `Week ${isoWeek(week)}, ${lab(week)} to ${lab(add(week, 6))}`, prev = mode === 'day' ? 'previous day' : 'previous week';
@@ -78,6 +78,7 @@ export function updateCard(cfg) {
       h('div', { class: 'plain' }, say),
       h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ...['KPI', 'Result', 'Target', '% of target', 'Rating', 'Change on ' + prev].map(x => h('th', {}, x)))), h('tbody', {}, ...rows))));
   };
+  let _n = 0; const draw = () => { draw0(); if (_n++) document.dispatchEvent(new CustomEvent('bpm:redrawn', { detail: { root: out } })); };
   box.append(h('h2', {}, 'Daily and weekly update'), h('p', { class: 'muted' }, 'The four Best Practice KPIs for one day or one week, against target, with the change on the previous period. Hatch rate and egg efficiency are weekly measures, so a day shows its week’s figure.'), out);
   draw(); return box;
 }
