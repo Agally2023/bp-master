@@ -1,6 +1,6 @@
-import { download } from './util.js?v=202612181258';
-import { S } from './state.js?v=202612181258';
-import { periodWord } from './period.js?v=202612181258';
+import { download } from './util.js?v=202612190312';
+import { S } from './state.js?v=202612190312';
+import { periodWord } from './period.js?v=202612190312';
 // Dependency-free SVG charts in the Victory Farms palette.
 // Bars never use red (red is reserved for targets / non-compliance markers): their own palette, in order
 export const BARPAL = ['#0E812E', '#CB8306', '#00BDF0', '#3B6FD4', '#9B59D0', '#14A3A3'];

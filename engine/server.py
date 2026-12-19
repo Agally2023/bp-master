@@ -117,6 +117,25 @@ def video_job(jid, tok, me, spec):
             try: os.remove(out)
             except OSError: pass
 
+# ---- rate limiting: stops a flood of requests (each one costs a call to the database to check the sign-in)
+_RATE = {}; _RATE_LOCK = threading.Lock()
+def rate_ok(h, kind, limit, window=60):
+    """Sliding window per client address. The rightmost X-Forwarded-For entry is the one Render's proxy added, so a caller cannot fake it."""
+    xf = (h.headers.get('X-Forwarded-For') or '').split(',')
+    ip = (xf[-1].strip() if xf and xf[-1].strip() else h.client_address[0]); now = time.time(); key = (ip, kind)
+    with _RATE_LOCK:
+        if len(_RATE) > 5000: _RATE.clear()
+        hits = [t for t in _RATE.get(key, []) if now - t < window]
+        if len(hits) >= limit: _RATE[key] = hits; return False
+        hits.append(now); _RATE[key] = hits; return True
+def body_len(h, cap):
+    """Content-Length as a safe integer: rejects missing, negative, malformed or oversize bodies (a negative length would make the read wait for the connection to close)."""
+    try: n = int(h.headers.get('Content-Length', 0))
+    except ValueError: h._err(400, 'bad request'); return None
+    if n < 0: h._err(400, 'bad request'); return None
+    if n > cap: h._err(413, 'too large'); return None
+    return n
+
 class H(BaseHTTPRequestHandler):
     def _cors(self):
         # ALLOWED_ORIGIN may list several addresses separated by commas (e.g. the workers.dev address and a custom domain)
@@ -127,6 +146,7 @@ class H(BaseHTTPRequestHandler):
         b = json.dumps({'error': msg}).encode(); self.send_response(code); self._cors(); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_OPTIONS(self): self.send_response(204); self._cors(); self.end_headers()
     def do_GET(self):
+        if not rate_ok(self, 'get', 240): return self._err(429, 'too many requests, wait a minute')
         if self.path.split('?')[0] == '/video/status':
             u = user_token(self) if LOCAL is None else (None, {'id': 'local'})
             if not u: return
@@ -137,8 +157,8 @@ class H(BaseHTTPRequestHandler):
             b = json.dumps(pqc.public_info()).encode(); self.send_response(200); self._cors(); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b))); self.end_headers(); return self.wfile.write(b)
         b = b'ok'; self.send_response(200); self._cors(); self.send_header('Content-Length', '2'); self.end_headers(); self.wfile.write(b)
     def _speak(self):
-        n = int(self.headers.get('Content-Length', 0))
-        if n > 20000: return self._err(413, 'too large')
+        n = body_len(self, 20000)
+        if n is None: return
         u = user_token(self) if LOCAL is None else (None, {'id': 'local'})
         if not u: return
         try: b = json.loads(self.rfile.read(n) or '{}'); path = vid.tts(b.get('text'), b.get('voice'), float(b.get('rate', 1)))
@@ -148,8 +168,8 @@ class H(BaseHTTPRequestHandler):
         data = open(path, 'rb').read(); os.remove(path)
         self.send_response(200); self._cors(); self.send_header('Content-Type', 'audio/mpeg'); self.send_header('Content-Length', str(len(data))); self.send_header('Cache-Control', 'private, max-age=86400'); self.end_headers(); self.wfile.write(data)
     def _video_start(self):
-        n = int(self.headers.get('Content-Length', 0))
-        if n > 45_000_000: return self._err(413, 'too large')
+        n = body_len(self, 45_000_000)
+        if n is None: return
         u = user_token(self) if LOCAL is None else (None, {'id': 'local', 'role': 'admin'})
         if not u: return
         if u[1]['role'] not in ('admin', 'reviewer', 'auditor'): return self._err(403, 'your role cannot make videos')
@@ -168,6 +188,7 @@ class H(BaseHTTPRequestHandler):
         return self._json({'id': jid})
     def do_POST(self):
         op = self.path.split('?')[0]
+        if not rate_ok(self, 'post', 40): return self._err(429, 'too many requests, wait a minute')
         if op in ('/tts', '/video/start'):
             try: return self._speak() if op == '/tts' else self._video_start()
             except Exception as e: import traceback; traceback.print_exc(file=sys.stderr); return self._err(500, f'{type(e).__name__}: {e}'[:300])
@@ -240,8 +261,8 @@ class H(BaseHTTPRequestHandler):
         except ValueError as e: return self._err(400, str(e))
     def _post(self):
         try:
-            n = int(self.headers.get('Content-Length', 0))
-            if n > MAX_BODY: return self._err(413, 'too large')
+            n = body_len(self, MAX_BODY)
+            if n is None: return
             body = json.loads(self.rfile.read(n) or '{}')
             if self.path.startswith('/pqc/'): return self._pqc(body)
             if 'month' in body: return self._monthly(body)
