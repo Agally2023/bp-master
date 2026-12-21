@@ -41,14 +41,16 @@ ipcMain.handle('bpm:scan', (e, opts) => {
   let names; try { names = new RegExp(String((opts && opts.names) || '.').slice(0, 400), 'i'); } catch { names = /./; }
   const out = [], seen = new Set();
   const walk = (dir, depth) => {
-    if (out.length >= 400 || depth > 4) return; let list; try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    if (out.length >= 5000 || depth > 6) return; let list; try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
     for (const d of list) {
       if (d.name.startsWith('.') || d.name.startsWith('~$')) continue; const full = path.join(dir, d.name);
       if (d.isDirectory()) { if (!SKIP.test(d.name)) walk(full, depth + 1); }
       else if (EXT.test(d.name) && names.test(d.name)) { try { const st = fs.statSync(full), key = full.toLowerCase(); if (!seen.has(key) && st.size <= MAXF) { seen.add(key); out.push({ path: full, name: d.name, size: st.size, mtime: st.mtimeMs }); } } catch { } }
     }
   };
-  roots().forEach(r => walk(r, 0)); return { files: out, roots: roots().map(r => path.basename(r)) };
+  roots().forEach(r => walk(r, 0));
+  // newest first, then the newest 400: old files found earlier in the walk must never crowd out today's files
+  out.sort((a, b) => b.mtime - a.mtime); return { files: out.slice(0, 400), roots: roots().map(r => path.basename(r)), total: out.length };
 });
 // PNG graphs, MP4 videos, PDFs and other files made in the app are saved straight into Documents\BP-Master on this PC
 ipcMain.handle('bpm:save', async (e, name, data) => {

@@ -3,8 +3,8 @@
 //  Android app: scans the phone's Documents, Download, Desktop, OneDrive and WhatsApp-documents folders (after a one-time "All files access" switch).
 // Files are picked by their markers: a BPM_ name marker first, then the known audit workbook names; each is read once per change and its content
 // fingerprint is shared with the other device, so the phone and the PC never load the same file twice.
-import { ingest, sha256Hex, wanted, markOf, alreadyLoaded, logAdd } from './folder-sync.js?v=202612190312';
-import { S } from './state.js?v=202612190312';
+import { ingest, sha256Hex, wanted, markOf, alreadyLoaded, logAdd } from './folder-sync.js?v=202612210455';
+import { S } from './state.js?v=202612210455';
 
 export const NAMES = String.raw`^bpm|masterfile|survival|egg.?collection|hatchery|hatch|pond|biosecurity|best.?practice|incubat|transfer|audit|aqualab|^vf[\s_-]|victory|kpi.?pull`;
 const C = () => window.Capacitor, P = () => { const c = C(); return c?.isNativePlatform?.() && c.nativePromise ? (m, o) => c.nativePromise('BpmFiles', m, o) : null; };
@@ -48,6 +48,16 @@ export async function syncNative(onProgress = () => { }) {
   onProgress('Looking through ' + where() + '…');
   const pick = chosen(), files = (await list()).filter(f => wanted(f.name) && inSpan(f.mtime) && (!pick || classify(f.path).some(k => pick.includes(k)))).sort((a, b) => (markOf(b.name).marked - markOf(a.name).marked) || b.mtime - a.mtime);
   out.found = files.length; const seen = seenGet();
+  if (!files.length) {   // say why, so the person can see which setting hides the files
+    const all = await list(), why = [];
+    if (!all.length) why.push(kind() === 'pc' ? 'no Excel or CSV files with an audit-style name were found in Desktop, Documents, Downloads or OneDrive' : 'no matching files were found on the phone');
+    else {
+      const a = all.filter(f => wanted(f.name)); if (all.length && !a.length) why.push('"marked files only" is ON (turn it off, or add a BPM_ marker to the file name)');
+      if (a.length && !a.some(f => inSpan(f.mtime))) why.push('the date span is "' + spanText() + '" (set it to Any date)');
+      if (a.some(f => inSpan(f.mtime)) && pick) why.push('only these places are ticked: ' + pick.map(k => LABEL[k] || k).join(', '));
+    }
+    out.problems.push('No files found: ' + (why.join('; ') || 'nothing matched') + '. File names must contain words like audit, survival, hatchery, pond, transfer, VF_ or KPI Pull.');
+  }
   for (const f of files) {
     if (Date.now() - f.mtime < 15000) continue;   // still being saved
     const sig = f.size + ':' + f.mtime; if (seen[f.path]?.sig === sig && !S.syncForce) { out.unchanged++; continue; }
