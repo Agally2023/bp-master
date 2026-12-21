@@ -1,3 +1,5 @@
+@font-face{font-family:Orbitron;font-style:normal;font-weight:400;font-display:swap;src:url(../assets/fonts/orbitron-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Orbitron;font-style:normal;font-weight:700;font-display:swap;src:url(../assets/fonts/orbitron-latin-700-normal.woff2) format('woff2')}
 /* Victory Farms theme: brand colours taken from the weekly report template */
 :root{
   --vf-green:#0E812E; --vf-green-dk:#0A5F22; --vf-green-xdk:#073F17; --vf-gold:#CB8306; --vf-cyan:#00BDF0; --vf-red:#F3091A; --vf-purple:#7030A0;
@@ -553,3 +555,6 @@ dialog input[type=date]::-webkit-calendar-picker-indicator{opacity:.9;cursor:poi
 .install-btn{width:100%;margin-bottom:8px;background:var(--vf-green);color:#fff;border-color:var(--vf-green)}
 :root[data-theme=amoled] .greet h2{color:#7be59d}
 @media (max-width:700px){.greet h2{font-size:22px}}
+
+/* Orbitron only on the start-up screen */
+#boot,#boot *{font-family:Orbitron,Calibri,"Segoe UI",system-ui,sans-serif}
