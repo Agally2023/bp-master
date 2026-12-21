@@ -3,8 +3,8 @@
 //  Android app: scans the phone's Documents, Download, Desktop, OneDrive and WhatsApp-documents folders (after a one-time "All files access" switch).
 // Files are picked by their markers: a BPM_ name marker first, then the known audit workbook names; each is read once per change and its content
 // fingerprint is shared with the other device, so the phone and the PC never load the same file twice.
-import { ingest, sha256Hex, wanted, markOf, alreadyLoaded, logAdd } from './folder-sync.js?v=202612210455';
-import { S } from './state.js?v=202612210455';
+import { ingest, sha256Hex, wanted, markOf, alreadyLoaded, logAdd } from './folder-sync.js?v=202612210509';
+import { S } from './state.js?v=202612210509';
 
 export const NAMES = String.raw`^bpm|masterfile|survival|egg.?collection|hatchery|hatch|pond|biosecurity|best.?practice|incubat|transfer|audit|aqualab|^vf[\s_-]|victory|kpi.?pull`;
 const C = () => window.Capacitor, P = () => { const c = C(); return c?.isNativePlatform?.() && c.nativePromise ? (m, o) => c.nativePromise('BpmFiles', m, o) : null; };
@@ -54,7 +54,10 @@ export async function syncNative(onProgress = () => { }) {
     else {
       const a = all.filter(f => wanted(f.name)); if (all.length && !a.length) why.push('"marked files only" is ON (turn it off, or add a BPM_ marker to the file name)');
       if (a.length && !a.some(f => inSpan(f.mtime))) why.push('the date span is "' + spanText() + '" (set it to Any date)');
-      if (a.some(f => inSpan(f.mtime)) && pick) why.push('only these places are ticked: ' + pick.map(k => LABEL[k] || k).join(', '));
+      if (a.some(f => inSpan(f.mtime)) && pick) {
+        const has = {}; for (const f of a) if (inSpan(f.mtime)) for (const k of classify(f.path)) has[k] = (has[k] || 0) + 1;
+        why.push('only these places are ticked: ' + pick.map(k => LABEL[k] || k).join(', ') + '. Files WERE found in: ' + Object.keys(has).map(k => (LABEL[k] || k) + ' (' + has[k] + ')').join(', ') + ' (press "Choose what to sync" and tick them)');
+      }
     }
     out.problems.push('No files found: ' + (why.join('; ') || 'nothing matched') + '. File names must contain words like audit, survival, hatchery, pond, transfer, VF_ or KPI Pull.');
   }
