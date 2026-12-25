@@ -1,9 +1,9 @@
 // KPIs tab: Daily update and Weekly update. Same KPIs, targets and star bands as the monthly scorecard, taken for one day or one Monday-to-Sunday week.
-import { h, clear } from '../util.js?v=202612251215';
-import { S } from '../state.js?v=202612251215';
-import { mondayOf, today } from '../contrib.js?v=202612251215';
-import { lineChart } from '../charts.js?v=202612251215';
-import { AUDITS, plannedOn, targetFor, stars, starText, terminalItems } from '../kpi.js?v=202612251215';
+import { h, clear } from '../util.js?v=202612251231';
+import { S } from '../state.js?v=202612251231';
+import { mondayOf, today } from '../contrib.js?v=202612251231';
+import { lineChart } from '../charts.js?v=202612251231';
+import { AUDITS, plannedOn, targetFor, stars, starText, terminalItems } from '../kpi.js?v=202612251231';
 const iso = d => d.toISOString().slice(0, 10), add = (s, n) => iso(new Date(Date.parse(s) + n * 864e5)), wd = s => new Date(s + 'T00:00:00Z').getUTCDay() || 7;
 const dfield = k => S.reg.modules.find(m => m.key === k)?.dateField, lab = k => S.reg.modules.find(m => m.key === k)?.label || k;
 const fnum = v => v != null && v !== '' && Number.isFinite(+v) ? +v : null, mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -20,7 +20,7 @@ function index(cfg, WEEKLY) {
   // figures for [s, e] (inclusive); weekly = true uses the Weekly report data for hatch rate and egg efficiency
   const stats = (s, e, weekly) => {
     const last = e < T ? e : T, inR = d => d >= s && d <= e, rows = [];
-    for (const [k] of AUDITS) { if (!au[k]) continue; let exp = 0; for (let d = s; d <= last; d = add(d, 1)) if (plannedOn(k, wd(d))) exp++; let done = 0; for (const d of au[k]) if (inR(d) && d <= T) done++; if (exp || done) rows.push({ k, exp, done }); }
+    for (const [k] of AUDITS) { if (!au[k]) continue; let exp = 0; for (let d = s; d <= last; d = add(d, 1)) if (plannedOn(k, wd(d), d)) exp++; let done = 0; for (const d of au[k]) if (inR(d) && d <= T) done++; if (exp || done) rows.push({ k, exp, done }); }
     const act = rows.filter(r => r.exp > 0), ex = act.reduce((a, r) => a + r.exp, 0), dn = act.reduce((a, r) => a + r.done, 0);
     const t = TI.filter(x => inR(x.d)), a3 = d3.filter(x => inR(x.d)), h1 = hr.filter(x => inR(x.d)), w = weekly ? wk[s] : null;
     let hatch = null, hn = h1.length, hsrc = 'transfers to the lake'; if (w?.hatch != null) { hatch = w.hatch * 100; hn = null; hsrc = 'Weekly report (FIFO)'; } else if (h1.length) hatch = mean(h1.map(x => x.v));
