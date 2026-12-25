@@ -1,6 +1,6 @@
 // Settings (administrators): who signed in to BP Master, when, and from what device.
-import { h, clear, loader, download } from '../util.js?v=202612251244';
-import { db } from '../db.js?v=202612251244';
+import { h, clear, loader, download } from '../util.js?v=202612251247';
+import { db } from '../db.js?v=202612251247';
 const EV = { sign_in: 'Signed in', session_resumed: 'Reopened (after an app update)', sign_out: 'Signed out', idle_sign_out: 'Signed out (inactive)', failed_sign_in: 'Failed sign-in' };
 const SPAN = [[1, 'Today'], [7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days']];
 const nai = iso => { const d = new Date(new Date(iso).getTime() + 3 * 36e5); return d.toISOString().slice(0, 10) + ' ' + d.toISOString().slice(11, 16); };   // Africa/Nairobi, UTC+3

@@ -1,5 +1,5 @@
 // Installable app: registers the service worker and offers an "Install app" button (Add to Home Screen hint on iPhone/iPad).
-import { h, toast } from './util.js?v=202612251244';
+import { h, toast } from './util.js?v=202612251247';
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let ev = null, btn = null;

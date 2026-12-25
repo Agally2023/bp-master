@@ -1,6 +1,6 @@
-import { download } from './util.js?v=202612251244';
-import { S } from './state.js?v=202612251244';
-import { periodWord } from './period.js?v=202612251244';
+import { download } from './util.js?v=202612251247';
+import { S } from './state.js?v=202612251247';
+import { periodWord } from './period.js?v=202612251247';
 // Dependency-free SVG charts in the Victory Farms palette.
 // Bars never use red (red is reserved for targets / non-compliance markers): their own palette, in order
 export const BARPAL = ['#0E812E', '#CB8306', '#00BDF0', '#3B6FD4', '#9B59D0', '#14A3A3'];
@@ -16,6 +16,15 @@ const hue = c => SAME[c] || c;
 const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // x labels written for people: 12-22 / 2026-12-22 become "22 Dec", 2026-12 becomes "Dec 26"
 const pretty = l => { const s = String(l); let m; if ((m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s))) return +m[3] + ' ' + MON3[+m[2] - 1]; if ((m = /^(\d{2})-(\d{2})$/.exec(s))) return +m[2] + ' ' + MON3[+m[1] - 1]; if ((m = /^(\d{4})-(\d{2})$/.exec(s))) return MON3[+m[2] - 1] + ' ' + m[1].slice(2); return l; };
+// Day labels: the month is written once, not at every tick. One month: ticks are day numbers and the axis title names the month ("Day of Dec").
+// Several months: day numbers, with the month name only on the first tick and where a new month starts.
+function dayAxis(n) {
+  const ds = n.labels.map(l => { const s = String(l); let m; if ((m = /^\d{4}-(\d{2})-(\d{2})$/.exec(s)) || (m = /^(\d{2})-(\d{2})$/.exec(s))) return [+m[1], +m[2]]; if ((m = /^(\d{1,2}) ([A-Z][a-z]{2})$/.exec(s)) && MON3.includes(m[2])) return [MON3.indexOf(m[2]) + 1, +m[1]]; return null; });
+  if (!ds.length || ds.some(d => !d)) return null;
+  const months = [...new Set(ds.map(d => d[0]))];
+  if (months.length === 1) { n.xTitle = 'Day of ' + MON3[months[0] - 1]; return ds.map(d => String(d[1])); }
+  return ds.map((d, i) => i === 0 || d[0] !== ds[i - 1][0] ? d[1] + ' ' + MON3[d[0] - 1] : String(d[1]));
+}
 const RECENT = 6;   // a graph with weeks on the x axis shows the latest 6 weeks only (the projection after them stays)
 function recentWeeks(n) {
   const L = n.labels.length, tail = n.keepTail || 0;
@@ -29,7 +38,7 @@ function recentWeeks(n) {
 }
 function norm(o) {
   let n = { ...o, series: o.series.map(s => ({ ...s, color: s.color ? hue(s.color) : s.color })) };
-  if (!n.noRecent && Array.isArray(n.labels)) { n = recentWeeks(n); n.labels = n.labels.map(pretty); }
+  if (!n.noRecent && Array.isArray(n.labels)) { n = recentWeeks(n); n.labels = dayAxis(n) || n.labels.map(pretty); }
   if (n.line) n.line = { ...n.line, color: n.line.color ? hue(n.line.color) : n.line.color };
   if (!n.yTitle && n.series.length === 1 && n.series[0].name) n.yTitle = n.series[0].name;
   if (n.valueLabels && !n.stacked && n.valueLabels !== 'always' && n.labels.length * n.series.length > 16) n.valueLabels = false;
