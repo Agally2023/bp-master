@@ -1,10 +1,10 @@
 // Candlestick cards: where many readings fall inside each day or week, one candle shows where the period started, where it ended, and its highest and lowest reading.
 //  - Dissolved oxygen and temperature (drone and MIS truck checks): first reading of the period (before first use) to the last (second use), lows and highs over all readings.
 //  - Hatch rate and survival by batch: the first batch of the week to the last, and the best and worst batch.
-import { h, clear, loader } from './util.js?v=202612251142';
-import { S, ensure } from './state.js?v=202612251142';
-import { candleChart, violinChart } from './charts.js?v=202612251142';
-import { targetFor, terminalItems } from './kpi.js?v=202612251142';
+import { h, clear, loader } from './util.js?v=202612251159';
+import { S, ensure } from './state.js?v=202612251159';
+import { candleChart, violinChart } from './charts.js?v=202612251159';
+import { targetFor, terminalItems } from './kpi.js?v=202612251159';
 const D = s => new Date(s + 'T00:00:00Z'), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const monday = s => add(s, 1 - (D(s).getUTCDay() || 7));
 const num = v => v == null || v === '' || !Number.isFinite(+v) ? null : +v;

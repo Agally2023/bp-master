@@ -4544,6 +4544,42 @@
      "req": false
     },
     {
+     "name": "comp_ras1",
+     "label": "Workstation compliance RAS1 (0-1)",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "comp_ras2",
+     "label": "Workstation compliance RAS2 (0-1)",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "comp_sex_ratio",
+     "label": "Sex ratio compliance (0-1)",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "comp_density",
+     "label": "Density compliance (0-1)",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "comp_pns",
+     "label": "PNS compliance (0-1)",
+     "type": "num",
+     "req": false
+    },
+    {
+     "name": "comp_bs",
+     "label": "BS compliance (0-1)",
+     "type": "num",
+     "req": false
+    },
+    {
      "name": "comments",
      "label": "Comments",
      "type": "text",
@@ -4585,7 +4621,7 @@
       "fingerling_survival_target": "Fingerling -Survival, %-Target",
       "stock_lake": "Fingerling -Stock to lake",
       "stock_lake_target": "Fingerling -Stock to lake-Target"
-     },
+     , "comp_ras1": "Incubation Workstation Compliance RAS1", "comp_ras2": "Incubation Workstation Compliance RAS2", "comp_sex_ratio": "Sex Ratio Compliance Rate", "comp_density": "Density Compliance Rate", "comp_pns": "PNS Compliance", "comp_bs": "BS Compliance"},
      "scale": {
       "stocked_ponds": 1000000.0,
       "stocked_ponds_target": 1000000.0,
