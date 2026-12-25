@@ -1,12 +1,12 @@
 // Contribution tab: how much the weekly Best Practice audits add to the company targets, for a day, week, month or year.
-import { h, clear, loader } from '../util.js?v=202612251231';
-import { barChart } from '../charts.js?v=202612251231';
-import { weekly } from '../weekly.js?v=202612251231';
-import { WEIGHTS, AUDITS, stars, loadCfg, saveCfg, monthAudit } from '../kpi.js?v=202612251231';
-import { S } from '../state.js?v=202612251231';
-import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612251231';
-import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612251231';
-import { SOPS } from '../sops-data.js?v=202612251231';
+import { h, clear, loader } from '../util.js?v=202612251234';
+import { barChart } from '../charts.js?v=202612251234';
+import { weekly } from '../weekly.js?v=202612251234';
+import { WEIGHTS, AUDITS, stars, loadCfg, saveCfg, monthAudit, FORCED } from '../kpi.js?v=202612251234';
+import { S } from '../state.js?v=202612251234';
+import { periods, loadAll, model, mondayOf, today } from '../contrib.js?v=202612251234';
+import { SOP_TARGETS, TNAME, PCS } from '../targets-data.js?v=202612251234';
+import { SOPS } from '../sops-data.js?v=202612251234';
 const N = v => v == null ? '–' : Math.round(v).toLocaleString('en-GB'), P = (v, d = 0) => v == null ? '–' : v.toFixed(d) + '%';
 // Audits that have no SOP in the SOPs list yet but are on the weekly plan: the target each one protects (set from what the audit checks; edit here if the team sees it differently).
 const EXTRA = { workstation_audits: ['hatch'], bottom_rope_audits: ['eggs', 'pond'], hapa_exchanges: ['eggs'], hapa_cov_unaerated: ['eggs'], hapa_cov_aerated: ['eggs'], hapa_stocked: ['eggs'], salt_bath: ['lake', 'nursery'], pond_feeding: ['nursery', 'lake'], egg_separation_ratings: ['hatch'], egg_volumetric_jars: ['hatch', 'eggs'], day3_recounts: ['pond', 'nursery'], hapa_wash_dispatch: ['eggs'], dirty_hapas: ['hatch'] };
@@ -18,9 +18,9 @@ export async function render({ view }) {
   const cfg = loadCfg();
   // compliance entered by management (KPIs tab): a month uses its own figure, a week uses the figure of its month, a year averages its months (entered where given, from the records otherwise)
   const manualFor = (M, p) => {
-    if (p.s === p.e) return null; const g = k => monthAudit(k) ?? cfg.manual?.[k] ?? null;   // rates in the weekly files first, then the manual entry
+    if (p.s === p.e) { const k = p.s.slice(0, 7); return FORCED[k] != null ? (cfg.manual?.[k] ?? FORCED[k]) : null; } const g = k => monthAudit(k) ?? cfg.manual?.[k] ?? null;   // rates in the weekly files first, then the manual entry
     if (p.key.length === 7) return g(p.key);
-    if (p.key.length === 10) { const wk = weekly().find(w => w.end === p.e); if (wk?.comp != null) return wk.comp; } if (p.key.length === 10) return g(new Date(Date.parse(p.s) + 3 * 864e5).toISOString().slice(0, 7));
+    if (p.key.length === 10) { const wk = weekly().find(w => w.end === p.e); if (wk?.comp != null && FORCED[new Date(Date.parse(p.s) + 3 * 864e5).toISOString().slice(0, 7)] == null) return wk.comp; } if (p.key.length === 10) return g(new Date(Date.parse(p.s) + 3 * 864e5).toISOString().slice(0, 7));
     const y = p.key, vals = []; let any = false;
     for (let m = 1; m <= 12; m++) { const k = `${y}-${String(m).padStart(2, '0')}`, mp = { key: k, s: k + '-01', e: k + '-31' }; if (mp.s > today()) break; const v = g(k); if (v != null) { vals.push(v); any = true; } else { const c = M.compliance(mp); if (c.pct != null) vals.push(c.pct); } }
     return any && vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;

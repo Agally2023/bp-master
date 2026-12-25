@@ -1,11 +1,11 @@
 // KPIs tab: Best Practice monthly scorecard (audit compliance 40%, pond survival 20%, hatch rate 20%, pond/egg efficiency 20%), stars 1 to 5.
-import { h, clear, loader } from '../util.js?v=202612251231';
-import { model, loadAll, mondayOf, today } from '../contrib.js?v=202612251231';
-import { weekly } from '../weekly.js?v=202612251231';
-import { updates } from './kpi-updates.js?v=202612251231';
-import { updateCard } from '../kpi-update.js?v=202612251231';
-import { lineChart } from '../charts.js?v=202612251231';
-import { WEIGHTS, BANDS, SAFETY, targetFor, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail, terminalItems } from '../kpi.js?v=202612251231';
+import { h, clear, loader } from '../util.js?v=202612251234';
+import { model, loadAll, mondayOf, today } from '../contrib.js?v=202612251234';
+import { weekly } from '../weekly.js?v=202612251234';
+import { updates } from './kpi-updates.js?v=202612251234';
+import { updateCard } from '../kpi-update.js?v=202612251234';
+import { lineChart } from '../charts.js?v=202612251234';
+import { WEIGHTS, BANDS, SAFETY, targetFor, AUDITS, stars, starText, loadCfg, saveCfg, load, compute, scoreMonth, auditDetail, terminalItems, FORCED } from '../kpi.js?v=202612251234';
 const NAMES = { audit: 'Audit compliance', survival: 'Pond survival', hatch: 'Hatch rate', eff: 'Pond / egg efficiency' };
 const WHY = { audit: 'Audits conducted ÷ audits planned (active audits only)', survival: 'Day-3: fish recounted ÷ fish stocked. Terminal: average 22-day survival per hapa transferred to the lake, as on the Dashboard', hatch: 'Weekly hatch rate (FIFO) from the Weekly report data, averaged over the weeks of the month', eff: 'Weekly egg efficiency (g eggs per m²) from the Weekly report data, averaged over the weeks of the month' };
 const mlabel = m => new Date(m + '-01T00:00:00Z').toLocaleString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -43,7 +43,7 @@ export async function render({ view }) {
       let ac = WEEKLY.map(() => null);
       try {
         await loadAll(cfg); const M = model(cfg, today());
-        ac = WEEKLY.map(w => { const st = mondayOf(w.end), mo = new Date(Date.parse(st) + 3 * 864e5).toISOString().slice(0, 7); if (w.comp != null) return +w.comp.toFixed(1); const man = cfg.manual?.[mo]; if (man != null) return +Number(man).toFixed(1); const cc = M.compliance({ key: st, s: st, e: w.end }); return cc.pct == null ? null : +cc.pct.toFixed(1); });
+        ac = WEEKLY.map(w => { const st = mondayOf(w.end), mo = new Date(Date.parse(st) + 3 * 864e5).toISOString().slice(0, 7); if (w.comp != null && FORCED[mo] == null) return +w.comp.toFixed(1); const man = cfg.manual?.[mo]; if (man != null) return +Number(man).toFixed(1); const cc = M.compliance({ key: st, s: st, e: w.end }); return cc.pct == null ? null : +cc.pct.toFixed(1); });
       } catch (e) { /* the curve is left empty when the audit records cannot be loaded */ }
       // pond survival: monthly on both bases (the scorecard uses the selected one) and weekly terminal survival, same values as the Dashboard
       { const cT = compute({ ...cfg, basis: 'lake' }), c3 = compute({ ...cfg, basis: 'd3' }), r1 = v => v == null ? null : +v.toFixed(1), ms12 = months, TI = terminalItems(),
@@ -71,7 +71,7 @@ export async function render({ view }) {
       body.append(h('div', { class: 'card' }, h('h3', {}, 'Audit compliance detail, ' + mlabel(month)), h('p', { class: 'muted' }, 'Tick the audits that are active and set how many are expected each month. An audit counts as conducted for each day it was recorded. Compliance = conducted ÷ expected, and above 100% earns the higher stars.'),
         h('div', { class: 'tw' }, h('table', { class: 't' }, h('thead', {}, h('tr', {}, ...['Active', 'Audit', 'Expected per month', 'Conducted', 'Compliance'].map(x => h('th', {}, x)))),
           h('tbody', {}, ...d.rows.map(r => { const chk = h('input', { type: 'checkbox', checked: r.active, 'aria-label': 'Active ' + r.label, onchange: () => { cfg.active[r.key] = chk.checked; saveCfg(cfg); draw(); } }), ex = h('input', { type: 'number', min: 0, step: 1, value: r.expected, style: 'width:5em', 'aria-label': 'Expected ' + r.label, onchange: () => { cfg.expected[r.key] = Math.max(0, Number(ex.value) || 0); saveCfg(cfg); draw(); } });
-            return h('tr', { style: r.active ? '' : 'opacity:.55' }, h('td', {}, chk), h('td', {}, r.label, ...(r.hold ? [h('div', { class: 'muted small' }, 'On hold in part of this month: ' + r.hold)] : [])), h('td', {}, ex), h('td', {}, r.done), h('td', {}, r.active && r.expected ? (r.done / r.expected * 100).toFixed(0) + '%' : '–')); }),
+            return h('tr', { style: r.active ? '' : 'opacity:.55' }, h('td', {}, chk), h('td', {}, r.label, h('div', { class: 'muted small' }, r.hold ? 'On hold in part of this month: ' + r.hold + (r.reported ? '; also reported on ' + r.done + ' day(s)' : '') : r.reported ? 'Active: reported on ' + r.done + ' day(s)' : 'No records this month')), h('td', {}, ex), h('td', {}, r.done), h('td', {}, r.active && r.expected ? (r.done / r.expected * 100).toFixed(0) + '%' : '–')); }),
             h('tr', {}, h('td', {}), h('td', {}, h('b', {}, 'All active audits')), h('td', {}, d.exp), h('td', {}, d.done), h('td', {}, h('b', {}, d.pct == null ? '–' : d.pct.toFixed(0) + '%')))))),
         h('p', { class: 'muted' }, 'Expected days come from the Week 50 activity plan (the weekdays each audit is planned, counted for the month, or up to today in the running month). Type a number to override it.')));
     }

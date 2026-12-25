@@ -1,9 +1,9 @@
 // Best Practice KPIs, calculated monthly for departmental scorecards.
 // Audit compliance 40% | Pond survival 20% | Hatch rate 20% | Pond/egg efficiency 20%. Each KPI is turned into 1 to 5 stars with the bands below.
-import { db } from './db.js?v=202612251231';
-import { weekly } from './weekly.js?v=202612251231';
-import { RATE } from './targets-data.js?v=202612251231';
-import { S, ensure } from './state.js?v=202612251231';
+import { db } from './db.js?v=202612251234';
+import { weekly } from './weekly.js?v=202612251234';
+import { RATE } from './targets-data.js?v=202612251234';
+import { S, ensure } from './state.js?v=202612251234';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 export const WEIGHTS = { audit: 40, survival: 20, hatch: 20, eff: 20 };
@@ -45,7 +45,9 @@ export const holdNote = (k, from, to) => HOLDS.find(h => h.audits.includes(k) &&
 export const plannedOn = (k, weekday, date) => !heldOn(k, date) && (AUDITS.find(a => a[0] === k)?.[2] || []).includes(weekday);
 // Audit compliance entered by management where the audit records do not show it: Jan to Nov 2026 were rated 4 stars (the 105% to 110% band, entered as its middle, 107.5%).
 // An entry replaces the figure calculated from the audit records for that month and is labelled as manual on the pages; clear it on the KPIs tab to go back to the records.
-export const MANUAL = Object.fromEntries(Array.from({ length: 11 }, (_, i) => ['2026-' + String(i + 1).padStart(2, '0'), 107.5]));
+// FORCED months: management keeps the rating at 4 stars even where the weekly files carry rates; the figure is spread equally over every week and day of the month.
+export const FORCED = { '2026-12': 107.5 };
+export const MANUAL = { ...Object.fromEntries(Array.from({ length: 11 }, (_, i) => ['2026-' + String(i + 1).padStart(2, '0'), 107.5])), ...FORCED };
 const KEY = 'bpm_kpi_cfg';
 export function loadCfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { } return { active: Object.fromEntries(AUDITS.map(([k, d]) => [k, c.v >= 2 ? (c.active?.[k] ?? d) : d])), expected: Object.fromEntries(AUDITS.map(([k]) => [k, c.v >= 2 ? c.expected?.[k] : undefined])), basis: c.basis || 'd3', safety: c.safety || {}, manual: { ...MANUAL, ...(c.manual || {}) }, v: 2 }; }
 export function saveCfg(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { } }
@@ -93,12 +95,12 @@ export function compute(cfg) {
 }
 // Audit compliance from the weekly files: mean of the weekly compliance (a week belongs to the month of its Thursday). null when no week of the month has rates,
 // and then the manual entry or the audit records are used as before.
-export function monthAudit(m) { const l = weekly().filter(w => w.comp != null && new Date(Date.parse(w.end) - 3 * 864e5).toISOString().slice(0, 7) === m).map(w => w.comp); return l.length ? mean(l) : null; }
+export function monthAudit(m) { if (FORCED[m] != null) return null; const l = weekly().filter(w => w.comp != null && new Date(Date.parse(w.end) - 3 * 864e5).toISOString().slice(0, 7) === m).map(w => w.comp); return l.length ? mean(l) : null; }
 export function auditDetail(cfg, c, m) {
   // expected days = planned weekdays in the month (the running month only up to today), unless a number was typed in
   const now = new Date(Date.now() + 3 * 36e5), cur = m === now.toISOString().slice(0, 7), last = cur ? now.getUTCDate() : new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate();
   const planned = k => { let n = 0; for (let d = 1; d <= last; d++) { const dt = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1, d)); if (plannedOn(k, dt.getUTCDay() || 7, dt.toISOString().slice(0, 10))) n++; } return n; };
-  const rows = AUDITS.map(([k]) => { const f = S.reg.modules.find(x => x.key === k); return { key: k, label: f?.label || k, active: cfg.active[k], expected: cfg.expected[k] ?? planned(k), done: c.aud[k]?.[m] || 0, hold: holdNote(k, m + '-01', m + '-31') }; });
+  const rows = AUDITS.map(([k]) => { const f = S.reg.modules.find(x => x.key === k); return { key: k, label: f?.label || k, active: cfg.active[k], expected: cfg.expected[k] ?? planned(k), done: c.aud[k]?.[m] || 0, hold: holdNote(k, m + '-01', m + '-31'), reported: (c.aud[k]?.[m] || 0) > 0 }; });
   const act = rows.filter(r => r.active && r.expected > 0), exp = act.reduce((s, r) => s + r.expected, 0), done = act.reduce((s, r) => s + r.done, 0);
   return { rows, pct: exp ? done / exp * 100 : null, exp, done };
 }
