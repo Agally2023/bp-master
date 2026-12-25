@@ -281,7 +281,7 @@ def build(template, out, year, week, report_date, ws_trend, ws_nc, comments, d3_
     # --- slide 2: workstation compliance
     s = S(2)
     cats = [f'{w}' for w, _ in ws_trend]
-    replace_chart(shape(s, 'Chart 6'), cats, [v for _, v in ws_trend], '0%', xt='ISO week', yt='Compliance (%)')
+    replace_chart(shape(s, 'Chart 6'), cats, [v for _, v in ws_trend], '0%', xt='Week', yt='Compliance (%)')
     cur = ws_trend[-1][1]
     shape(s, 'Oval 9').text_frame.paragraphs[0].runs[0].text = f'{cur:.1%}' if cur is not None else '-'
     pic = shape(s, 'Picture 5'); anchor = pic
@@ -312,7 +312,7 @@ def build(template, out, year, week, report_date, ws_trend, ws_nc, comments, d3_
         g, by_pond = br[key]
         wk = list(range(max(1, week - 11), week + 1))                       # last 12 weeks
         vals = [float(g.loc[w, 'nc_pct']) if w in g.index else None for w in wk]
-        bar_replace(shape(s, chart_name), [f'{w}' for w in wk], vals, '0%', f'Bottom rope non-conformance: % of hapas failed ({key.capitalize()})', 'ISO week', 'Hapas failed the audit (%)')
+        bar_replace(shape(s, chart_name), [f'{w}' for w in wk], vals, '0%', f'Bottom rope non-conformance: % of hapas failed ({key.capitalize()})', 'Week', 'Hapas failed the audit (%)')
         pic = shape(s, pic_name)
         bp = by_pond.sort_values(['failed', 'audited'], ascending=False)
         if len(bp) > 5:
@@ -361,7 +361,7 @@ def batch2(prs, year, week, comments, x):
         chart = [sh for sh in s.shapes if sh.has_chart][0]
         weeks = [w for w, _ in ov]; v = [a for _, a in ov]
         replace_chart(chart, [str(w) for w in weeks], [('Shaded area (joins weeks without data)', _interp(v)),
-                      ('Trend line (joins weeks without data)', _interp(v)), ('Overall rating', v)], '0%', xt='ISO week', yt='Biosecurity score (%)')
+                      ('Trend line (joins weeks without data)', _interp(v)), ('Overall rating', v)], '0%', xt='Week', yt='Biosecurity score (%)')
         pic = shape(s, 'Picture 6')
         rows = [[i, int(r['count']), f"{r['mean']:.1%}", x['bio']['band'](r['mean'])] for i, r in cat.iterrows()]
         n = int(cat['count'].sum()); tot = float(ov[-1][1])
@@ -384,11 +384,11 @@ def batch2(prs, year, week, comments, x):
         cats = [f'{w}' for w in P['weeks']]
         for name, key, fmt in (('Chart 5', 'int', '0.0'), ('Chart 6', 'prev', '0%')):
             ser = [('New SOP Start', [None] * len(cats))] + [(st, P['stage'][st][key]) for st in P['stages']]
-            replace_chart(shape(s, name), cats, ser, fmt, xt='ISO week', yt='Prevalence (%)' if '%' in fmt else 'Parasites per infected sample')
+            replace_chart(shape(s, name), cats, ser, fmt, xt='Week', yt='Prevalence (%)' if '%' in fmt else 'Parasites per infected sample')
         set_lines(shape(s, 'TextBox 8'), comments['parasitology'], size=16)
         s = S(7); wk = [str(w) for w in P['island_weeks']]
         for name, key, fmt in (('Chart 8', 'prev', '0%'), ('Chart 9', 'int', '0.0')):
-            replace_chart(shape(s, name), wk, [(i, P['island'][i][key]) for i in P['islands']], fmt, xt='ISO week', yt='Prevalence (%)' if '%' in fmt else 'Parasites per infected sample')
+            replace_chart(shape(s, name), wk, [(i, P['island'][i][key]) for i in P['islands']], fmt, xt='Week', yt='Prevalence (%)' if '%' in fmt else 'Parasites per infected sample')
         done |= {6, 7}
     return done
 
@@ -480,7 +480,7 @@ def batch3(prs, year, week, comments, x):
             _drop_shape(shape(s, 'Picture 8')); _drop_shape(shape(s, 'TextBox 13'))
         if 'egg' in x:
             e = x['egg']
-            replace_chart(shape(s, 'Chart 22'), [f'{w}' for w, _ in e['trend']], [v for _, v in e['trend']], '0.00', xt='ISO week', yt='ABP rating (1-5)')
+            replace_chart(shape(s, 'Chart 22'), [f'{w}' for w, _ in e['trend']], [v for _, v in e['trend']], '0.00', xt='Week', yt='ABP rating (1-5)')
             shape(s, 'Oval 11').text_frame.paragraphs[0].runs[0].text = f"{e['trend'][-1][1]:.2f}" if e['trend'][-1][1] is not None else '-'
             pic = shape(s, 'Picture 15'); low = e['low']; _low0 = low
             nz = lambda v, f: '-' if v is None or v != v else format(v, f)
@@ -538,7 +538,7 @@ def add_hapa_slide(prs, year, week, comments, H, protos):
     ch = gf.chart; ch.has_legend = True; ch.legend.position = XL_LEGEND_POSITION.BOTTOM; ch.legend.include_in_layout = False
     dense = len(pns) > 16
     ch.has_title = False; ch.font.size = Pt(8 if dense else 12)
-    ch.category_axis.has_title = True; ch.category_axis.axis_title.text_frame.text = 'ISO week'; ch.value_axis.has_title = True; ch.value_axis.axis_title.text_frame.text = 'Exchanged / scheduled (%)'
+    ch.category_axis.has_title = True; ch.category_axis.axis_title.text_frame.text = 'Week'; ch.value_axis.has_title = True; ch.value_axis.axis_title.text_frame.text = 'Exchanged / scheduled (%)'
     cd_el = ch._chartSpace.chart                               # weeks without exchanges: join the points so each curve runs across unbroken
     for e in cd_el.findall(qn('c:dispBlanksAs')): cd_el.remove(e)
     db = cd_el.makeelement(qn('c:dispBlanksAs'), {'val': 'span'}); pv = cd_el.find(qn('c:plotVisOnly'))

@@ -33,7 +33,7 @@ def sinkers(rows, year, week):
             if str(r.get('unit_type')).lower() == k: by[r['iso_week']].append(min(1.0, (_f(r['sinkers']) or 0) / SINKER_STD[k]))
         vals = [_mean(by.get(w)) for w in weeks]; ser.append((name, vals, col)); i = _last(vals)
         lines.append(f"{k.capitalize()}: {vals[i]:.1%} of the {SINKER_STD[k]}-sinker standard in week {weeks[i]}." if i >= 0 else f'{k.capitalize()}: no sinker counts recorded this year.')
-    return dict(title='Bottom Rope Sinkers (% of standard)', anchor='bottom rope', charts=[dict(kind='line', cats=[str(w) for w in weeks], series=ser + [('Standard (100%)', [1.0] * len(weeks), RED)], fmt='0%', y='Sinkers (% of standard)', x='ISO week', h=0.5)], tables=[], lines=lines)
+    return dict(title='Bottom Rope Sinkers (% of standard)', anchor='bottom rope', charts=[dict(kind='line', cats=[str(w) for w in weeks], series=ser + [('Standard (100%)', [1.0] * len(weeks), RED)], fmt='0%', y='Sinkers (% of standard)', x='Week', h=0.5)], tables=[], lines=lines)
 
 def ws_frequency(rows, year, week):
     rows = [dict(r, unit=re.sub(r'\s+', '', str(r.get('ras') or '?')).upper()) for r in rows if r.get('iso_year') == year and r.get('iso_week') and r['iso_week'] <= week]
@@ -62,7 +62,7 @@ def ws_frequency(rows, year, week):
     palette = [RED, GOLD, GREEN, CYAN, PURPLE]
     tables = [dict(head=['Incubation', 'Audits', 'Non-conforming', '% non-conforming', 'Weeks with a non-conformance'], rows=[[s['unit'], s['audits'], s['nc'], f"{s['rate']:.1%}", f"{s['wnc']} of {s['wa']}"] for s in stats], widths=[14, 10, 14, 14, 22]),
               dict(head=['Personnel', 'Non-conformances', '% of all', 'Reasons (count)'], rows=[[p, n, f'{n / total_nc:.1%}' if total_nc else '', fmt(c)] for p, n, c in prow[:8]], widths=[18, 14, 10, 50])]
-    return dict(title='Workstation Non-Conformances: Frequency by Incubation and Personnel', anchor='workstation', charts=[dict(kind='line', cats=[str(w) for w in weeks], series=[(s['unit'], s['series'], palette[i % 5]) for i, s in enumerate(stats)], fmt='0', y='Non-conforming audits per week', x='ISO week', h=0.34)],
+    return dict(title='Workstation Non-Conformances: Frequency by Incubation and Personnel', anchor='workstation', charts=[dict(kind='line', cats=[str(w) for w in weeks], series=[(s['unit'], s['series'], palette[i % 5]) for i, s in enumerate(stats)], fmt='0', y='Non-conforming audits per week', x='Week', h=0.34)],
                 tables=tables, lines=[f'{total_nc} of {len(rows)} audits this year were non-conforming.' + (f" Most: {stats[0]['unit']} ({stats[0]['nc']})." if stats else '') + (f' Personnel most often responsible: {prow[0][0]} ({prow[0][1]}).' if prow else '')])
 
 def _iso_in(rows, year, week): return [r for r in rows if r.get('iso_year') == year and r.get('iso_week') == week]
@@ -78,7 +78,7 @@ def sr_efficiency(rows, year, week):
     ln = [f'{_P.wk(weeks[last_i])}: {vals[last_i]:.1%} males across {len(by[weeks[last_i]])} cages sampled (target ≥ 95%).' if last_i >= 0 else '']
     low = [r for r in rows if _f(r['pct_males']) < 0.95]
     ln.append(f'{len(low)} of {len(rows)} samples this year were below 95% males.')
-    return dict(title='Sex Reversal (Male Conversion) Efficiency', anchor='bottom rope', charts=[dict(kind='line', cats=[str(w) for w in weeks], series=[('% males', vals, GREEN), ('Target (95%)', [0.95] * len(weeks), RED)], fmt='0%', y='Males (% of sample)', x='ISO week', h=0.34, min=0.5, max=1)],
+    return dict(title='Sex Reversal (Male Conversion) Efficiency', anchor='bottom rope', charts=[dict(kind='line', cats=[str(w) for w in weeks], series=[('% males', vals, GREEN), ('Target (95%)', [0.95] * len(weeks), RED)], fmt='0%', y='Males (% of sample)', x='Week', h=0.34, min=0.5, max=1)],
                 tables=[dict(head=['Cage', 'Batch', 'DOC', 'ABW (g)', 'Samples', 'Females', '% males'], rows=tab, widths=[12, 20, 8, 10, 10, 10, 10])] if tab else [], lines=ln)
 
 def dyke(rows, year, week):
@@ -96,7 +96,7 @@ def dyke(rows, year, week):
     late = sorted((r for r in cur if r['h'] > r['t']), key=lambda r: -r['h'])
     charts = []
     if cur: charts.append(dict(kind='line', cats=[r['pond'] for r in cur], series=[('Hours on dyke', [r['h'] for r in cur], GREEN), (f'Maximum ({tgt:g} h)', [tgt] * len(cur), RED)], fmt='0', y='Hours on the dyke before collection', x='Pond (in order of collection)', h=0.34, min=0))
-    charts.append(dict(kind='barline', cats=[str(w) for w in weeks], series=[('Average hours on dyke', trend, GREEN)], line=(f'Maximum ({tgt:g} h)', [tgt] * len(weeks), RED), fmt='0', y='Average hours on the dyke', x='ISO week', h=0.34, min=0))
+    charts.append(dict(kind='barline', cats=[str(w) for w in weeks], series=[('Average hours on dyke', trend, GREEN)], line=(f'Maximum ({tgt:g} h)', [tgt] * len(weeks), RED), fmt='0', y='Average hours on the dyke', x='Week', h=0.34, min=0))
     ln, tiles = [], []
     if cur:
         hap = sum(r['n'] for r in cur); ok = sum(r['n'] for r in cur if r['h'] <= r['t'])
@@ -127,7 +127,7 @@ def sr_feed(rows, year, week):
     horm = [sum(_f(x.get('hormone_qty')) or 0 for x in by[w]) if w in by else None for w in weeks]
     tab = [[str(r.get('date'))[:10], r.get('feed_type'), r.get('feed_prepared_kg'), r.get('hormone_qty'), r.get('hygiene'), r.get('feed_quality'), r.get('sop_followed')] for r in sorted(rows, key=lambda r: str(r.get('date')), reverse=True)[:8]]
     sop = [r for r in rows if str(r.get('sop_followed') or '').strip().lower().startswith('n')]
-    return dict(title='Sex Reversal Feed Audit', anchor='bottom rope', charts=[dict(kind='bar', cats=[str(w) for w in weeks], series=[('Feed prepared (kg)', prep, GREEN)], fmt='0', y='Feed prepared (kg)', x='ISO week', h=0.3), dict(kind='bar', cats=[str(w) for w in weeks], series=[('Hormone used (kg)', horm, GOLD)], fmt='0.0', y='Hormone used (kg)', x='ISO week', h=0.3)],
+    return dict(title='Sex Reversal Feed Audit', anchor='bottom rope', charts=[dict(kind='bar', cats=[str(w) for w in weeks], series=[('Feed prepared (kg)', prep, GREEN)], fmt='0', y='Feed prepared (kg)', x='Week', h=0.3), dict(kind='bar', cats=[str(w) for w in weeks], series=[('Hormone used (kg)', horm, GOLD)], fmt='0.0', y='Hormone used (kg)', x='Week', h=0.3)],
                 tables=[dict(head=['Date', 'Feed type', 'Prepared (kg)', 'Hormone (kg)', 'Hygiene', 'Feed quality', 'SOP followed'], rows=tab, widths=[12, 30, 12, 12, 10, 12, 12])],
                 lines=[f'{len(rows)} feed preparations audited this year; SOP not followed in {len(sop)}.'])
 
@@ -233,7 +233,7 @@ def hapa_wash(rows, year, week, exchanges=None, stocked=None, flips=None, stage_
     tab2 = [[str(w_), f(rec[w_]['d']), f(rec[w_]['ex']), f(rec[w_]['i20'] + rec[w_]['i80']), ('' if w_ < start or not rec[w_]['d'] else f"{int(round(rec[w_]['d'] - rec[w_]['ex'] - rec[w_]['i20'] - rec[w_]['i80'])):+,}"), f(rec[w_]['washed']), f(rec[w_]['amt'])] for w_ in weeks[-12:]]
     return dict(title='Hapas Washed, Dispatched, Installed and Exchanged', anchor='bottom rope',
                 charts=[dict(kind='bar', cats=[str(w_) for w_ in weeks], series=[('Washed', [wash.get(w_) for w_ in weeks], GREEN), ('Dispatched', [disp.get(w_) for w_ in weeks], GOLD),
-                        ('Installed', [ins.get(w_) for w_ in weeks], PURPLE), ('Exchanged', [exch.get(w_) for w_ in weeks], CYAN)], fmt='0', y='Hapas (no.)', x='ISO week', h=0.34)],
+                        ('Installed', [ins.get(w_) for w_ in weeks], PURPLE), ('Exchanged', [exch.get(w_) for w_ in weeks], CYAN)], fmt='0', y='Hapas (no.)', x='Week', h=0.34)],
                 tables=[dict(head=['Week', 'Dispatched', 'Exchanged', 'Installed', 'Gap', 'Washed', 'Amount paid'], rows=tab2, widths=[10, 14, 14, 14, 10, 12, 16])],
                 lines=lines)
 

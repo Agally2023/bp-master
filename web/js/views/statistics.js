@@ -1,16 +1,16 @@
 // Statistics tab = a compact dashboard of the analyses (headline number, verdict, one line; tap a tile for its graph).
 // The full report format (objective, graph, table, editable Hypothesis comment, tick to include in the PowerPoint) is statSection(), shown on the Reports tab.
-import { h, clear, toast, loader } from '../util.js?v=202612251234';
-import { S, ensure, setWeek, currentWeek } from '../state.js?v=202612251234';
-import { db } from '../db.js?v=202612251234';
-import { card, kpi } from './common.js?v=202612251234';
-import { lineChart, barChart } from '../charts.js?v=202612251234';
-import { build } from '../statlist.js?v=202612251234';
-import * as T from '../stats.js?v=202612251234';
-import { METRICS, analyse } from '../forecast.js?v=202612251234';
-import { evidence } from '../evidence.js?v=202612251234';
-import { candleCard, shapeCard } from '../candles.js?v=202612251234';
-import { regressionCard } from './regcard.js?v=202612251234';
+import { h, clear, toast, loader } from '../util.js?v=202612251242';
+import { S, ensure, setWeek, currentWeek } from '../state.js?v=202612251242';
+import { db } from '../db.js?v=202612251242';
+import { card, kpi } from './common.js?v=202612251242';
+import { lineChart, barChart } from '../charts.js?v=202612251242';
+import { build } from '../statlist.js?v=202612251242';
+import * as T from '../stats.js?v=202612251242';
+import { METRICS, analyse } from '../forecast.js?v=202612251242';
+import { evidence } from '../evidence.js?v=202612251242';
+import { candleCard, shapeCard } from '../candles.js?v=202612251242';
+import { regressionCard } from './regcard.js?v=202612251242';
 
 export const STAT_KEYS = ['workstation_audits', 'parasitology_samples', 'ras_parasite_prevalence', 'ras_water_volume', 'stocking_audits', 'fry_transfers', 'fry_culling', 'egg_separation_ratings', 'egg_volumetric_jars', 'do_temp_drone', 'do_temp_mis_truck', 'egg_disinfection', 'egg_viability', 'day3_recounts', 'ibc_method_survival', 'biosecurity_audits', 'pond_flips', 'pond_prep_scoring', 'pond_feeding', 'hapa_wash_dispatch', 'bottom_rope_audits', 'hapa_exchanges', 'broodstock_density', 'hapa_cov_aerated', 'hapa_cov_unaerated', 'sr_efficiency', 'sex_reversal_feed', 'salt_bath', 'transfer_to_lake'];
 export const statKey = id => 'stat_' + id;
@@ -111,7 +111,7 @@ function forecastCard() {
     const act = [...a.v, ...Array(H).fill(null)], fc = [...Array(n - 1).fill(null), a.v.at(-1), ...a.hl.fc.map(x => x.f)];
     const hi = [...Array(n - 1).fill(null), a.v.at(-1), ...a.hl.fc.map(x => x.hi)], lo = [...Array(n - 1).fill(null), a.v.at(-1), ...a.hl.fc.map(x => x.lo)];
     const line = v => Array(n + H).fill(v);
-    const o = { labels: [...a.labels, ...a.flabels], title: m.label + ': weekly results, forecast and normal range', yTitle: m.label, xTitle: 'ISO week',
+    const o = { labels: [...a.labels, ...a.flabels], title: m.label + ': weekly results, forecast and normal range', yTitle: m.label, xTitle: 'Week', keepTail: a.flabels.length,
       series: [{ name: 'Actual', values: act, color: '#0E812E' }, { name: 'Forecast', values: fc, color: '#3B6FD4' }, { name: 'Likely high', values: hi, color: '#9DB7EA' }, { name: 'Likely low', values: lo, color: '#9DB7EA' },
         { name: 'Average', values: line(a.cc.cl), color: '#777777' }, { name: 'Upper normal limit', values: line(a.cc.ucl), color: '#D7263D' }, { name: 'Lower normal limit', values: line(a.cc.lcl), color: '#CB8306' }] };
     if (m.pct) o.fmt = v => (v * 100).toFixed(0) + '%';

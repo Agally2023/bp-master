@@ -1,31 +1,31 @@
-import { h, pct } from '../util.js?v=202612251234';
-import { lineChart, barChart } from '../charts.js?v=202612251234';
-import { table, kpi, card, noData } from './common.js?v=202612251234';
-import * as A from '../analytics.js?v=202612251234';
+import { h, pct } from '../util.js?v=202612251242';
+import { lineChart, barChart } from '../charts.js?v=202612251242';
+import { table, kpi, card, noData } from './common.js?v=202612251242';
+import * as A from '../analytics.js?v=202612251242';
 // Blocks shared by the dashboard and the report preview.
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const has = a => (a || []).some(v => v != null);
 const pc0 = v => (v * 100).toFixed(0) + '%';
 export function sinkersBlock(sk, o = {}) {
   if (!has(sk.nursery.trend) && !has(sk.broodstock.trend)) return null;
-  return lineChart({ labels: sk.labels, series: [{ name: 'Nursery (PNS), 4 sinkers', values: sk.nursery.trend, color: '#CB8306' }, { name: 'Broodstock (BS), 10 sinkers', values: sk.broodstock.trend, color: '#0E812E' }, { name: 'Standard (100%)', values: sk.labels.map(() => 1), color: '#C0392B' }], xTitle: 'ISO week', yTitle: 'Sinkers vs standard (%)', min: 0, max: 1.1, joinGaps: true, fmt: pc0, h: o.h });
+  return lineChart({ labels: sk.labels, series: [{ name: 'Nursery (PNS), 4 sinkers', values: sk.nursery.trend, color: '#CB8306' }, { name: 'Broodstock (BS), 10 sinkers', values: sk.broodstock.trend, color: '#0E812E' }, { name: 'Standard (100%)', values: sk.labels.map(() => 1), color: '#C0392B' }], xTitle: 'Week', yTitle: 'Sinkers vs standard (%)', min: 0, max: 1.1, joinGaps: true, fmt: pc0, h: o.h });
 }
 export function srEffBlock(a, o = {}) {
   if (!has(a.trend)) return [null];
-  return [lineChart({ labels: a.labels, series: [{ name: '% males', values: a.trend, color: '#0E812E' }, { name: `Target (${pc0(A.SR_TARGET)})`, values: a.labels.map(() => A.SR_TARGET), color: '#C0392B' }], xTitle: 'ISO week', yTitle: 'Males (% of sample)', min: 0.5, max: 1, joinGaps: true, fmt: pc0, h: o.h }),
+  return [lineChart({ labels: a.labels, series: [{ name: '% males', values: a.trend, color: '#0E812E' }, { name: `Target (${pc0(A.SR_TARGET)})`, values: a.labels.map(() => A.SR_TARGET), color: '#C0392B' }], xTitle: 'Week', yTitle: 'Males (% of sample)', min: 0.5, max: 1, joinGaps: true, fmt: pc0, h: o.h }),
     a.current.length ? table(['Cage', 'Batch', 'DOC', 'ABW (g)', 'Samples', 'Females', '% males'], a.current.slice(0, 10).map(r => [r.cage_no, r.batch_code, r.doc, r.abw_g, r.samples, r.females, { v: pct(r.pct_males, 1), cls: r.pct_males < A.SR_TARGET ? 'redtxt' : '' }]), { num: [2, 3, 4, 5, 6] }) : null];
 }
 export function srFeedBlock(a, o = {}) {
   if (!a.total) return [null];
-  return [barChart({ labels: a.labels, series: [{ name: 'Feed prepared (kg)', values: a.prepared, color: '#0E812E' }], xTitle: 'ISO week', yTitle: 'Feed prepared (kg)', min: 0, fmt: v => String(Math.round(v)), h: o.h }),
-    barChart({ labels: a.labels, series: [{ name: 'Hormone used (kg)', values: a.hormone, color: '#CB8306' }], xTitle: 'ISO week', yTitle: 'Hormone used (kg)', min: 0, fmt: v => v.toFixed(1), h: o.h }),
+  return [barChart({ labels: a.labels, series: [{ name: 'Feed prepared (kg)', values: a.prepared, color: '#0E812E' }], xTitle: 'Week', yTitle: 'Feed prepared (kg)', min: 0, fmt: v => String(Math.round(v)), h: o.h }),
+    barChart({ labels: a.labels, series: [{ name: 'Hormone used (kg)', values: a.hormone, color: '#CB8306' }], xTitle: 'Week', yTitle: 'Hormone used (kg)', min: 0, fmt: v => v.toFixed(1), h: o.h }),
     table(['Date', 'Feed type', 'Prepared (kg)', 'Hormone (kg)', 'Hygiene', 'Feed quality', 'SOP followed'], a.rows.map(r => [r.date, r.feed_type, r.feed_prepared_kg, r.hormone_qty, r.hygiene, r.feed_quality, { v: r.sop_followed, cls: /^n/i.test(String(r.sop_followed || '')) ? 'redtxt' : '' }]), { num: [2, 3] })];
 }
 export function washBlock(a, o = {}) {
   if (!a.sizes.length) return [null];
   const n = x => x == null ? '–' : Math.round(x).toLocaleString(), rows = a.tab.slice(-12);
   const gap = r => r.gap == null ? '–' : { v: (r.gap > 0 ? '+' : '') + Math.round(r.gap), cls: Math.abs(r.pct) > .2 ? 'late' : '' };
-  return [barChart({ labels: a.labels, series: [{ name: 'Washed', values: a.washed, color: '#0E812E' }, { name: 'Dispatched', values: a.dispatched, color: '#CB8306' }, { name: 'Installed', values: a.installed, color: '#9B59D0' }, { name: 'Exchanged', values: a.exchanged, color: '#00BDF0' }], xTitle: 'ISO week', yTitle: 'Hapas (no.)', min: 0, fmt: v => String(Math.round(v)), legend: true, h: o.h }),
+  return [barChart({ labels: a.labels, series: [{ name: 'Washed', values: a.washed, color: '#0E812E' }, { name: 'Dispatched', values: a.dispatched, color: '#CB8306' }, { name: 'Installed', values: a.installed, color: '#9B59D0' }, { name: 'Exchanged', values: a.exchanged, color: '#00BDF0' }], xTitle: 'Week', yTitle: 'Hapas (no.)', min: 0, fmt: v => String(Math.round(v)), legend: true, h: o.h }),
     h('div', {}, h('h4', {}, 'Dispatched = exchanged + installed'), table(['Week', 'Dispatched', 'Exchanged', 'Installed', 'Gap', 'Gap %'], rows.map(r => [r.label, n(r.dispatched), n(r.exchanged), n(r.installed), gap(r), r.pct == null ? '–' : (r.pct * 100).toFixed(1) + '%']), { num: [1, 2, 3, 4, 5] }),
       h('h4', { class: 'mt' }, 'Amount paid (washed × rate)'), table(['Week', 'Washed', 'Amount paid', 'Per hapa'], rows.map(r => [r.label, n(r.washed), n(r.amount), r.washed - r.unpriced > 0 ? (r.amount / (r.washed - r.unpriced)).toFixed(1) : '–']), { num: [1, 2, 3] }),
       h('h4', { class: 'mt' }, 'By hapa size, in view'), table(['Hapa size', 'Washed', 'Dispatched', 'Installed', 'Amount paid'], a.sizes.map(r => [r.size, r.washed, r.dispatched, r.installed, Math.round(r.amount).toLocaleString()]), { num: [1, 2, 3, 4] }))];
@@ -76,7 +76,7 @@ export function saltBlocks(a) {
     pctChart({ labels: a.sites.map(s => s.lab), series: [{ name: 'Before bath', values: a.sites.map(s => s.before), color: R }, { name: 'After bath', values: a.sites.map(s => s.after), color: G }], xTitle: 'Parasite and site', yTitle: 'Mean prevalence (%)' }),
     h('div', { class: 'note' }, a.nPaired < 10 ? `Only ${a.nPaired} hapas have parasite counts before and after the bath, so read this as an indication, not a conclusion.` : 'Mean prevalence of the sampled hapas, before and after the salt bath.')));
   if (a.per.before.some(v => v != null)) out.push(card('Parasite prevalence before and after the bath, by period',
-    lineChart({ labels: a.per.labels, series: [{ name: 'Before bath', values: a.per.before, color: R }, { name: 'After bath', values: a.per.after, color: G }], xTitle: 'ISO week', yTitle: 'Mean prevalence (%)', fmt: v => (v * 100).toFixed(0) + '%', min: 0 }),
+    lineChart({ labels: a.per.labels, series: [{ name: 'Before bath', values: a.per.before, color: R }, { name: 'After bath', values: a.per.after, color: G }], xTitle: 'Week', yTitle: 'Mean prevalence (%)', fmt: v => (v * 100).toFixed(0) + '%', min: 0 }),
     h('div', { class: 'note' }, 'Mean prevalence of the hapas treated in each day, week or month (the Daily, Weekly and Monthly buttons above change the period).')));
   if (a.hapas.some(x => x.c != null)) out.push(card('Salt concentration and parasite prevalence',
     pctChart({ labels: a.hapas.map(x => `${x.id} · ${x.c ?? '?'}`), series: [{ name: 'Before bath', values: a.hapas.map(x => x.b), color: R }, { name: 'After bath', values: a.hapas.map(x => x.a), color: G }], xTitle: 'Hapa · salt concentration (ppt)', yTitle: 'Mean prevalence (%)' }),
@@ -107,7 +107,7 @@ export function dykeBlocks(a) {
     kpi('Dirty hapas: longest stay', f1(st.max) + ' h', { cls: 'cyan', note: st.max > a.target ? `${(st.max - a.target).toFixed(1)} h over the maximum` : 'within the maximum' }),
     kpi('Dirty hapas: ponds over ' + a.target + ' h', String(st.late.length), { note: `of ${st.batches} collected`, good: st.late.length === 0 })) : null;
   const curve = has ? lineChart({ labels: a.labels, series: [{ name: 'Hours on dyke', values: a.values }], xTitle: 'Pond (in order of collection)', yTitle: 'Hours on the dyke before collection', min: 0, target: a.target, targetLabel: a.target + ' h maximum', fmt: v => String(Math.round(v * 10) / 10), valueLabels: a.values.length <= 16, maxLabels: 40, w: Math.max(520, a.values.length * 18) }) : null;
-  const trend = a.avgTrend.some(v => v != null) ? barChart({ labels: a.trendLabels, series: [{ name: 'Average hours on dyke', values: a.avgTrend }], xTitle: 'ISO week', yTitle: 'Average hours on the dyke', min: 0, target: a.target, targetLabel: a.target + ' h maximum', fmt: v => String(Math.round(v * 10) / 10), valueLabels: true }) : null;
+  const trend = a.avgTrend.some(v => v != null) ? barChart({ labels: a.trendLabels, series: [{ name: 'Average hours on dyke', values: a.avgTrend }], xTitle: 'Week', yTitle: 'Average hours on the dyke', min: 0, target: a.target, targetLabel: a.target + ' h maximum', fmt: v => String(Math.round(v * 10) / 10), valueLabels: true }) : null;
   const late = st.late.length ? table(['Pond', 'Hapas', 'Exchanged', 'Collected', 'Hours on dyke', 'Over by (h)', 'Reason'], st.late.map(r => [r.pond, r.n, dm(r.ex), dm(r.co), { v: f1(r.h), cls: 'poor' }, f1(r.h - r.t), r.why || '–']), { num: [1, 4, 5] }) : null;
   const why = a.reasons.length ? table(['Reason for staying over ' + a.target + ' h', 'Ponds', 'Hapas', 'Average over (h)'], a.reasons.map(r => [r.why, r.batches, r.hapas, r.avgOver.toFixed(1)]), { num: [1, 2, 3] }) : null;
   return [card('Hapas on the dyke before collection (hours since exchange)', has ? h('div', {}, kp, curve) : noData('No dirty hapas were collected in this period'),

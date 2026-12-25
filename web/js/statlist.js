@@ -1,8 +1,8 @@
 // The statistics catalogue: each analysis reads the year-to-date records up to the selected week and returns
 // { n, stats:[[label,value]], comment:"Hypothesis: ...", chart?, table? }  (or null when there is nothing to analyse).
 // chart = { kind:'line'|'bar', cats, series:[[name, values, hex]], x, y, pct?, min?, max? }; table = { head, rows }.
-import * as T from './stats.js?v=202612251234';
-import { S } from './state.js?v=202612251234';
+import * as T from './stats.js?v=202612251242';
+import { S } from './state.js?v=202612251242';
 const { fp, fn, fpc, describe, clean } = T;
 const G = '0E812E', O = 'CB8306', R = 'C0392B', C = '00BDF0', B = '3B6FD4', P = '9B59D0';
 const num = v => { if (v == null || v === '') return null; const x = Number(String(v).replace(/[^0-9.\-eE]/g, '')); return Number.isFinite(x) ? x : null; };
@@ -30,7 +30,7 @@ export function build(D, y, w) {
     const rows = R_('workstation_audits'), wk = weekly(rows, r => r), ks = wk.vals.map(a => T.sum(a.map(r => num(r.compliant_islands) || 0))), ns = wk.vals.map(a => T.sum(a.map(r => num(r.total_islands) || 0)));
     if (ns.filter(n => n).length < 3) return null; const pc = T.pChart(ks, ns), vals = ks.map((k, i) => ns[i] ? k / ns[i] : null), mk = T.mannKendall(vals), outW = wk.cats.filter((_, i) => pc.pts[i].out);
     return { n: T.sum(ns), stats: [['Overall compliance', fpc(pc.pbar)], ['Weeks', vals.filter(v => v != null).length], ['Mann-Kendall tau', fn(mk.tau)], ['Out-of-control weeks', outW.join(', ') || 'none']],
-      chart: { kind: 'line', cats: wk.cats, series: [['Compliance', vals, G], ['Average', vals.map(() => pc.pbar), R]], x: 'ISO week', y: 'Islands compliant (%)', pct: true, min: 0, max: 1 },
+      chart: { kind: 'line', cats: wk.cats, series: [['Compliance', vals, G], ['Average', vals.map(() => pc.pbar), R]], x: 'Week', y: 'Islands compliant (%)', pct: true, min: 0, max: 1 },
       comment: hyp('workstation compliance has no upward or downward trend over the year', mk.p, `Mann-Kendall tau ${fn(mk.tau)}`, `Compliance is ${dirw(mk.tau, 'improving', 'declining')} week on week; average ${fpc(pc.pbar)}.`, `Compliance is stable around ${fpc(pc.pbar)}; ${outW.length ? 'weeks ' + outW.join(', ') + ' were outside control limits and need review' : 'no week breached the control limits'}.`) };
   });
   add('ws_ras', 'Incubation', 'Workstation compliance by RAS unit', 'Find out whether some RAS units are consistently less compliant than others.', () => {
@@ -50,7 +50,7 @@ export function build(D, y, w) {
   });
   add('para_trend', 'Incubation', 'Daily RAS parasite prevalence trend', 'Test whether parasite pressure is rising or falling and whether stage groups differ.', () => {
     const rows = R_('ras_parasite_prevalence'), wk = weekly(rows, r => frac(r.prevalence)), v = wk.vals.map(mean); if (v.filter(x => x != null).length < 4) return null; const mk = T.mannKendall(v), kr = T.kruskal([...grp(rows, r => r.stage_group, r => frac(r.prevalence)).values()]);
-    return { n: rows.length, stats: [['Days with any parasite', fpc(rows.filter(r => frac(r.prevalence) > 0).length / (rows.length || 1))], ['Median prevalence', mi(rows.map(r => frac(r.prevalence)), fpc)], ['90th percentile prevalence', fpc(T.quantile(clean(rows.map(r => frac(r.prevalence))).sort((a, b) => a - b), 0.9))], ['Mann-Kendall tau', fn(mk.tau)], ['Kruskal-Wallis p (stage groups)', fp(kr.p)]], chart: { kind: 'line', cats: wk.cats, series: [['Prevalence', v, O]], x: 'ISO week', y: 'Prevalence (%)', pct: true, min: 0 },
+    return { n: rows.length, stats: [['Days with any parasite', fpc(rows.filter(r => frac(r.prevalence) > 0).length / (rows.length || 1))], ['Median prevalence', mi(rows.map(r => frac(r.prevalence)), fpc)], ['90th percentile prevalence', fpc(T.quantile(clean(rows.map(r => frac(r.prevalence))).sort((a, b) => a - b), 0.9))], ['Mann-Kendall tau', fn(mk.tau)], ['Kruskal-Wallis p (stage groups)', fp(kr.p)]], chart: { kind: 'line', cats: wk.cats, series: [['Prevalence', v, O]], x: 'Week', y: 'Prevalence (%)', pct: true, min: 0 },
       comment: hyp('weekly parasite prevalence shows no trend', mk.p, `tau ${fn(mk.tau)}`, `Prevalence is ${dirw(mk.tau, 'rising: tighten disinfection and quarantine', 'falling: current treatment appears to work')}.`, `Prevalence is flat (parasites seen on ${fpc(rows.filter(r => frac(r.prevalence) > 0).length / (rows.length || 1))} of days); stage groups ${kr.p != null && kr.p < 0.05 ? 'differ significantly' : 'do not differ significantly'}.`) };
   });
   add('water_shift', 'Incubation', 'RAS water volume added: shifts and stability', 'Check whether water use differs between shifts and whether any day is abnormal (leak, over-flushing).', () => {
@@ -63,7 +63,7 @@ export function build(D, y, w) {
   add('stock_dev', 'Fry', 'Fry stocking: actual vs required numbers', 'Test whether actual stocked numbers match the required numbers or are systematically above/below (median, Wilcoxon signed-rank).', () => {
     const rows = R_('stocking_audits').map(r => { const q = num(r.req), a = num(r.actual); return q && a != null ? { d: (a - q) / q, wk: r.iso_week } : null; }).filter(Boolean); if (rows.length < 4) return null;
     const t = w1(rows.map(x => x.d), 0), within = rows.filter(x => Math.abs(x.d) <= 0.05).length / rows.length, wk = weekly(rows.map(x => ({ iso_week: x.wk, d: x.d })), x => x.d);
-    return { n: rows.length, stats: [['Median deviation', mi(rows.map(x => x.d), fpc)], ['Within ±5% of required', fpc(within)], ['95% of audits between', `${fpc(t.lo)} and ${fpc(t.hi)}`]], chart: { kind: 'bar', cats: wk.cats, series: [['Median deviation from required', wk.vals.map(med), G]], x: 'ISO week', y: 'Deviation (%)', pct: true },
+    return { n: rows.length, stats: [['Median deviation', mi(rows.map(x => x.d), fpc)], ['Within ±5% of required', fpc(within)], ['95% of audits between', `${fpc(t.lo)} and ${fpc(t.hi)}`]], chart: { kind: 'bar', cats: wk.cats, series: [['Median deviation from required', wk.vals.map(med), G]], x: 'Week', y: 'Deviation (%)', pct: true },
       comment: hyp('the median stocked number equals the required number (deviation = 0)', t.p, `median deviation ${fpc(t.median)}, W ${fn(t.W, 0)}`, `Stocking is biased ${dirw(t.median, 'above', 'below')} requirement by a median of ${fpc(Math.abs(t.median))}; recalibrate ABW sampling and counting.`, `No systematic bias; ${fpc(within)} of audits are within ±5% of required.`) };
   });
   add('stock_agree', 'Fry', 'Fry stocking: agreement of required and actual', 'Measure the typical size of the gap between required and actual numbers and the range that covers 95% of audits.', () => {
@@ -126,7 +126,7 @@ export function build(D, y, w) {
   add('survival_pond', 'Nursery', 'Day-3 survival: differences between ponds and trend', 'Detect ponds with poor early survival and check whether survival is trending.', () => {
     const rows = R_('day3_recounts').map(r => ({ ...r, s: frac(r.survival) })).filter(r => r.s != null); if (rows.length < 6) return null; const m = grp(rows, r => r.pond, r => r.s), ks = [...m.keys()].filter(k => m.get(k).length >= 2), kr = ks.length > 1 ? T.kruskal(ks.map(k => m.get(k))) : { p: null }, wk = weekly(rows, r => r.s), mk = T.mannKendall(wk.vals.map(med));
     const worst = ks.length ? ks.reduce((a, b) => med(m.get(b)) < med(m.get(a)) ? b : a) : null, over = rows.filter(r => r.s > 1.0001).length;
-    return { n: rows.length, stats: [['Median survival', mi(rows.map(r => r.s), fpc)], ['Worst pond', worst ? `${worst} ${fpc(med(m.get(worst)))}` : '–'], ['Trend tau', fn(mk.tau)]], chart: { kind: 'line', cats: wk.cats, series: [['Median day-3 survival', wk.vals.map(med), G]], x: 'ISO week', y: 'Survival (%)', pct: true, min: 0, max: 1 },
+    return { n: rows.length, stats: [['Median survival', mi(rows.map(r => r.s), fpc)], ['Worst pond', worst ? `${worst} ${fpc(med(m.get(worst)))}` : '–'], ['Trend tau', fn(mk.tau)]], chart: { kind: 'line', cats: wk.cats, series: [['Median day-3 survival', wk.vals.map(med), G]], x: 'Week', y: 'Survival (%)', pct: true, min: 0, max: 1 },
       comment: hyp('day-3 survival is the same across ponds', kr.p, `H ${fn(kr.H)}, df ${kr.df}`, `Survival differs between ponds; ${worst} is lowest (median ${fpc(med(m.get(worst)))}). Investigate its preparation and stocking.`, `Ponds perform alike (median ${fpc(med(rows.map(r => r.s)))}); weekly trend is ${mk.p != null && mk.p < 0.05 ? dirw(mk.tau, 'improving', 'declining') : 'flat'}.`) + (over > 0 ? ` Data check: ${over} of ${rows.length} recounts (${fpc(over / rows.length, 0)}) show survival above 100%; correct the stocked or recounted numbers.` : '') };
   });
   add('survival_abw', 'Nursery', 'Does stocking ABW predict day-3 survival?', 'Test whether heavier or lighter fry at stocking survive better, to refine the stocking-size target.', () => {
@@ -176,7 +176,7 @@ export function build(D, y, w) {
   add('wash', 'Nursery', 'Hapa washing throughput and cost', 'Track the washing rate vs hapas received and whether cost per hapa is drifting.', () => {
     const rows = R_('hapa_wash_dispatch'), p = T.pearson(rows.map(r => num(r.received)), rows.map(r => num(r.washed))), wk = weekly(rows, r => num(r.cost) != null && num(r.washed) ? num(r.cost) / num(r.washed) : null), cv = wk.vals.map(med), mk = T.mannKendall(cv); if (p.n < 4) return null;
     const rec = T.sum(rows.map(r => num(r.received) || 0)), wsh = T.sum(rows.map(r => num(r.washed) || 0));
-    return { n: rows.length, stats: [['Washed / received', fpc(rec ? wsh / rec : null)], ['Pearson r (received vs washed)', fn(p.r)], ['Cost per hapa trend tau', fn(mk.tau)]], chart: cv.filter(x => x != null).length > 2 ? { kind: 'line', cats: wk.cats, series: [['Median cost per washed hapa', cv, B]], x: 'ISO week', y: 'Cost per hapa', min: 0 } : null,
+    return { n: rows.length, stats: [['Washed / received', fpc(rec ? wsh / rec : null)], ['Pearson r (received vs washed)', fn(p.r)], ['Cost per hapa trend tau', fn(mk.tau)]], chart: cv.filter(x => x != null).length > 2 ? { kind: 'line', cats: wk.cats, series: [['Median cost per washed hapa', cv, B]], x: 'Week', y: 'Cost per hapa', min: 0 } : null,
       comment: hyp('cost per washed hapa has no trend', mk.p, `tau ${fn(mk.tau)}`, `Cost per hapa is ${dirw(mk.tau, 'rising: review labour and wash-rate agreements', 'falling: efficiency is improving')}.`, `Cost per hapa is stable; ${fpc(rec ? wsh / rec : null)} of received hapas were washed (r ${fn(p.r)}).`) };
   });
   // ---------------- Broodstock

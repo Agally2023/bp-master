@@ -1,6 +1,6 @@
-import { download } from './util.js?v=202612251234';
-import { S } from './state.js?v=202612251234';
-import { periodWord } from './period.js?v=202612251234';
+import { download } from './util.js?v=202612251242';
+import { S } from './state.js?v=202612251242';
+import { periodWord } from './period.js?v=202612251242';
 // Dependency-free SVG charts in the Victory Farms palette.
 // Bars never use red (red is reserved for targets / non-compliance markers): their own palette, in order
 export const BARPAL = ['#0E812E', '#CB8306', '#00BDF0', '#3B6FD4', '#9B59D0', '#14A3A3'];
@@ -13,8 +13,23 @@ const fmtDef = v => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.t
 // and value labels only while they stay readable (more than 16 labels (points x lines) would overprint each other).
 const SAME = { '#C0392B': '#D7263D', '#c0392b': '#D7263D', '#FFC000': '#CB8306', '#ffc000': '#CB8306', '#7030A0': '#9B59D0', '#7030a0': '#9B59D0' };
 const hue = c => SAME[c] || c;
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// x labels written for people: 12-22 / 2026-12-22 become "22 Dec", 2026-12 becomes "Dec 26"
+const pretty = l => { const s = String(l); let m; if ((m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s))) return +m[3] + ' ' + MON3[+m[2] - 1]; if ((m = /^(\d{2})-(\d{2})$/.exec(s))) return +m[2] + ' ' + MON3[+m[1] - 1]; if ((m = /^(\d{4})-(\d{2})$/.exec(s))) return MON3[+m[2] - 1] + ' ' + m[1].slice(2); return l; };
+const RECENT = 6;   // a graph with weeks on the x axis shows the latest 6 weeks only (the projection after them stays)
+function recentWeeks(n) {
+  const L = n.labels.length, tail = n.keepTail || 0;
+  if (S.period !== 'week' || n.allWeeks || L - tail <= RECENT) return n;
+  const weekly = /week/i.test(n.xTitle || '') || /by week|weekly|per week/i.test(n.title || '');
+  if (!weekly || !n.labels.slice(0, L - tail).every(l => /^(W|Wk |Week )?\d{1,2}$/.test(String(l).trim()))) return n;
+  const from = L - tail - RECENT, cut = a => Array.isArray(a) && a.length === L ? a.slice(from) : a, r = { ...n, labels: n.labels.slice(from), labelStep: undefined };
+  r.series = n.series.map(s => ({ ...s, values: cut(s.values) })); if (n.line) r.line = { ...n.line, values: cut(n.line.values) };
+  for (const k of Object.keys(n)) if (!['labels', 'series', 'line'].includes(k) && Array.isArray(n[k]) && n[k].length === L) r[k] = n[k].slice(from);
+  return r;
+}
 function norm(o) {
-  const n = { ...o, series: o.series.map(s => ({ ...s, color: s.color ? hue(s.color) : s.color })) };
+  let n = { ...o, series: o.series.map(s => ({ ...s, color: s.color ? hue(s.color) : s.color })) };
+  if (!n.noRecent && Array.isArray(n.labels)) { n = recentWeeks(n); n.labels = n.labels.map(pretty); }
   if (n.line) n.line = { ...n.line, color: n.line.color ? hue(n.line.color) : n.line.color };
   if (!n.yTitle && n.series.length === 1 && n.series[0].name) n.yTitle = n.series[0].name;
   if (n.valueLabels && !n.stacked && n.valueLabels !== 'always' && n.labels.length * n.series.length > 16) n.valueLabels = false;
@@ -47,7 +62,7 @@ function frame(o) {
   }
   const step = o.labelStep || Math.ceil(o.labels.length / (o.maxLabels || 14));
   // axis titles (every chart carries both)
-  if (o.xTitle) svg.append(el('text', { x: m.l + iw / 2, y: H - 6, 'text-anchor': 'middle', fill: '#222', 'font-weight': 700 }, o.xTitle === 'ISO week' ? periodWord[S.period] || o.xTitle : o.xTitle));
+  if (o.xTitle) svg.append(el('text', { x: m.l + iw / 2, y: H - 6, 'text-anchor': 'middle', fill: '#222', 'font-weight': 700 }, o.xTitle === 'Week' ? periodWord[S.period] || o.xTitle : o.xTitle));
   if (o.yTitle) svg.append(el('text', { transform: `translate(13,${m.t + ih / 2}) rotate(-90)`, 'text-anchor': 'middle', fill: '#222', 'font-weight': 700 }, o.yTitle));
   return { svg, W, H, m, iw, ih, y, f, lo, hi, step };
 }
@@ -135,7 +150,7 @@ function downloadPng(c, o0) {
 export function candleChart(o0) {
   const cs = o0.candles, hs = cs.map(c => c && c.h), ls = cs.map(c => c && c.l), n = cs.length;
   const all = [...hs, ...ls, ...(o0.target != null ? [o0.target] : [])].filter(v => v != null), L = Math.min(...all), H = Math.max(...all), pad = (H - L) * 0.12 || 1;   // a candle chart is about the spread, so the scale does not start at zero
-  const o = norm({ ...o0, min: o0.min ?? Math.max(0, Math.floor((L - pad) / ((H - L) > 40 ? 10 : (H - L) > 15 ? 5 : (H - L) > 6 ? 2 : 1)) * ((H - L) > 40 ? 10 : (H - L) > 15 ? 5 : (H - L) > 6 ? 2 : 1)), series: [{ name: o0.name || 'value', values: [...hs, ...ls] }], labels: o0.labels }), c = frame(o), { svg, m, iw, y, f } = c, x = i => m.l + (i + 0.5) * iw / n, bw = Math.max(4, Math.min(22, iw / n * 0.55));
+  const o = norm({ ...o0, noRecent: true, min: o0.min ?? Math.max(0, Math.floor((L - pad) / ((H - L) > 40 ? 10 : (H - L) > 15 ? 5 : (H - L) > 6 ? 2 : 1)) * ((H - L) > 40 ? 10 : (H - L) > 15 ? 5 : (H - L) > 6 ? 2 : 1)), series: [{ name: o0.name || 'value', values: [...hs, ...ls] }], labels: o0.labels }), c = frame(o), { svg, m, iw, y, f } = c, x = i => m.l + (i + 0.5) * iw / n, bw = Math.max(4, Math.min(22, iw / n * 0.55));
   o.labels.forEach((l, i) => { if ((n - 1 - i) % c.step === 0) svg.append(el('text', { x: x(i), y: c.H - m.b + 15, 'text-anchor': 'middle', fill: '#444' }, l)); });
   cs.forEach((k, i) => {
     if (!k) return; const up = k.c >= k.o, col = up ? '#0E812E' : '#CB8306', low = o.lowIsBad && o.target != null && k.l < o.target, g = el('g', {});
@@ -156,7 +171,7 @@ const quant = (a, q) => { const p = (a.length - 1) * q, i = Math.floor(p); retur
 export function violinChart(o0) {
   const gs = o0.groups.map(g => ({ ...g, vals: [...g.vals].filter(v => Number.isFinite(v)).sort((a, b) => a - b) })), n = gs.length, minN = o0.minN || 8;
   const all = [...gs.flatMap(g => g.vals), ...(o0.target != null ? [o0.target] : [])], L = Math.min(...all), H = Math.max(...all), pad = (H - L) * 0.1 || 1, st = (H - L) > 40 ? 10 : (H - L) > 15 ? 5 : (H - L) > 6 ? 2 : 1;
-  const o = norm({ ...o0, min: o0.min ?? Math.max(0, Math.floor((L - pad) / st) * st), series: [{ name: o0.name || 'value', values: [L, H] }], labels: o0.labels }), c = frame(o), { svg, m, iw, y, f } = c, x = i => m.l + (i + 0.5) * iw / n, hw = Math.min(iw / n * 0.44, 38);
+  const o = norm({ ...o0, noRecent: true, min: o0.min ?? Math.max(0, Math.floor((L - pad) / st) * st), series: [{ name: o0.name || 'value', values: [L, H] }], labels: o0.labels }), c = frame(o), { svg, m, iw, y, f } = c, x = i => m.l + (i + 0.5) * iw / n, hw = Math.min(iw / n * 0.44, 38);
   o.labels.forEach((l, i) => { if ((n - 1 - i) % c.step === 0) { svg.append(el('text', { x: x(i), y: c.H - m.b + 15, 'text-anchor': 'middle', fill: '#444' }, l)); svg.append(el('text', { x: x(i), y: c.H - m.b + 27, 'text-anchor': 'middle', fill: '#777', 'font-size': 9 }, 'n = ' + gs[i].vals.length)); } });
   gs.forEach((g, i) => {
     const v = g.vals; if (v.length < minN) { svg.append(el('text', { x: x(i), y: y((c.lo + c.hi) / 2), 'text-anchor': 'middle', fill: '#888', 'font-size': 10 }, 'too few')); return; }

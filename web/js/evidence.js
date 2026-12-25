@@ -2,7 +2,7 @@
 //  * p-value  -> bell curve of the test statistic under "no difference"; the rejection zone (alpha 0.05) and the area beyond the observed result are shaded
 //  * rho / tau -> strength-of-relationship scale (-1 to +1) with shaded bands and an illustrative trend line tilted by the value
 //  * IQR / median / lowest / highest -> box-and-whisker plot with the interquartile box shaded
-import * as T from './stats.js?v=202612251234';
+import * as T from './stats.js?v=202612251242';
 const NS = 'http://www.w3.org/2000/svg';
 const el = (t, a = {}, txt) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
 const G = '#0E812E', RD = '#D7263D', GO = '#CB8306', GREY = '#8a948c', TXT = '#444';
@@ -201,7 +201,7 @@ function trendPlot(ys, res, a) {
   for (let i = 0; i <= 4; i++) { const v = y0 + (y1 - y0) * i / 4; svg.append(el('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: 'gl' }), el('text', { x: m.l - 6, y: y(v) + 3, 'text-anchor': 'end', fill: '#555' }, fmtv(v, pct))); }
   const step = Math.ceil(ys.length / 10); ys.forEach((_, i) => { if (i % step === 0) svg.append(el('text', { x: x(i + 1), y: H - m.b + 14, 'text-anchor': 'middle', fill: '#555' }, labs ? String(labs[i]).slice(0, 8) : i + 1)); });
   svg.append(el('polyline', { points: P.map(p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' '), fill: 'none', stroke: G, 'stroke-width': 2 }), ...P.map(p => el('circle', { cx: x(p[0]), cy: y(p[1]), r: 3.5, fill: G })));
-  svg.append(el('line', { x1: x(1), y1: y(ic + slope), x2: x(ys.length), y2: y(ic + slope * ys.length), stroke: RD, 'stroke-width': 2.4, 'stroke-dasharray': '6 4' }), el('text', { x: m.l + (W - m.l - m.r) / 2, y: H - 4, 'text-anchor': 'middle', fill: '#222', 'font-weight': 700 }, a.chart?.x === 'ISO week' ? 'Period (in order)' : a.chart?.x || 'Order'), el('text', { transform: `translate(13,${m.t + (H - m.t - m.b) / 2}) rotate(-90)`, 'text-anchor': 'middle', fill: '#222', 'font-weight': 700 }, a.chart?.y || 'Value'));
+  svg.append(el('line', { x1: x(1), y1: y(ic + slope), x2: x(ys.length), y2: y(ic + slope * ys.length), stroke: RD, 'stroke-width': 2.4, 'stroke-dasharray': '6 4' }), el('text', { x: m.l + (W - m.l - m.r) / 2, y: H - 4, 'text-anchor': 'middle', fill: '#222', 'font-weight': 700 }, a.chart?.x === 'Week' ? 'Period (in order)' : a.chart?.x || 'Order'), el('text', { transform: `translate(13,${m.t + (H - m.t - m.b) / 2}) rotate(-90)`, 'text-anchor': 'middle', fill: '#222', 'font-weight': 700 }, a.chart?.y || 'Value'));
   return box;
 }
 

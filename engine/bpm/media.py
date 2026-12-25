@@ -231,7 +231,7 @@ def add_brood_slide(out, bd, lines, anchor='hapa exchange'):
         gf = s.shapes.add_chart(XL_CHART_TYPE.LINE_MARKERS, Emu(x), Emu(int(H * 0.15)), Emu(int(W * 0.45)), Emu(int(H * 0.50)), cd); ch = gf.chart
         ch.has_legend = True; ch.legend.position = XL_LEGEND_POSITION.BOTTOM; ch.legend.include_in_layout = False
         va = ch.value_axis; va.minimum_scale = 0; va.tick_labels.number_format = '0%'; va.tick_labels.number_format_is_linked = False; va.has_major_gridlines = True
-        va.has_title = True; va.axis_title.text_frame.text = ytitle; ch.category_axis.has_title = True; ch.category_axis.axis_title.text_frame.text = 'ISO week'
+        va.has_title = True; va.axis_title.text_frame.text = ytitle; ch.category_axis.has_title = True; ch.category_axis.axis_title.text_frame.text = 'Week'
         for se, col in zip(ch.plots[0].series, (color, RGBColor(0xC0, 0x39, 0x2B))):
             se.format.line.color.rgb = col; se.format.line.width = Pt(2.25); se.smooth = False
             se.marker.format.fill.solid(); se.marker.format.fill.fore_color.rgb = col
@@ -266,7 +266,7 @@ def add_rope_slide(out, gn, gb, fails, lines, anchor='bottom rope'):
     ch = s.shapes.add_chart(XL_CHART_TYPE.LINE_MARKERS, Emu(int(W * 0.03)), Emu(int(H * 0.15)), Emu(int(W * 0.45)), Emu(int(H * 0.52)), cd).chart
     ch.has_legend = True; ch.legend.position = XL_LEGEND_POSITION.BOTTOM; ch.legend.include_in_layout = False; ch.has_title = False
     va = ch.value_axis; va.minimum_scale = 0; va.maximum_scale = 1; va.tick_labels.number_format = '0%'; va.tick_labels.number_format_is_linked = False
-    va.has_title = True; va.axis_title.text_frame.text = 'Hapas conforming (%)'; ch.category_axis.has_title = True; ch.category_axis.axis_title.text_frame.text = 'ISO week'
+    va.has_title = True; va.axis_title.text_frame.text = 'Hapas conforming (%)'; ch.category_axis.has_title = True; ch.category_axis.axis_title.text_frame.text = 'Week'
     for se, col in zip(ch.plots[0].series, (RGBColor(0xCB, 0x83, 0x06), RGBColor(0x0E, 0x81, 0x2E))):
         se.format.line.color.rgb = col; se.format.line.width = Pt(2.25); se.smooth = False; se.marker.format.fill.solid(); se.marker.format.fill.fore_color.rgb = col
     rows = [[u, p, h, m] for u, lst in fails for p, h, m in lst[:7]]
@@ -343,6 +343,50 @@ def restyle_tables(prs):
 def _drop(prs, idx):
     lst = prs.slides._sldIdLst; sid = list(lst)[idx]; prs.part.drop_rel(sid.rId); lst.remove(sid)
 
+RECENT_WEEKS = 6
+def recent_weeks(prs):
+    """Charts whose x axis is the week show only the latest 6 weeks (neat, readable), and the axis reads 'Week', never 'Week'.
+    Month reports are left alone (their axis is months)."""
+    from . import period as _P
+    import re
+    from pptx.chart.data import CategoryChartData
+    C = '{http://schemas.openxmlformats.org/drawingml/2006/chart}'
+    def charts(shapes):
+        for sh in shapes:
+            if sh.shape_type == 6: yield from charts(sh.shapes)
+            elif getattr(sh, 'has_chart', False) and sh.has_chart: yield sh.chart
+    for sl in prs.slides:
+        for ch in charts(sl.shapes):
+            try:
+                ca = ch.category_axis
+                if not (ca.has_title and 'week' in ca.axis_title.text_frame.text.lower()): continue
+                if not _P.MODE['month']:
+                    for p_ in ca.axis_title.text_frame.paragraphs:
+                        for r in p_.runs: r.text = re.sub(r'(?i)iso\s*week', 'Week', r.text)
+                    cats = [str(c) for c in ch.plots[0].categories]
+                    if len(cats) <= RECENT_WEEKS or not all(re.fullmatch(r'W?\s?\d{1,2}(\.0)?', c.strip()) for c in cats): continue
+                    cut = len(cats) - RECENT_WEEKS
+                    try:
+                        fmt = 'General'
+                        for fc in ch._chartSpace.iter(C + 'formatCode'): fmt = fc.text or 'General'; break
+                        cd = CategoryChartData(number_format=fmt); cd.categories = cats[cut:]
+                        for pl in ch.plots:
+                            for se in pl.series: cd.add_series(se.name, list(se.values)[cut:])
+                        ch.replace_data(cd)
+                    except Exception:      # fall back to trimming the stored points directly
+                        for ser in ch._chartSpace.iter(C + 'ser'):
+                            for tag in ('cat', 'val'):
+                                for node in ser.findall(C + tag):
+                                    for cache in [x for x in node.iter() if x.tag in (C + 'strCache', C + 'numCache')]:
+                                        for pt in cache.findall(C + 'pt'):
+                                            i = int(pt.get('idx'))
+                                            if i < cut: cache.remove(pt)
+                                            else: pt.set('idx', str(i - cut))
+                                        pc = cache.find(C + 'ptCount')
+                                        if pc is not None: pc.set('val', str(RECENT_WEEKS))
+            except Exception:
+                pass
+
 def finish(out, week, images, exclude):
     prs = Presentation(out); by = {}
     for im in images: by.setdefault((im['section_key'], im['kind']), []).append(im)
@@ -372,7 +416,7 @@ def finish(out, week, images, exclude):
     except Exception as e:
         from .pipeline import warn; warn('Excluded slides', e)
     from .pipeline import warn      # cosmetic passes must never stop the report from being produced
-    for name, fn in (('Table styling', restyle_tables), ('Logos', add_table_logos), ('Chart colours', no_red_bars)):
+    for name, fn in (('Table styling', restyle_tables), ('Logos', add_table_logos), ('Chart colours', no_red_bars), ('Recent weeks on charts', recent_weeks)):
         try: fn(prs)
         except Exception as e: warn(name, e)
     try: from . import deck as _deck; _deck.apply_typography(prs); _deck.apply_dashboard_look(prs)

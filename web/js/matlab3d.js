@@ -1,8 +1,8 @@
 // 3D analyses in the style of MATLAB: quadratic response surfaces (fitlm 'quadratic'), a two-way mesh with ANOVA shares, and descriptive meshes.
 // Pure maths + the .m script writer; the drawing is in views/matlab.js.
-import { holt } from './forecast.js?v=202612251234';
-import { weekly } from './weekly.js?v=202612251234';
-import { S, ensure } from './state.js?v=202612251234';
+import { holt } from './forecast.js?v=202612251242';
+import { weekly } from './weekly.js?v=202612251242';
+import { S, ensure } from './state.js?v=202612251242';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 const sdv = a => { const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / Math.max(1, a.length - 1)); };
@@ -71,11 +71,11 @@ export const ANALYSES = [
     objective: 'Show how the number stocked and the survival of the fingerlings together decide the pieces that reach the lake, which is the stock-to-lake target.',
     use: 'Where the surface rises with survival, each extra survival point is worth the pieces shown on the vertical axis; where it rises with stocking only, extra fry are being stocked to make up for losses. The target lines on the Contribution tab show what the lake needs.',
     get: d => { const o = { x: [], y: [], z: [], t: [] }; for (const w of weekly()) { const x = w.pond / 1e6, y = w.surv * 100, z = w.lake / 1e6; if (x > 0 && y > 5 && z > 0) { o.x.push(x); o.y.push(y); o.z.push(z); o.t.push(yrwk(w)); } } return o; } }),
-  { id: 'pondweek', type: 'anova', title: 'Terminal survival by pond and week (mesh)', short: 'Pond by week mesh', tables: ['transfer_to_lake'], xl: 'ISO week (year-week)', yl: 'Pond', zl: 'Mean survival (%)', unit: '%',
+  { id: 'pondweek', type: 'anova', title: 'Terminal survival by pond and week (mesh)', short: 'Pond by week mesh', tables: ['transfer_to_lake'], xl: 'Week (year-week)', yl: 'Pond', zl: 'Mean survival (%)', unit: '%',
     objective: 'Separate how much of the variation in terminal survival comes from which pond the fish were in, and how much from the week they were transferred.',
     use: 'If pond explains most of the variation, fix or study the weak ponds. If week explains most, look for farm-wide causes such as weather, feed or water in the weak weeks.',
     get: d => (d.transfer_to_lake || []).map(r => ({ p: r.pond, y: r.iso_year, w: r.iso_week, z: surv(r.survival), k: num(r.pcs_stocked) || 0 })).filter(r => r.p && r.y && r.w && r.z != null) },
-  { id: 'hapas', type: 'grid', title: 'Hapas washed by week and size (mesh)', short: 'Hapa washing mesh', tables: ['hapa_wash_dispatch'], xl: 'ISO week (year-week)', yl: 'Hapa size', zl: 'Hapas washed', unit: '',
+  { id: 'hapas', type: 'grid', title: 'Hapas washed by week and size (mesh)', short: 'Hapa washing mesh', tables: ['hapa_wash_dispatch'], xl: 'Week (year-week)', yl: 'Hapa size', zl: 'Hapas washed', unit: '',
     objective: 'See the washing workload for every week and hapa size at once, to spot peaks, gaps and the sizes that drive the work and the cost.',
     use: 'Peaks show the weeks to staff and budget for. A size that is high every week is the standing workload; a size with isolated spikes follows batch cycles.',
     get: d => (d.hapa_wash_dispatch || []).map(r => ({ y: r.iso_year, w: r.iso_week, s: canon(r.hapa_size), z: num(r.washed), c: num(r.cost) })).filter(r => r.y && r.w && r.s && r.z > 0) },

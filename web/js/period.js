@@ -17,7 +17,7 @@ export function periodize(raw, mode) {
 }
 export const dayDate = (y, n) => new Date(Date.UTC(y, 0, n));
 export const dayShort = (y, n) => { const d = dayDate(y, n); return d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()].slice(0, 3); };
-export const periodWord = { week: 'ISO week', month: 'Month', day: 'Day' };
+export const periodWord = { week: 'Week', month: 'Month', day: 'Day' };
 export function periodLabel(mode, y, w) { return mode === 'month' ? `${MONTHS[w - 1] || w} ${y}` : mode === 'day' ? `${dayShort(y, w)} ${y}` : `Week ${w}, ${y}`; }
 export function periodRangeText(mode, y, w) {
   const f = d => d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
