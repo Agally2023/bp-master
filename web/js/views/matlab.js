@@ -1,9 +1,9 @@
 // MATLAB tab: interactive 3D surfaces and meshes (rotate, zoom, hover), each with objective, method with formulas, and results. A .m script reproduces each one in desktop MATLAB.
-import { h, clear, download as saveFile, loader } from '../util.js?v=202612251242';
-import { trendSection } from './regcard.js?v=202612251242';
-import { candleCard, shapeCard } from '../candles.js?v=202612251242';
-import { actionsSection } from './actions.js?v=202612251242';
-import { ANALYSES, byId, run, equation, matlabScript, business, PERIODS } from '../matlab3d.js?v=202612251242';
+import { h, clear, download as saveFile, loader } from '../util.js?v=202612251244';
+import { trendSection } from './regcard.js?v=202612251244';
+import { candleCard, shapeCard } from '../candles.js?v=202612251244';
+import { actionsSection } from './actions.js?v=202612251244';
+import { ANALYSES, byId, run, equation, matlabScript, business, PERIODS } from '../matlab3d.js?v=202612251244';
 
 let loading = null;
 const loadPlotly = () => window.Plotly ? Promise.resolve() : (loading ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/plotly-gl3d.min.js'; s.onload = ok; s.onerror = () => { loading = null; no(new Error('3D library could not be loaded')); }; document.head.append(s); }));

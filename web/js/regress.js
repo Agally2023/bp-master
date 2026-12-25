@@ -3,10 +3,10 @@
 // direction; a driver whose fitted sign contradicts biology is dropped, and the rest are pruned by leave-one-out error (cross-validation).
 // The method actually used for a projection (drivers, time trend, or the plain average) is the one with the smallest leave-one-out error,
 // so a weak model is never presented as a good one. Projection bands are 80% prediction intervals.
-import { S, ensure } from './state.js?v=202612251242';
-import { weekly } from './weekly.js?v=202612251242';
-import { METRICS, holt } from './forecast.js?v=202612251242';
-import { tP, tInv, fP } from './stats.js?v=202612251242';
+import { S, ensure } from './state.js?v=202612251244';
+import { weekly } from './weekly.js?v=202612251244';
+import { METRICS, holt } from './forecast.js?v=202612251244';
+import { tP, tInv, fP } from './stats.js?v=202612251244';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -17,7 +17,7 @@ const thursdayMs = (y, w) => { const j4 = Date.UTC(y, 0, 4), dow = (new Date(j4)
 export const idxOf = (y, w) => Math.round(thursdayMs(y, w) / WEEK);
 const idxOfEnd = end => Math.round((Date.parse(end) - 3 * DAY) / WEEK);
 export const weekOf = idx => { const t = new Date(idx * WEEK + 0), th = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate())), y = th.getUTCFullYear(), w = Math.round((th - thursdayMs(y, 1)) / WEEK) + 1; return { y, w }; };
-export const labelOf = idx => 'W' + weekOf(idx).w;
+export const labelOf = idx => String(weekOf(idx).w);
 
 // ---- linear algebra and least squares
 function inverse(M) {

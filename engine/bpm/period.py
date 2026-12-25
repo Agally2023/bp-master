@@ -3,7 +3,7 @@
 import re, calendar
 MODE = {'month': False}
 def wl(n):      # axis label
-    n = int(n); return calendar.month_abbr[n] if MODE['month'] and 1 <= n <= 12 else f'W{n}'
+    n = int(n); return calendar.month_abbr[n] if MODE['month'] and 1 <= n <= 12 else str(n)
 def wk(n):      # in a sentence
     n = int(n); return calendar.month_name[n] if MODE['month'] and 1 <= n <= 12 else f'Week {n}'
 def monthify_text(prs, month=None, year=None):

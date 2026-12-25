@@ -1,6 +1,6 @@
 // Forecasting and process control on weekly KPIs: Holt linear-trend forecast with an 80% band, OLS trend (slope, R², t-test),
 // individuals control chart (centre ± 3σ from the average moving range) and the two standard alarm rules (point beyond 3σ, run of 8 on one side).
-import { S, ensure } from './state.js?v=202612251242';
+import { S, ensure } from './state.js?v=202612251244';
 const num = v => v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v);
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
 const sd = a => a.length < 2 ? 0 : Math.sqrt(a.reduce((s, x) => s + (x - mean(a)) ** 2, 0) / (a.length - 1));
@@ -79,7 +79,7 @@ export async function analyse(metric, last = 40, horizon = 4) {
   if (s.length < 8) return { metric, n: s.length, short: true, s };
   const v = s.map(x => x.v), tr = ols(v), hl = holt(v, horizon), cc = control(v);
   let y = s.at(-1).y, w = s.at(-1).w; const fl = [];
-  for (let k = 0; k < horizon; k++) { w++; if (w > 52) { w = 1; y++; } fl.push(`W${w}`); }
+  for (let k = 0; k < horizon; k++) { w++; if (w > 52) { w = 1; y++; } fl.push(String(w)); }
   const lastV = v.at(-1), chance = hl.fc.map((x, i) => hl.sigma ? phi((x.f - lastV) / (hl.sigma * Math.sqrt(i + 1))) : (x.f > lastV ? 1 : 0));   // chance each forecast week ends above the latest value
-  return { metric, n: s.length, s, v, chance, labels: s.map(x => `W${x.w}`), flabels: fl, tr, hl, cc };
+  return { metric, n: s.length, s, v, chance, labels: s.map(x => String(x.w)), flabels: fl, tr, hl, cc };
 }
