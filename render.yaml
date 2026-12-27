@@ -19,5 +19,5 @@ services:
       - key: SUPABASE_ANON_KEY
         value: sb_publishable_9CQAwg_g5Ljl7tlximwxKQ_n9oYwisL
       - key: ALLOWED_ORIGIN
-        value: https://bp-master.steveochieng299.workers.dev
+        value: https://bp-master.mmsapp.workers.dev,https://bp-master.steveochieng299.workers.dev
       # PQC_SIGN_SEED (ML-DSA-65) and PQC_KEM_SEED (ML-KEM-768) are secrets set in the Render dashboard only; never commit them.

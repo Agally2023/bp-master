@@ -3,7 +3,7 @@ const { app, BrowserWindow, shell, session, Menu, ipcMain } = require('electron'
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
-const START = process.env.BPM_URL || 'https://bp-master.steveochieng299.workers.dev/';
+const START = process.env.BPM_URL || 'https://bp-master.mmsapp.workers.dev/';
 const HOME = new URL(START).hostname;
 const POPUP_OK = new Set([HOME, 'login.microsoftonline.com']);       // Microsoft sign-in popup for the SharePoint sync
 
