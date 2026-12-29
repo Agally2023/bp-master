@@ -239,7 +239,7 @@ def hapa_wash(rows, year, week, exchanges=None, stocked=None, flips=None, stage_
 
 def days_late(piv, exp, label, since, until):
     """Stage x pond table of days taken (the Excel 'Ponds - In days' layout) for every pond whose flip started in the latest 3 weeks, nursery and broodstock apart.
-    A day count above the expected days is shaded dark red; the Drying Period row is tinted green; 0 days shows '-', a stage not reached yet is blank. 10 ponds per slide."""
+    A day count above the expected days is shaded dark red; the Drying Period row is tinted green; 0 days shows 0, a stage not reached yet is blank. 10 ponds per slide."""
     if piv is None or piv.shape[1] == 0: return []
     stages = list(piv.index); fmt = lambda x: x.strftime('%d %b'); out = []; ponds_all = list(piv.columns); groups = [ponds_all[i:i + 10] for i in range(0, len(ponds_all), 10)]
     ndelayed = sum(1 for p in ponds_all if any(v == v and v is not None and exp.get(st) is not None and v > exp[st] for st, v in piv[p].items()))
@@ -250,7 +250,7 @@ def days_late(piv, exp, label, since, until):
             for ci, p in enumerate(ponds, 1):
                 v = piv.loc[st, p]
                 if v != v or v is None: row.append(''); continue
-                row.append('-' if int(v) == 0 else int(v))
+                row.append(int(v))
                 if exp.get(st) is not None and v > exp[st]: fills[(ri, ci)] = 'C00000'; colors[(ri, ci)] = 'FFFFFF'
             rows.append(row)
         green = {ri: 'E2F0D9' for ri, st in enumerate(stages, 1) if 'drying' in st.lower()}
