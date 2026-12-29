@@ -118,7 +118,7 @@ def flipping(week, progress, overdue, total=None, recent=None, earlier=None):
     if recent is not None:
         lines.append("Ponds flipped in week %s: " % week + "; ".join(f"{k} {len(recent.get(k.lower(), []))}{names(recent.get(k.lower(), []))}" for k in ('Nursery', 'Broodstock')) + ".")
         lines.append(f"Ponds still in progress, excluding week {week}: " + "; ".join(f"{k} {len((earlier or {}).get(k.lower(), []))}{names((earlier or {}).get(k.lower(), []))}" for k in ('Nursery', 'Broodstock')) + ".")
-        lines.append("The delay days are as highlighted in the chart.")
+        lines.append("The delay days are as highlighted in the table.")
     else:
         for kind in ('Nursery', 'Broodstock'):
             p = progress.get(kind.lower(), [])

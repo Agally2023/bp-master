@@ -208,11 +208,8 @@ def flip_table(fl, kind, year, month, total=None, as_of=None, last_expected=None
     k = fl[fl.kind == kind]
     sched = pd.to_datetime(k.scheduled)
     mask = (sched.dt.year == year) & (sched.dt.month == month)
-    if since is not None:                                    # Days Late Summary: only flips started in the latest 3 weeks AND still in progress (a pond whose stages are all done is finished, so it carries no delay)
+    if since is not None:                                    # Days Late Summary: every pond whose flip started in the latest 3 weeks, finished or not
         mask = (sched >= pd.Timestamp(since)) & (sched <= pd.Timestamp(until or as_of))
-        if total:
-            keep = {(p, s) for p, s, _ in flip_progress(fl, kind, total, as_of, last_expected)}
-            mask = mask & pd.Series([(p, s) in keep for p, s in zip(k.pond, k.scheduled)], index=k.index)
     elif total:
         keep = {(p, s) for p, s, _ in flip_progress(fl, kind, total, as_of, last_expected)}
         mask = mask | pd.Series([(p, s) in keep for p, s in zip(k.pond, k.scheduled)], index=k.index)
@@ -220,7 +217,7 @@ def flip_table(fl, kind, year, month, total=None, as_of=None, last_expected=None
     d.loc[d.days < 0, 'days'] = float('nan')                 # negative days come from a blank/typed date in the Excel file: shown as '-', never as a value
     d = d[d.groupby('pond').scheduled.transform('max') == d.scheduled]        # a pond flipped twice shows its latest flip
     ponds = (d.drop_duplicates('pond').sort_values('scheduled')['pond']).tolist()
-    st = d.drop_duplicates('stage').sort_values('order')[['stage', 'expected_days']].dropna(subset=['expected_days'])      # stages no longer in the stage list (e.g. removed ones) are not shown
+    st = k.drop_duplicates('stage').sort_values('order')[['stage', 'expected_days']].dropna(subset=['expected_days'])      # stages no longer in the stage list (e.g. removed ones) are not shown
     piv = d.pivot_table(index='stage', columns='pond', values='days', aggfunc='first').reindex(index=st.stage, columns=ponds)
     return piv, dict(zip(st.stage, st.expected_days)), d
 

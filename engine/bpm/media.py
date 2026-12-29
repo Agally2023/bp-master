@@ -200,9 +200,16 @@ def add_spec_slide(out, spec, anchor=None):
     if charts: y += max(c.get('h', 0.34) for c in charts) + 0.02
     for t in spec.get('tables') or []:
         if not t['rows']: continue
-        font = 9 if len(t['rows']) <= 8 else 8; box = type('A', (), dict(left=Emu(int(W * 0.04)), top=Emu(int(H * y)), width=Emu(int(W * 0.92))))()
+        if t.get('excel'):      # Excel look: light-blue title bar, navy header, blue day counts, dark-red delays, tinted rows
+            tb = s.shapes.add_textbox(Emu(int(W * 0.04)), Emu(int(H * y)), Emu(int(W * 0.5)), Emu(int(H * 0.05))); tb.fill.solid(); tb.fill.fore_color.rgb = rgb('D9E2F3')
+            r_ = tb.text_frame.paragraphs[0].add_run(); r_.text = t.get('bar', ''); r_.font.bold = True; r_.font.size = Pt(14); r_.font.name = 'Calibri'; r_.font.color.rgb = RGBColor(0, 0, 0); y += 0.055
+        font = 11 if t.get('excel') else (9 if len(t['rows']) <= 8 else 8); box = type('A', (), dict(left=Emu(int(W * 0.04)), top=Emu(int(H * y)), width=Emu(int(W * 0.92))))()
         kw = dict(fill_fn=lambda r, c, v: RGBColor(0xFF, 0x00, 0x00) if c >= 2 and v != '-' and v > 0 else None, color_fn=lambda r, c, v: RGBColor(0xFF, 0xFF, 0xFF) if c >= 2 and v != '-' and v > 0 else None) if t.get('red_positive') else {}
-        deck.table(s, box, t['head'], t['rows'], t['widths'], deck.BLUE_DARK, font=font, **kw); y += 0.047 * (len(t['rows']) + 1) + 0.02
+        if t.get('excel'):
+            fl_, co_, rf_ = t.get('fills', {}), t.get('colors', {}), t.get('row_fill', {})
+            kw = dict(fill_fn=lambda r, c, v: rgb(fl_[(r, c)]) if (r, c) in fl_ else (rgb(rf_[r]) if r in rf_ else (RGBColor(0xFF, 0xFF, 0xFF) if c == 0 else None)),
+                      color_fn=lambda r, c, v: rgb(co_[(r, c)]) if (r, c) in co_ else (RGBColor(0x1F, 0x2D, 0xE0) if c > 0 and v != '' else None))
+        deck.table(s, box, t['head'], t['rows'], t['widths'], deck.BLUE_DARK, font=font, **kw); y += 0.047 * (len(t['rows']) + 1) * (1.2 if t.get('excel') else 1) + 0.02
     lines = [l for l in spec.get('lines') or [] if l]
     if lines:
         box = s.shapes.add_textbox(Emu(int(W * 0.04)), Emu(int(H * min(y, 0.86))), Emu(int(W * 0.92)), Emu(int(H * 0.1))); tf = box.text_frame; tf.word_wrap = True

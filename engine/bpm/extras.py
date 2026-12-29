@@ -238,18 +238,24 @@ def hapa_wash(rows, year, week, exchanges=None, stocked=None, flips=None, stage_
                 lines=lines)
 
 def days_late(piv, exp, label, since, until):
-    """Days Late Summary for every pond whose flip started in the latest 3 weeks: days taken per stage (bars) against expected days (line), plus the stage x pond days-late table. 8 ponds per slide, most delayed first. Returns a list of specs."""
+    """Stage x pond table of days taken (the Excel 'Ponds - In days' layout) for every pond whose flip started in the latest 3 weeks, nursery and broodstock apart.
+    A day count above the expected days is shaded dark red; the Drying Period row is tinted green; 0 days shows '-', a stage not reached yet is blank. 10 ponds per slide."""
     if piv is None or piv.shape[1] == 0: return []
-    def late(p): return sum(max(0, v - exp.get(stg, 99)) for stg, v in piv[p].items() if v == v and v is not None and exp.get(stg) is not None)
-    allp = sorted(piv.columns, key=lambda p: (-late(p), str(p))); stages = list(piv.index)
-    pal = [GREEN, GOLD, CYAN, RED, PURPLE, '1F4E79', '7F7F7F', 'FF7F50']
-    nm = lambda v: None if v != v or v is None else float(v)
-    ndelayed = sum(1 for p in allp if late(p) > 0); fmt = lambda x: x.strftime('%d %b'); out = []; groups = [allp[i:i + 8] for i in range(0, len(allp), 8)]
+    stages = list(piv.index); fmt = lambda x: x.strftime('%d %b'); out = []; ponds_all = list(piv.columns); groups = [ponds_all[i:i + 10] for i in range(0, len(ponds_all), 10)]
+    ndelayed = sum(1 for p in ponds_all if any(v == v and v is not None and exp.get(st) is not None and v > exp[st] for st, v in piv[p].items()))
     for gi, ponds in enumerate(groups):
-        rows = [[st, int(exp[st])] + [('-' if piv.loc[st, p] != piv.loc[st, p] else max(0, int(piv.loc[st, p]) - int(exp[st]))) for p in ponds] for st in stages]
+        rows, fills, colors = [], {}, {}
+        for ri, st in enumerate(stages, 1):
+            row = [st]
+            for ci, p in enumerate(ponds, 1):
+                v = piv.loc[st, p]
+                if v != v or v is None: row.append(''); continue
+                row.append('-' if int(v) == 0 else int(v))
+                if exp.get(st) is not None and v > exp[st]: fills[(ri, ci)] = 'C00000'; colors[(ri, ci)] = 'FFFFFF'
+            rows.append(row)
+        green = {ri: 'E2F0D9' for ri, st in enumerate(stages, 1) if 'drying' in st.lower()}
         suffix = f' ({gi + 1}/{len(groups)})' if len(groups) > 1 else ''
-        out.append(dict(title=f'Days Late Summary: {label} Ponds{suffix}', anchor='pond flipping',
-                charts=[dict(kind='barline', cats=stages, series=[(str(p), [nm(piv.loc[st, p]) for st in stages], pal[i % 8]) for i, p in enumerate(ponds)], line=('Expected days/stage', [float(exp[st]) for st in stages], 'FFC000'), fmt='0', y='Days', x='Stage', h=0.4)],
-                tables=[dict(head=[f'{label}: days late', 'Expected'] + [str(p) for p in ponds], rows=rows, widths=[22, 8] + [8] * len(ponds), red_positive=True)],
-                lines=[f'Every pond whose flip started {fmt(since)} to {fmt(until)} (latest 3 weeks): {len(allp)}; {ndelayed} with at least one delayed stage. Days late = days taken minus expected days.']))
+        out.append(dict(title=f'Pond Flipping: {label} Ponds - In days{suffix}', anchor='pond flipping',
+                tables=[dict(bar=f'{label} Ponds - In days', head=['Stage'] + [str(p) for p in ponds], rows=rows, widths=[26] + [8] * len(ponds), excel=True, fills=fills, colors=colors, row_fill=green)],
+                lines=[f'{label}: {len(ponds_all)} pond(s) whose flip started {fmt(since)} to {fmt(until)} (latest 3 weeks), {ndelayed} with at least one stage above its expected days (shaded dark red).']))
     return out
