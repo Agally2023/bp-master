@@ -587,3 +587,25 @@ input[type=search]:focus{box-shadow:0 0 0 3px rgba(20,120,60,.18)}
 .xl td.xllate{background:#c00000!important;color:#fff;font-weight:700}
 .xl td.xlgreen{background:#e2f0d9}
 .xl td.xlgreen.xllate{background:#c00000}
+
+/* ---- craft: odometer, text morph, ring to checkmark, quick actions, edge glow ---- */
+.od-d{display:inline-block;height:1.1em;line-height:1.1;overflow:hidden;vertical-align:bottom;font-variant-numeric:tabular-nums}
+.od-r{display:flex;flex-direction:column}.od-r>span{display:block;height:1.1em;line-height:1.1}.od-s{display:inline-block;line-height:1.1;vertical-align:bottom}
+.fx-lab{display:inline-flex;align-items:center;justify-content:center;gap:8px}.fx-spin{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:fx-rot .7s linear infinite}
+@keyframes fx-rot{to{transform:rotate(360deg)}}
+.toast .fx-ok{width:20px;height:20px;vertical-align:-5px;margin-right:8px;color:#7be59d}
+.fab{position:fixed;right:18px;bottom:78px;z-index:55;width:52px;height:52px}
+.fab-main{position:absolute;inset:0;width:52px;height:52px;border-radius:50%;border:0;background:var(--vf-green);color:#fff;box-shadow:0 6px 18px rgba(10,95,34,.38);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.fab-main svg{width:24px;height:24px}
+.fab-item{position:absolute;right:4px;bottom:4px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--vf-green-dk);box-shadow:0 4px 12px rgba(0,0,0,.2);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.fab-item[hidden]{display:none}.fab-item svg{width:22px;height:22px}
+.fab-item span{position:absolute;right:50px;top:50%;transform:translateY(-50%);background:var(--ink);color:#fff;font-size:12px;padding:3px 8px;border-radius:99px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
+.fab-item:hover span,.fab-item:focus-visible span{opacity:1}
+:root[data-theme=amoled] .fab-item{background:#14181a;color:#7be59d;border-color:#2a332c}
+@media (max-width:700px){.fab{bottom:86px}}
+body[data-route=present] .fab,body:has(#login:not([hidden])) .fab{display:none}
+@media print{.fab{display:none}}
+/* soft green glow around the screen edges while the app loads */
+#boot::after,.view-busy::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 6px rgba(14,129,46,.42),inset 0 0 14px 1px rgba(46,190,95,.55);animation:edge-pulse 2.6s ease-in-out infinite}
+@keyframes edge-pulse{0%,100%{opacity:.45}50%{opacity:1}}
+:root[data-theme=amoled] #boot::after,:root[data-theme=amoled] .view-busy::after{box-shadow:inset 0 0 90px 6px rgba(46,190,95,.4),inset 0 0 14px 1px rgba(123,229,157,.5)}
