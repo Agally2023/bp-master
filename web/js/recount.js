@@ -1,7 +1,7 @@
 // Day-3 recounts vs terminal (22-day) survival of the same hapas, by month.
 // Day-3 survival: 3-Day Pond Survival (Recounts). Terminal survival: VF Hatchery Masterfile, Fingerling Transfer Worksheet tab (matched on pond + hapa, the transfer
 // following the recount); the salt-bath file's terminal survival fills in hapas that are not in the Masterfile yet.
-import * as T from './stats.js?v=202612291234';
+import * as T from './stats.js?v=202612291246';
 const { fp, fn, fpc, describe } = T;
 const uniqRecounts = rows => { const m = new Map(); for (const r of rows || []) m.set(`${r.unit || r.pond + '-' + r.hapa}|${String(r.recount_date).slice(0, 10)}`, r); return [...m.values()]; };   // one recount per pond-hapa and date
 const num = v => { if (v == null || v === '') return null; const x = Number(String(v).replace(/[^0-9.\-eE]/g, '')); return Number.isFinite(x) ? x : null; };
@@ -65,7 +65,7 @@ export function recountTerminal(D, ym, wi = null) {
   const comment = `Hapas recounted at 3 days and transferred to the lake in ${monthLabel(ym)}, by week of transfer (${weeks.map(x => x.w).join(', ')}). ` + (weeks.length < 3 ? `Only ${weeks.length} week${weeks.length > 1 ? 's' : ''} in the month, so the coefficient of variation and correlation between weeks cannot be calculated yet.` : `Coefficient of variation: ${pc1(k3)} for the 3-day survival curve and ${pc1(kt)} for the 22-day survival curve. Correlation between the two curves: r = ${rr(kr)}, ${rel(kr)}.`) + (over ? ` ${over} matched hapa${over > 1 ? 's' : ''} with a survival above 100% (check the recount or entry) ${over > 1 ? 'are' : 'is'} included in these figures.` : '');
   return { ...base, n: ok.length, weekOpts, wk: null, comment,
     stats: [['CV 3-day survival', pc1(k3)], ['CV 22-day survival', pc1(kt)], ['Correlation r', rr(kr)]],
-    charts: [{ kind: 'line', cats: weeks.map(x => x.w), series: [['3-day survival', w3, 'CB8306'], ['22-day survival', wt, '0E812E']], x: `Week of transfer to the lake, ${monthLabel(ym)} (${span})`, y: 'Average survival (%)', pct: true, min: 0, max: Math.max(1, ...w3, ...wt), maxLabels: 12 }] };
+    charts: [{ kind: 'line', cats: weeks.map(x => x.w.replace(/^W/, '')), series: [['3-day survival', w3, 'CB8306'], ['22-day survival', wt, '0E812E']], x: `Week of transfer to the lake, ${monthLabel(ym)} (${span})`, y: 'Average survival (%)', pct: true, min: 0, max: Math.max(1, ...w3, ...wt), maxLabels: 12 }] };
 }
 
 // average terminal (22-day) survival per month of transfer to the lake (Masterfile, Fingerling Transfer Worksheet tab)

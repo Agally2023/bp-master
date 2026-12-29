@@ -1,6 +1,6 @@
-import { download } from './util.js?v=202612291234';
-import { S } from './state.js?v=202612291234';
-import { periodWord } from './period.js?v=202612291234';
+import { download } from './util.js?v=202612291246';
+import { S } from './state.js?v=202612291246';
+import { periodWord } from './period.js?v=202612291246';
 // Dependency-free SVG charts in the Victory Farms palette.
 // Bars never use red (red is reserved for targets / non-compliance markers): their own palette, in order
 export const BARPAL = ['#0E812E', '#CB8306', '#00BDF0', '#3B6FD4', '#9B59D0', '#14A3A3'];
@@ -38,6 +38,7 @@ function recentWeeks(n) {
 }
 function norm(o) {
   let n = { ...o, series: o.series.map(s => ({ ...s, color: s.color ? hue(s.color) : s.color })) };
+  if (Array.isArray(n.labels)) n.labels = n.labels.map(l => typeof l === 'string' ? l.replace(/^(?:Wk|W)\s?(\d{1,2})$/i, '$1') : l);   // week numbers only on the x axis, no "W" or "Wk" prefix
   if (!n.noRecent && Array.isArray(n.labels)) { n = recentWeeks(n); n.labels = dayAxis(n) || n.labels.map(pretty); }
   if (n.line) n.line = { ...n.line, color: n.line.color ? hue(n.line.color) : n.line.color };
   if (!n.yTitle && n.series.length === 1 && n.series[0].name) n.yTitle = n.series[0].name;

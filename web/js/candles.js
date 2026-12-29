@@ -1,15 +1,15 @@
 // Candlestick cards: where many readings fall inside each day or week, one candle shows where the period started, where it ended, and its highest and lowest reading.
 //  - Dissolved oxygen and temperature (drone and MIS truck checks): first reading of the period (before first use) to the last (second use), lows and highs over all readings.
 //  - Hatch rate and survival by batch: the first batch of the week to the last, and the best and worst batch.
-import { h, clear, loader } from './util.js?v=202612291234';
-import { S, ensure } from './state.js?v=202612291234';
-import { candleChart, violinChart } from './charts.js?v=202612291234';
-import { targetFor, terminalItems } from './kpi.js?v=202612291234';
+import { h, clear, loader } from './util.js?v=202612291246';
+import { S, ensure } from './state.js?v=202612291246';
+import { candleChart, violinChart } from './charts.js?v=202612291246';
+import { targetFor, terminalItems } from './kpi.js?v=202612291246';
 const D = s => new Date(s + 'T00:00:00Z'), add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const monday = s => add(s, 1 - (D(s).getUTCDay() || 7));
 const num = v => v == null || v === '' || !Number.isFinite(+v) ? null : +v;
 const ok = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d/.test(d);
-const lab = (k, weekly) => weekly ? 'Wk ' + isoWeek(k) : D(k).toLocaleString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const lab = (k, weekly) => weekly ? String(isoWeek(k)) : D(k).toLocaleString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const isoWeek = m => { const d = D(add(m, 3)), y = d.getUTCFullYear(); return Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7); };
 // group readings [{d, v}] (v sorted by d) into candles per day or week; the last `keep` periods that have data
 function candles(items, weekly, keep) {
