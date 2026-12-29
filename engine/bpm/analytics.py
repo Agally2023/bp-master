@@ -208,8 +208,11 @@ def flip_table(fl, kind, year, month, total=None, as_of=None, last_expected=None
     k = fl[fl.kind == kind]
     sched = pd.to_datetime(k.scheduled)
     mask = (sched.dt.year == year) & (sched.dt.month == month)
-    if since is not None:                                    # Days Late Summary: only flips started in the latest 3 weeks
+    if since is not None:                                    # Days Late Summary: only flips started in the latest 3 weeks AND still in progress (a pond whose stages are all done is finished, so it carries no delay)
         mask = (sched >= pd.Timestamp(since)) & (sched <= pd.Timestamp(until or as_of))
+        if total:
+            keep = {(p, s) for p, s, _ in flip_progress(fl, kind, total, as_of, last_expected)}
+            mask = mask & pd.Series([(p, s) in keep for p, s in zip(k.pond, k.scheduled)], index=k.index)
     elif total:
         keep = {(p, s) for p, s, _ in flip_progress(fl, kind, total, as_of, last_expected)}
         mask = mask | pd.Series([(p, s) in keep for p, s in zip(k.pond, k.scheduled)], index=k.index)
@@ -220,6 +223,13 @@ def flip_table(fl, kind, year, month, total=None, as_of=None, last_expected=None
     st = d.drop_duplicates('stage').sort_values('order')[['stage', 'expected_days']].dropna(subset=['expected_days'])      # stages no longer in the stage list (e.g. removed ones) are not shown
     piv = d.pivot_table(index='stage', columns='pond', values='days', aggfunc='first').reindex(index=st.stage, columns=ponds)
     return piv, dict(zip(st.stage, st.expected_days)), d
+
+def flipped_between(fl, kind, start, end):
+    """Ponds (this kind only: nursery and broodstock are never mixed) whose flip was scheduled from `start` to `end`, both included."""
+    d = fl[fl.kind == kind]
+    if d.empty: return []
+    s = pd.to_datetime(d.scheduled)
+    return sorted(d[(s >= pd.Timestamp(start)) & (s <= pd.Timestamp(end))].pond.unique())
 
 def flipped_in_week(fl, kind, year, week):
     d = fl[(fl.kind == kind) & (fl.iso_year == year) & (fl.iso_week == week)]

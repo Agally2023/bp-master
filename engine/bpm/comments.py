@@ -110,16 +110,20 @@ def egg(trend, low, total, mixed):
     return [f"The weekly average egg stage separation was {cur:.2f}{cmp_}." if cur is not None else "No egg separation ratings this week.",
             (f"About {len(low)} of {total} jars scored 0-2 stars; {mixed} of them had mixed stages." + (f" (Jars: {_stale(low)[:-1]})" if _stale(low) else "")), "[Add comment]"]
 
-def flipping(week, progress, overdue, total=None):
-    """Pond flipping is progressive: list every pond still in progress, whatever week it started in."""
+def flipping(week, progress, overdue, total=None, recent=None, earlier=None):
+    """Pond flipping comment. Nursery and broodstock are always stated separately.
+    recent: {kind: ponds flipped in the most recent week}; earlier: {kind: ponds still in progress, flipped before the most recent week (within the latest 3 weeks)}."""
+    names = lambda ps: (" (" + ', '.join(str(x) for x in ps) + ")") if ps else ""
     lines = []
-    for kind in ('Nursery', 'Broodstock'):
-        p = progress.get(kind.lower(), [])
-        n = (total or {}).get(kind.lower())
-        names = {pn for pn, _, d in p}; late = sorted({o[0] for o in overdue if o[0] in names})
-        lines.append(f"{kind}: " + (f"{len(p)} pond(s) in progress, {len(late)} delayed" + (": " + ', '.join(late) if late else "") + "." if p else "no pond in progress."))
-    if overdue:
-        lines.append("Stages above expected days: " + "; ".join(f"{p} {s} {d}d (exp. {e}d)" for p, s, d, e in overdue[:6]) + ('...' if len(overdue) > 6 else '.'))
+    if recent is not None:
+        lines.append("Ponds flipped in week %s: " % week + "; ".join(f"{k} {len(recent.get(k.lower(), []))}{names(recent.get(k.lower(), []))}" for k in ('Nursery', 'Broodstock')) + ".")
+        lines.append(f"Ponds still in progress, excluding week {week}: " + "; ".join(f"{k} {len((earlier or {}).get(k.lower(), []))}{names((earlier or {}).get(k.lower(), []))}" for k in ('Nursery', 'Broodstock')) + ".")
+        lines.append("The delay days are as highlighted in the chart.")
+    else:
+        for kind in ('Nursery', 'Broodstock'):
+            p = progress.get(kind.lower(), [])
+            names_ = {pn for pn, _, d in p}; late = sorted({o[0] for o in overdue if o[0] in names_})
+            lines.append(f"{kind}: " + (f"{len(p)} pond(s) in progress, {len(late)} delayed" + (": " + ', '.join(late) if late else "") + "." if p else "no pond in progress."))
     lines.append("[Add comment]")
     return lines
 

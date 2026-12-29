@@ -71,16 +71,29 @@ def egg_volumetric(rows):
     return _dates(_df(rows), 'date')
 
 def flips(rows, stage_defs):
-    """pond_flips rows hold stage_days as a dict; the analytics use one row per pond x stage."""
-    out = []
-    for r in rows:
-        kind = r['kind']; defs = stage_defs.get(kind, [])
-        order = {s['name']: i for i, s in enumerate(defs)}; exp = {s['name']: s['expected'] for s in defs}
+    """pond_flips rows hold stage_days as a dict; the analytics use one row per pond x stage.
+    A flip is imported more than once while it progresses (each file holds the stages recorded so far), so every pond + start date
+    is merged first: for each stage the latest recorded value wins, and a blank or negative value (a mistyped date in the Excel file)
+    never replaces a good one. Nursery and broodstock are kept apart by `kind`."""
+    merged = {}
+    for r in sorted(rows or [], key=lambda r: str(r.get('created_at') or '')):
+        key = (r['kind'], r['pond'], str(r['scheduled'])[:10]); m = merged.setdefault(key, {})
         for stage, days in (r.get('stage_days') or {}).items():
-            out.append(dict(kind=kind, pond=r['pond'], scheduled=r['scheduled'], stage=stage, order=order.get(stage, 99),
-                            expected_days=exp.get(stage), days=days, iso_year=r.get('iso_year'), iso_week=r.get('iso_week')))
+            try: v = None if days is None else float(days)
+            except (TypeError, ValueError): v = None
+            if v is None or v != v: m.setdefault(stage, None); continue
+            if v < 0 and m.get(stage) is not None and m[stage] >= 0: continue
+            m[stage] = v
+    out = []
+    for (kind, pond, sched), stages in merged.items():
+        defs = stage_defs.get(kind, [])
+        order = {s['name']: i for i, s in enumerate(defs)}; exp = {s['name']: s['expected'] for s in defs}
+        for stage, days in stages.items():
+            out.append(dict(kind=kind, pond=pond, scheduled=sched, stage=stage, order=order.get(stage, 99), expected_days=exp.get(stage), days=days))
     d = pd.DataFrame(out)
-    if not d.empty: d['scheduled'] = pd.to_datetime(d['scheduled']).dt.date
+    if not d.empty:
+        d['scheduled'] = pd.to_datetime(d['scheduled']).dt.date
+        d['iso_year'] = [pd.Timestamp(x).isocalendar()[0] for x in d.scheduled]; d['iso_week'] = [pd.Timestamp(x).isocalendar()[1] for x in d.scheduled]
     return d
 
 def hapa_exchange(rows, kind):

@@ -114,7 +114,10 @@ def build_week(T, year, week, out, template, stage_defs, overrides=None, images=
                 tn, en, _ = A.flip_table(fl, 'nursery', year, sun.month, tot['nursery'], as_of, lastx['nursery'], since, until); tb, eb, _ = A.flip_table(fl, 'broodstock', year, sun.month, tot['broodstock'], as_of, lastx['broodstock'], since, until)
                 prog = {k: A.flip_progress(fl, k, tot[k], as_of, lastx[k]) for k in tot if tot[k]}; flip_prog, flip_tot = prog, tot
                 extra['flip'] = dict(nursery=(tn, en), broodstock=(tb, eb), since=since, until=until)
-                cm['flipping'] = C.flipping(week, prog, A.flip_overdue(tn, en) + A.flip_overdue(tb, eb), tot)
+                wk0 = until - _dt.timedelta(days=6)           # the most recent week (Monday to Sunday)
+                recent = {k: A.flipped_between(fl, k, wk0, until) for k in ('nursery', 'broodstock')}
+                earlier = {k: sorted({str(pn) for pn, sc, _ in prog.get(k, []) if since <= sc < wk0}) for k in ('nursery', 'broodstock')}
+                cm['flipping'] = C.flipping(week, prog, A.flip_overdue(tn, en) + A.flip_overdue(tb, eb), tot, recent, earlier)
     except Exception as e: warn('Pond flipping', e)
     try:
         if T.get('hapa_exchanges'):
