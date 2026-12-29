@@ -3,10 +3,10 @@
 // direction; a driver whose fitted sign contradicts biology is dropped, and the rest are pruned by leave-one-out error (cross-validation).
 // The method actually used for a projection (drivers, time trend, or the plain average) is the one with the smallest leave-one-out error,
 // so a weak model is never presented as a good one. Projection bands are 80% prediction intervals.
-import { S, ensure } from './state.js?v=202612291110';
-import { weekly } from './weekly.js?v=202612291110';
-import { METRICS, holt } from './forecast.js?v=202612291110';
-import { tP, tInv, fP } from './stats.js?v=202612291110';
+import { S, ensure } from './state.js?v=202612291234';
+import { weekly } from './weekly.js?v=202612291234';
+import { METRICS, holt } from './forecast.js?v=202612291234';
+import { tP, tInv, fP } from './stats.js?v=202612291234';
 
 const DAY = 864e5, WEEK = 7 * DAY;
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
@@ -62,11 +62,19 @@ const fromWeekly = f => () => new Map(weekly().filter(r => r[f] != null).map(r =
 const targetOf = f => { const r = weekly().filter(x => x[f] != null).at(-1); return r ? r[f] : null; };
 const para = () => { const a = new Map(), b = new Map(); for (const r of S.data.parasitology_samples || []) { const i = num(r.infected_samples), s = num(r.samples_collected); if (i == null || !(s > 0) || !r.iso_year || !r.iso_week) continue; const k = idxOf(r.iso_year, r.iso_week); a.set(k, (a.get(k) || 0) + i); b.set(k, (b.get(k) || 0) + s); } return new Map([...b].map(([k, s]) => [k, a.get(k) / s])); };
 const ws = () => wk(S.data.workstation_audits, r => num(r.score));
-export const TABLES = ['weekly_report', 'day3_recounts', 'transfer_to_lake', 'salt_bath', 'hapa_exchanges', 'stocking_audits', 'workstation_audits', 'parasitology_samples', 'egg_volumetric_jars', 'fry_transfers'];
+export const TABLES = ['weekly_report', 'day3_recounts', 'transfer_to_lake', 'salt_bath', 'hapa_exchanges', 'stocking_audits', 'workstation_audits', 'parasitology_samples', 'egg_volumetric_jars', 'fry_transfers', 'egg_viability', 'egg_disinfection', 'do_temp_drone', 'do_temp_mis_truck'];
 
 // Hapa exchange (nursery or broodstock) is deliberately NOT a driver of fingerling survival: broodstock exchange does not touch it, and nursery exchange
 // compliance has stayed at 96-100% with no significant effect on survival.
 // ---- what drives what. sign = expected direction of the effect; lags are the plausible delays (weeks) between cause and effect.
+// ---- more hatch-rate drivers, from the egg and transport files
+const viab = r => { const f = num(r.fertilized_egg_before_disinfection) ?? 0, u = num(r.unfertilized_eggs_before_disinfection) ?? 0, d = num(r.fertilized_but_dead_eggs_before_disinfec) ?? 0; return { f, u, d, t: f + u + d }; };
+const fert = () => wk(S.data.egg_viability, r => { const v = viab(r); return v.t > 0 ? v.f / v.t : null; });          // egg fertility
+const nonv = () => wk(S.data.egg_viability, r => { const v = viab(r); return v.t > 0 ? (v.u + v.d) / v.t : null; });  // non-viable count: unfertilised + fertilised-but-dead
+const doEgg = () => { const a = new Map(); for (const t of ['do_temp_drone', 'do_temp_mis_truck']) for (const r of S.data[t] || []) { if (!r.iso_year || !r.iso_week) continue; const k = idxOf(r.iso_year, r.iso_week); for (const f of ['do_before_first_use', 'do_first_use', 'do_before_second_use', 'do_second_use']) { const v = num(r[f]); if (v != null && v > 0 && v < 25) (a.get(k) || a.set(k, []).get(k)).push(v); } } return new Map([...a].map(([k, l]) => [k, mean(l)])); };   // DO of the water the eggs travel in
+const disf = () => wk(S.data.egg_disinfection, r => num(r.parasite_count_after));                                       // parasites still on the eggs after the disinfection SOP
+const mins = t => { if (t == null || t === '') return null; const n = Number(t); if (Number.isFinite(n)) return n < 1 ? n * 1440 : null; const m = String(t).match(/(\d{1,2}):(\d{2})/); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+const tlag = () => wk(S.data.fry_transfers, r => { const a = mins(r.load_time), b = mins(r.stock_time); return a != null && b != null && b >= a && b - a < 600 ? b - a : null; });   // minutes from loading to stocking
 export const SERIES = {
   hatch: { label: 'Hatch rate', unit: '%', pct: true, get: fromWeekly('hatch'), target: 'hatchT' },
   d3: { label: 'Day-3 survival', unit: '%', pct: true, get: fromMetric('d3') },
@@ -82,10 +90,17 @@ export const SERIES = {
   stk: { label: 'Stocking audit variance (absolute)', unit: '%', pct: true, get: fromMetric('stkv', Math.abs) },
   tv: { label: 'Fry transfer temperature gap (absolute °C)', unit: '°C', get: fromMetric('tvar', Math.abs) },
   gpd: { label: 'Nursery growth per day (g)', unit: 'g/day', get: fromMetric('gpd') },
+  fert: { label: 'Egg fertility (fertilised eggs before disinfection)', unit: '%', pct: true, get: fert },
+  nonv: { label: 'Non-viable eggs (unfertilised + dead)', unit: '%', pct: true, get: nonv },
+  doe: { label: 'DO during egg transport to the RAS (mg/L)', unit: 'mg/L', get: doEgg },
+  disf: { label: 'Parasites left on eggs after disinfection', unit: 'count', get: disf },
+  tlag: { label: 'Loading-to-stocking time of fry (min)', unit: 'min', get: tlag },
 };
 export const MODELS = {
-  hatch: [{ id: 'egg', sign: 1, lags: [0, 1, 2], why: 'Cleaner, better-managed egg jars give eggs that hatch.' }, { id: 'ws', sign: 1, lags: [0, 1, 2], why: 'A compliant workstation means less handling damage and contamination.' }, { id: 'para', sign: -1, lags: [0, 1, 2], why: 'Parasites on the broodstock and eggs lower hatch.' }],
-  d3: [{ id: 'hatch', sign: 1, lags: [0, 1], why: 'Eggs that hatch well produce stronger fry.' }, { id: 'egg', sign: 1, lags: [0, 1, 2], why: 'Egg quality at the jars carries through to fry.' }, { id: 'tv', sign: -1, lags: [0, 1], why: 'A big bucket-to-pond temperature gap shocks the fry.' }, { id: 'stk', sign: -1, lags: [0, 1], why: 'A stocking count far from target means rough handling or miscounts.' }, { id: 'para', sign: -1, lags: [0, 1, 2], why: 'Parasites lower early survival.' }],
+  hatch: [{ id: 'egg', sign: 1, lags: [0, 1, 2], why: 'Cleaner, better-managed egg jars give eggs that hatch.' }, { id: 'ws', sign: 1, lags: [0, 1, 2], why: 'A compliant workstation means less handling damage and contamination.' }, { id: 'para', sign: -1, lags: [0, 1, 2], why: 'Parasites on the broodstock and eggs lower hatch.' },
+    { id: 'fert', sign: 1, lags: [0, 1], why: 'Only fertilised eggs can hatch.' }, { id: 'nonv', sign: -1, lags: [0, 1], why: 'A high count of unfertilised or dead eggs lowers the hatch rate.' },
+    { id: 'doe', sign: 1, lags: [0, 1], why: 'Low oxygen while eggs travel to the RAS stresses and kills eggs.' }, { id: 'disf', sign: -1, lags: [0, 1], why: 'Parasites left after the disinfection SOP keep damaging the eggs.' }],
+  d3: [{ id: 'hatch', sign: 1, lags: [0, 1], why: 'Eggs that hatch well produce stronger fry.' }, { id: 'egg', sign: 1, lags: [0, 1, 2], why: 'Egg quality at the jars carries through to fry.' }, { id: 'tv', sign: -1, lags: [0, 1], why: 'A big bucket-to-pond temperature gap shocks the fry.' }, { id: 'stk', sign: -1, lags: [0, 1], why: 'A stocking count far from target means rough handling or miscounts.' }, { id: 'para', sign: -1, lags: [0, 1, 2], why: 'Parasites lower early survival.' }, { id: 'tlag', sign: -1, lags: [0, 1], why: 'The longer fry wait between loading and stocking, the more are lost (real-time pond stocking).' }],
   term: [{ id: 'd3', sign: 1, lags: [3, 4], why: 'Fry that survive the first 3 days are the cohort that is counted 22 days later.' }, { id: 'gpd', sign: 1, lags: [0, 1], why: 'Faster growing fingerlings are healthier.' }, { id: 'para', sign: -1, lags: [0, 1, 2], why: 'Parasites lower survival in the nursery.' }],
   surv: [{ id: 'd3', sign: 1, lags: [2, 3, 4], why: 'The 3-day survival of the cohort stocked about 3 weeks earlier.' }, { id: 'stk', sign: -1, lags: [2, 3, 4], why: 'Stocking counts far from target.' }, { id: 'para', sign: -1, lags: [0, 1, 2], why: 'Parasites lower survival.' }],
   pond: [{ id: 'kg', sign: 1, lags: [0, 1, 2], why: 'More eggs incubated means more fry to stock.' }, { id: 'hatch', sign: 1, lags: [0, 1, 2], why: 'A higher hatch rate gives more fry from the same eggs.' }],

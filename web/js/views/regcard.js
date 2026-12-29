@@ -1,7 +1,7 @@
 // Regression predictor UI: used by the Statistics tab (full card with drivers, model table and what-if) and the AQUALAB tab (2D trend and projection charts).
-import { h, clear, loader } from '../util.js?v=202612291110';
-import { lineChart } from '../charts.js?v=202612291110';
-import { load, project, OUTCOMES, SERIES, METHOD, fmtOf } from '../regress.js?v=202612291110';
+import { h, clear, loader } from '../util.js?v=202612291234';
+import { lineChart } from '../charts.js?v=202612291234';
+import { load, project, OUTCOMES, SERIES, METHOD, fmtOf } from '../regress.js?v=202612291234';
 
 const fp = p => p == null ? 'n/a' : p < 0.001 ? '<0.001' : p.toFixed(3);
 export function projChart(p, title) {
@@ -44,7 +44,7 @@ export function trendSection() {
     clear(grid);
     for (const id of ['hatch', 'd3', 'term', 'surv', 'pond', 'lake']) {
       const p = project(id, Number(sel.value)); if (p.short) { grid.append(h('div', { class: 'card' }, h('h3', {}, SERIES[id].label), h('p', { class: 'muted' }, sentence(p)))); continue; }
-      grid.append(h('div', { class: 'card' }, projChart(p), h('p', {}, sentence(p)), h('p', { class: 'muted small' }, plainNote(p))));
+      grid.append(h('div', { class: 'card' }, projChart(p), h('p', {}, sentence(p)), h('p', { class: 'muted small' }, plainNote(p)), id === 'hatch' ? h('p', { class: 'muted small' }, 'Hatch rate drivers tested: egg separation, workstation compliance, parasitology, egg fertility, non-viable eggs, DO during egg transport and the egg disinfection SOP. Not recorded yet, so not in the model: stocking density per jar (1 kg/jar), jar flow rate, lab water quality, larvae jar-to-tray timing, sunlight and air exposure, and chemical or microbial contamination.') : null));
     }
   };
   sel.onchange = draw; draw();
