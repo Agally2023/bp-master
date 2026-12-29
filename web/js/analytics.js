@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202612271412';
+import { S } from './state.js?v=202612290733';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202612271412';
-import { MONTHS, dayShort } from './period.js?v=202612271412';
+import { mean, sum, weekRange } from './util.js?v=202612290733';
+import { MONTHS, dayShort } from './period.js?v=202612290733';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -292,20 +292,22 @@ export function flips(data, y, w) {
     return { kind: kind === 'broodstock' ? 'Broodstock' : 'Nursery', pond: r.pond, scheduled: r.scheduled, done: done.length || Object.keys(r.stage_days || {}).length, total: st.length, next: next?.name || '',
       complete: flipComplete(r, st, asOf), over: st.filter(x => (r.stage_days?.[x.name] ?? 0) > x.expected).map(x => ({ stage: x.name, days: r.stage_days[x.name], exp: x.expected })) };
   }).filter(r => r.total && !r.complete).sort((a, b) => a.kind.localeCompare(b.kind) || String(a.scheduled).localeCompare(String(b.scheduled)));
-  // Days Late Summary: only flips started in the latest 3 weeks (week view) or in the selected month/day, calculated from the Nursery and Broodstock flipping records.
-  // window = the present week and the three weeks before it. The present week is the selected week, or the latest week that has any flip when nothing is scheduled yet in the selected one
-  const lastSched = rows.map(r => r.scheduled).filter(d => d && new Date(d + 'T00:00:00Z') <= sun).sort().at(-1), lastDay = lastSched ? new Date(lastSched + 'T00:00:00Z') : sun, anchor = lastDay.getTime() > sun.getTime() - 6 * DAY ? sun : lastDay;
-  const anchorMon = new Date(anchor.getTime() - ((anchor.getUTCDay() + 6) % 7) * DAY), from = new Date(anchorMon.getTime() - 21 * DAY), to = new Date(anchorMon.getTime() + 6 * DAY), inWin = r => r.scheduled && new Date(r.scheduled + 'T00:00:00Z') >= from && new Date(r.scheduled + 'T00:00:00Z') <= to;
+  // Days table ("Ponds - In days"): every pond whose flip started in the latest 3 weeks (the selected week and the 2 before it, e.g. wk 50 to wk 52), nursery and broodstock apart, finished or not.
+  const selMon = new Date(sun.getTime() - 6 * DAY), from = new Date(selMon.getTime() - 14 * DAY), to = sun, at = r => r.scheduled && new Date(r.scheduled + 'T00:00:00Z'), inWin = r => at(r) >= from && at(r) <= to;
   const fd = d => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' });
-  const windowText = `present week and the 3 weeks before it (${fd(from)} to ${fd(to)})`;
+  const windowText = `latest 3 weeks (${fd(from)} to ${fd(to)})`;
   const matrix = Object.fromEntries(['nursery', 'broodstock'].map(kind => {
     const st = defs[kind] || [], sel = rows.filter(r => String(r.kind).toLowerCase() === kind && inWin(r));
     const latest = new Map(); for (const r of sel) { const c = latest.get(r.pond); if (!c || String(r.scheduled) > String(c.scheduled) || (r.scheduled === c.scheduled && Object.keys(r.stage_days || {}).length >= Object.keys(c.stage_days || {}).length)) latest.set(r.pond, r); }
     const late = r => sum(st.map(x => { const v = r.stage_days?.[x.name]; return v != null && v > x.expected ? v - x.expected : 0; }));
-    const every = [...latest.values()].sort((a, b) => late(b) - late(a) || String(a.pond).localeCompare(String(b.pond)));
+    const every = [...latest.values()].sort((a, b) => String(a.scheduled).localeCompare(String(b.scheduled)) || String(a.pond).localeCompare(String(b.pond)));
     return [kind, { st, ponds: every.filter(r => late(r) > 0).slice(0, 8), lateCount: every.filter(r => late(r) > 0).length, inScope: latest.size, all: every, total: every.length, windowText }];
   }));
-  return { nursery: inw.filter(r => String(r.kind).toLowerCase() === 'nursery'), brood: inw.filter(r => String(r.kind).toLowerCase() === 'broodstock'), all: rows, progress: prog, matrix };
+  // for the comment: ponds flipped in the most recent (selected) week, and ponds still in progress that were flipped before it (within the 3 weeks)
+  const kinds = { nursery: 'Nursery', broodstock: 'Broodstock' };
+  const recent = Object.fromEntries(Object.keys(kinds).map(k => [k, [...new Set(rows.filter(r => String(r.kind).toLowerCase() === k && at(r) >= selMon && at(r) <= sun).map(r => r.pond))].sort()]));
+  const earlier = Object.fromEntries(Object.entries(kinds).map(([k, L]) => [k, [...new Set(prog.filter(r => r.kind === L && at(r) >= from && at(r) < selMon).map(r => r.pond))].sort()]));
+  return { nursery: inw.filter(r => String(r.kind).toLowerCase() === 'nursery'), brood: inw.filter(r => String(r.kind).toLowerCase() === 'broodstock'), all: rows, progress: prog, matrix, recent, earlier, week: w };
 }
 export const flipHead = ['Type', 'Pond', 'Scheduled', 'Stages done', 'Next stage', 'Over expected (days)'];
 export const flipRow = (r, fmtDate) => [r.kind, r.pond, fmtDate(r.scheduled), `${r.done} of ${r.total}`, r.next, r.over.map(o => `${o.stage} ${o.days}d (exp. ${o.exp}d)`).join('; ') || '–'];
@@ -337,7 +339,8 @@ export function draftComment(key, a) {
       const t = a[k].ponds.reduce((n, x) => n + x.audited, 0), f = a[k].ponds.reduce((n, x) => n + x.failed, 0);
       return t ? `${k}: total of ${t} hapas were audited; ${f} failed the audit metrics, a non-conformance of ${p(f / t)} (${f ? 'still fail' : 'meets the standard'}).` : `${k}: no bottom rope audits were recorded this week.`;
     }).join('\n');
-    case 'flipping': return ['Nursery', 'Broodstock'].map(k => { const l = a.progress.filter(r => r.kind === k); return `${k}: ` + (l.length ? `${l.length} pond(s) in progress, ${l.filter(r => r.over.length).length} delayed${l.some(r => r.over.length) ? ': ' + l.filter(r => r.over.length).map(r => r.pond).join(', ') : ''}.` : 'no pond in progress.'); }).concat(a.progress.some(r => r.over.length) ? ['Stages above expected days: ' + a.progress.flatMap(r => r.over.map(o => `${r.pond} ${o.stage} ${o.days}d (exp. ${o.exp}d)`)).slice(0, 6).join('; ') + '.'] : []).join('\n');
+    case 'flipping': { const nm = l => l.length ? ` (${l.join(', ')})` : '', kk = [['Nursery', 'nursery'], ['Broodstock', 'broodstock']];
+      return [`Ponds flipped in week ${a.week}: ` + kk.map(([L, k]) => `${L} ${a.recent[k].length}${nm(a.recent[k])}`).join('; ') + '.', `Ponds still in progress, excluding week ${a.week}: ` + kk.map(([L, k]) => `${L} ${a.earlier[k].length}${nm(a.earlier[k])}`).join('; ') + '.', 'The delay days are as highlighted in the table.'].join('\n'); }
     case 'brood_density': { const bd = a, f = (l, fn, nm) => l ? `${nm} ${fn(l.v)}${bd.thisWeek && l.w === bd.week ? '' : ` (no recounts this week; last recorded week ${l.w})`}` : `${nm}: no recounts recorded`;
       return `Broodstock ${f(bd.lastRatio, v => `${v.toFixed(2)}:1, ${(v / SEX_TARGET * 100).toFixed(0)}% of the 3:1 standard`, 'sex ratio was')}; ${f(bd.lastDensity, v => `${v.toFixed(2)} kg/m2, ${(v / bd.target_density * 100).toFixed(0)}% of the ${bd.target_density} kg/m2 target`, 'mean stocking density was')}.${bd.thisWeek ? ` ${bd.hapas} hapas were recounted this week.` : ''}`; }
     case 'prep_scoring': return a.length ? `${a.length} pond(s) flipped this month were scored; lowest overall: ${a[0].pond} at ${a[0].overall_score == null ? '-' : (a[0].overall_score * 100).toFixed(0) + '%'}.` : 'No ponds were scored this month.';

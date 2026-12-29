@@ -1,7 +1,7 @@
-import { h, pct } from '../util.js?v=202612271412';
-import { lineChart, barChart } from '../charts.js?v=202612271412';
-import { table, kpi, card, noData } from './common.js?v=202612271412';
-import * as A from '../analytics.js?v=202612271412';
+import { h, pct } from '../util.js?v=202612290733';
+import { lineChart, barChart } from '../charts.js?v=202612290733';
+import { table, kpi, card, noData } from './common.js?v=202612290733';
+import * as A from '../analytics.js?v=202612290733';
 // Blocks shared by the dashboard and the report preview.
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const has = a => (a || []).some(v => v != null);
@@ -30,15 +30,17 @@ export function washBlock(a, o = {}) {
       h('h4', { class: 'mt' }, 'Amount paid (washed × rate)'), table(['Week', 'Washed', 'Amount paid', 'Per hapa'], rows.map(r => [r.label, n(r.washed), n(r.amount), r.washed - r.unpriced > 0 ? (r.amount / (r.washed - r.unpriced)).toFixed(1) : '–']), { num: [1, 2, 3] }),
       h('h4', { class: 'mt' }, 'By hapa size, in view'), table(['Hapa size', 'Washed', 'Dispatched', 'Installed', 'Amount paid'], a.sizes.map(r => [r.size, r.washed, r.dispatched, r.installed, Math.round(r.amount).toLocaleString()]), { num: [1, 2, 3, 4] }))];
 }
-// Days Late Summary table (stage x pond, days late = days taken minus expected) for ponds whose flip started in the latest 3 weeks.
+// "Ponds - In days": stage x pond days taken, for every pond whose flip started in the latest 3 weeks (as in the Excel flipping file).
+// Days above the stage's expected days are dark red, the Drying Period row is tinted green, 0 shows as 0, a stage not reached yet is blank.
 export function flipMatrixBlocks(fl) {
   return [['broodstock', 'Broodstock'], ['nursery', 'Nursery']].map(([k, label]) => {
     const { st, all, total, windowText } = fl.matrix[k];
     if (!all.length) return h('div', { class: 'note' }, `${label}: no flips started in the ${windowText}.`);
-    const parts = chunks(all, 8);
-    return h('div', {}, ...parts.map((P, i) => h('div', { class: i ? 'mt' : '' }, h('h4', {}, `Days Late Summary: ${label} ponds` + (parts.length > 1 ? ` (${i + 1}/${parts.length})` : '')),
-      table(['Stage', 'Expected (days)', ...P.map(r => r.pond)], [['Flipped (week)', '', ...P.map(r => 'W' + r.iso_week)], ...st.map(x => [x.name, x.expected, ...P.map(r => { const v = r.stage_days?.[x.name]; return v == null || v < 0 ? '-' : { v: Math.max(0, v - x.expected), cls: v > x.expected ? 'late' : '' }; })])], { num: P.map((_, j) => j + 1) }))),
-      h('div', { class: 'note' }, `Every flip started in the ${windowText}: ${total} pond${total === 1 ? '' : 's'}, most delayed first. Days late = days taken minus expected days (red = late).`));
+    const parts = chunks(all, 10), delayed = all.filter(r => st.some(x => (r.stage_days?.[x.name] ?? -1) > x.expected)).length;
+    return h('div', {}, ...parts.map((P, i) => h('div', { class: i ? 'mt xl' : 'xl' }, h('div', { class: 'xlbar' }, `${label} Ponds - In days` + (parts.length > 1 ? ` (${i + 1}/${parts.length})` : '')),
+      table(['Stage', ...P.map(r => r.pond)], st.map(x => { const dry = /drying/i.test(x.name), tint = dry ? 'xlgreen' : '';
+        return [{ v: x.name, cls: tint }, ...P.map(r => { const v = r.stage_days?.[x.name]; return v == null ? { v: '', cls: tint } : { v: Math.max(0, v), cls: (v > x.expected ? 'xllate' : 'xlnum') + ' ' + tint }; })]; }), { num: P.map((_, j) => j + 1) }))),
+      h('div', { class: 'note' }, `${label}: ${total} pond${total === 1 ? '' : 's'} whose flip started in the ${windowText}, ${delayed} with at least one stage above its expected days (shaded dark red).`));
   });
 }
 // Summary tiles (same figures as the dashboard) shown above the report slides.
@@ -53,17 +55,6 @@ export function summaryKpis(data, y, w, ras = 'RAS2', by = 'stage') {
     kpi('Egg separation (ABP)', eg.current == null ? '–' : eg.current.toFixed(2), { note: eg.low.length + ' jar(s) at 0–2 stars' }),
     kpi('Hapa exchange: Nursery', pct(hx.nursery.current, 1), { cls: 'gold' }), kpi('Hapa exchange: Broodstock', pct(hx.broodstock.current, 1), { cls: 'gold' }),
     sink('Nursery (4)', sk.nursery), sink('Broodstock (10)', sk.broodstock));
-}
-
-// Days Late Summary charts: days taken per stage for ponds flipped in the latest 3 weeks, expected days as a line.
-export function flipSummaryCharts(fl) {
-  return [['broodstock', 'Broodstock'], ['nursery', 'Nursery']].map(([k, label]) => {
-    const { st, all, windowText } = fl.matrix[k];
-    if (!all.length) return h('div', { class: 'note' }, `${label}: no flips started in the ${windowText}.`);
-    const parts = chunks(all, 8);
-    return h('div', {}, ...parts.map((P, i) => barChart({ title: `${label} pond flipping & preparation compliance: ${windowText}` + (parts.length > 1 ? ` (${i + 1}/${parts.length})` : ''), labels: st.map(x => x.name), labelLen: 13, w: 760, h: 240, xTitle: 'Stage', yTitle: 'Days',
-      series: P.map(r => ({ name: r.pond, values: st.map(x => r.stage_days?.[x.name] ?? null) })), line: { name: 'Expected days/stage', values: st.map(x => x.expected), color: '#FFC000' }, fmt: v => String(Math.round(v)), min: 0 })));
-  });
 }
 
 // Salt bath and terminal survival tiles (dashboard): one card per analysis, each with a graph and a one-line reading.

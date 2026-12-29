@@ -580,3 +580,10 @@ input[type=search]{transition:width .3s cubic-bezier(.3,1.2,.5,1),box-shadow .2s
 input[type=search]:focus{box-shadow:0 0 0 3px rgba(20,120,60,.18)}
 @media (min-width:700px){input[type=search]:not(:focus){max-width:320px}input[type=search]:focus{max-width:560px;width:100%}}
 @media (prefers-reduced-motion:reduce){.seg.glide .pill,.btn,.btn[data-busy]::after{transition:none;animation:none}}
+
+/* pond flipping "Ponds - In days" table (Excel look) */
+.xl .xlbar{display:inline-block;background:#d9e2f3;color:#000;font-weight:700;padding:4px 12px;margin-bottom:4px}
+.xl td.xlnum{color:#1f2de0;font-weight:600}
+.xl td.xllate{background:#c00000!important;color:#fff;font-weight:700}
+.xl td.xlgreen{background:#e2f0d9}
+.xl td.xlgreen.xllate{background:#c00000}
