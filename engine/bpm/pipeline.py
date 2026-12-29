@@ -31,7 +31,7 @@ def _safe_replace_chart(sh, cats, *args, **kwargs):
 
 deck.replace_chart = _safe_replace_chart
 
-def rekey_month(T):
+def rekey_month(T, quarter=False):
     """iso_year / iso_week := calendar year / month of each row's own date (see period.py)."""
     import json as _j, os as _o
     reg = _j.load(open(_o.path.join(_o.path.dirname(__file__), '..', '..', 'web', 'modules.json')))['modules']; df = {m['key']: m.get('dateField') for m in reg}
@@ -40,28 +40,29 @@ def rekey_month(T):
         f = df.get(k); n = []
         for r in rows or []:
             d = str(r.get(f) or r.get('date') or '')[:10] if f else ''
-            if len(d) == 10 and d[4] == '-': r = {**r, 'iso_year': int(d[:4]), 'iso_week': int(d[5:7])}
+            if len(d) == 10 and d[4] == '-': r = {**r, 'iso_year': int(d[:4]), 'iso_week': ((int(d[5:7]) - 1) // 3 + 1) if quarter else int(d[5:7])}
             n.append(r)
         out[k] = n
     return out
 
-def build_week(T, year, week, out, template, stage_defs, overrides=None, images=None, exclude=(), ras='RAS2', photo_src=None, stat_specs=None, month=False):
+def build_week(T, year, week, out, template, stage_defs, overrides=None, images=None, exclude=(), ras='RAS2', photo_src=None, stat_specs=None, month=False, quarter=False):
     """T: {module_key: [row dicts]}; overrides: {section_key: comment text}; images: [{section_key, slot, kind, path}]; exclude: section keys to drop."""
-    flip_prog = flip_tot = None; WARNINGS.clear(); _P.MODE['month'] = bool(month)
+    flip_prog = flip_tot = None; WARNINGS.clear(); _P.MODE['month'] = bool(month); _P.MODE['quarter'] = bool(month and quarter)
     exclude = set(exclude or ())
     T = dict(T)
     for sec, tabs in (('stocking', ['stocking_audits']), ('transfers', ['fry_transfers']), ('eggs', ['egg_separation_ratings', 'egg_volumetric_jars']), ('biosecurity', ['biosecurity_audits']), ('ras_water', ['ras_water_volume', 'ras_parasite_prevalence']),
                       ('parasitology', ['parasitology_samples']), ('hapa_exchange', ['hapa_exchanges']), ('brood_density', ['broodstock_density'])):
         if sec in exclude:
             for t_ in tabs: T[t_] = []                       # an unselected section is not analysed at all
-    if month: T = rekey_month(T)         # monthly deck: iso_week holds the month number, so the weekly analyses run per month
+    if month: T = rekey_month(T, quarter)         # monthly deck: iso_week holds the month number, so the weekly analyses run per month
     ws = F.workstation(T.get('workstation_audits', [])); nur = F.bottom_rope(T.get('bottom_rope_audits', []), 'nursery'); bro = F.bottom_rope(T.get('bottom_rope_audits', []), 'broodstock')
     d3 = F.day3(T.get('day3_recounts', []))
     tr = A.workstation_trend(ws, year, week); nc = A.workstation_noncompliant(ws, year, week); sub = A.day3_week(d3, year, week)
     gn, gb = A.bottom_rope_weekly(nur, year, week), A.bottom_rope_weekly(bro, year, week)
     cm = {'workstation': C.workstation(tr, nc, A.workstation_reasons(nc)), 'day3': C.day3(sub, year, week),
           'bottom_rope_nursery': C.bottom_rope(gn, week), 'bottom_rope_broodstock': C.bottom_rope(gb, week)}
-    if month: mon = dt.date(year, week, 1); sun = dt.date(year + (week == 12), week % 12 + 1, 1) - dt.timedelta(days=1)    # week = month number
+    if month and quarter: m0 = 3 * week - 2; mon = dt.date(year, m0, 1); sun = dt.date(year + (m0 == 10), (m0 + 2) % 12 + 1, 1) - dt.timedelta(days=1)    # week = quarter number (1-4)
+    elif month: mon = dt.date(year, week, 1); sun = dt.date(year + (week == 12), week % 12 + 1, 1) - dt.timedelta(days=1)    # week = month number
     else: mon = dt.date.fromisocalendar(year, week, 1); sun = mon + dt.timedelta(days=6)
     title = f"Day 3 survival (%) per unit – {_P.wk(week)} ({mon:%d %b %Y} – {sun:%d %b %Y})"
     extra = {}
@@ -147,9 +148,9 @@ def build_week(T, year, week, out, template, stage_defs, overrides=None, images=
     if T.get('pond_prep_scoring'):          # latest scored record per pond for ponds flipped in the report's month
         latest = {}
         for r in T['pond_prep_scoring']:
-            if str(r.get('flipping_date', ''))[:7] == sun.strftime('%Y-%m') and (r['pond'] not in latest or str(r['flipping_date']) > str(latest[r['pond']]['flipping_date'])): latest[r['pond']] = r
+            if ((mon.isoformat() <= str(r.get('flipping_date', ''))[:10] <= sun.isoformat()) if (month and quarter) else str(r.get('flipping_date', ''))[:7] == sun.strftime('%Y-%m')) and (r['pond'] not in latest or str(r['flipping_date']) > str(latest[r['pond']]['flipping_date'])): latest[r['pond']] = r
         try:
-            if 'prep_scoring' not in exclude: media.add_prep_slide(out, list(latest.values()), sun.strftime('%B %Y'), note=(overrides or {}).get('prep_scoring') or None)
+            if 'prep_scoring' not in exclude: media.add_prep_slide(out, list(latest.values()), (f'Q{week} {year}' if (month and quarter) else sun.strftime('%B %Y')), note=(overrides or {}).get('prep_scoring') or None)
         except Exception as e: warn('Pond preparation scoring', e)
     try:
         if 'rope_analysis' not in exclude and (len(nur) or len(bro)):

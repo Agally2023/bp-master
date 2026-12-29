@@ -1,14 +1,22 @@
 """Monthly mode: the weekly deck is built unchanged, but every row's iso_week holds the month number (same trick as the app's Monthly view), so each
 'week' on a chart axis is a month. This module only carries the wording."""
 import re, calendar
-MODE = {'month': False}
+MODE = {'month': False, 'quarter': False}   # quarter: the yearly deck (month stays True so every month code path also serves it; iso_week = quarter 1-4)
 def wl(n):      # axis label
-    n = int(n); return calendar.month_abbr[n] if MODE['month'] and 1 <= n <= 12 else str(n)
+    n = int(n)
+    if MODE['quarter'] and 1 <= n <= 4: return f'Q{n}'
+    return calendar.month_abbr[n] if MODE['month'] and 1 <= n <= 12 else str(n)
 def wk(n):      # in a sentence
-    n = int(n); return calendar.month_name[n] if MODE['month'] and 1 <= n <= 12 else f'Week {n}'
+    n = int(n)
+    if MODE['quarter'] and 1 <= n <= 4: return f'Q{n}'
+    return calendar.month_name[n] if MODE['month'] and 1 <= n <= 12 else f'Week {n}'
 def monthify_text(prs, month=None, year=None):
     """Final pass: remaining 'this week' / 'Week 11' wording in the deck reads as a month."""
     def fix(t):
+        if MODE['quarter']:
+            t = re.sub(r'\bthis week\b', 'this quarter', t); t = re.sub(r'\blast week\b', 'last quarter', t); t = re.sub(r'\bweekly\b', 'quarterly', t)
+            t = re.sub(r'(?i)\b(?:week|wk)\s+([1-4])\b', lambda m: 'Q' + m.group(1), t)
+            return re.sub(r'(?i)\b(?:Wk|Week)\s+\d{1,2}\b', 'the quarter', t)
         t = re.sub(r'\bthis week\b', 'this month', t); t = re.sub(r'\blast week\b', 'last month', t); t = re.sub(r'\bweekly\b', 'monthly', t)
         t = re.sub(r'(?i)\bweek\s+(\d{1,2})\b', lambda m: calendar.month_name[int(m.group(1))] if 1 <= int(m.group(1)) <= 12 else m.group(0), t)
         return re.sub(r'\bWk\s+(\d{1,2})\b', lambda m: calendar.month_abbr[int(m.group(1))] if 1 <= int(m.group(1)) <= 12 else m.group(0), t)
@@ -35,7 +43,7 @@ def monthify_text(prs, month=None, year=None):
             if sh.has_text_frame:
                 for p in sh.text_frame.paragraphs:
                     if re.search(r'Week\s*\d+', ''.join(r.text for r in p.runs)) and p.runs:
-                        p.runs[0].text = f'{calendar.month_name[month]} {year} Report'
+                        p.runs[0].text = (f'Q{month} {year} Report' if MODE['quarter'] else f'{calendar.month_name[month]} {year} Report')
                         for r in p.runs[1:]: r.text = ''
     # charts: month names on the x axis, axis title 'Month'
     C = '{http://schemas.openxmlformats.org/drawingml/2006/chart}'
@@ -49,7 +57,7 @@ def monthify_text(prs, month=None, year=None):
                 ca = ch.category_axis
                 if ca.has_title and 'week' in ca.axis_title.text_frame.text.lower():
                     for p in ca.axis_title.text_frame.paragraphs:
-                        for r in p.runs: r.text = re.sub(r'(?i)iso week|week', 'Month', r.text)
+                        for r in p.runs: r.text = re.sub(r'(?i)iso week|week', 'Quarter' if MODE['quarter'] else 'Month', r.text)
             except Exception: pass
             for cat in ch._chartSpace.iter(C + 'cat'):
                 ref = cat[0] if len(cat) else None
@@ -60,7 +68,9 @@ def monthify_text(prs, month=None, year=None):
                 if not vals or not all(re.fullmatch(r'W?\d{1,2}(\.0)?', v) for v in vals): continue
                 for p, v in zip(pts, vals):
                     n = int(float(v.lstrip('W')))
-                    if 1 <= n <= 12: p.find(C + 'v').text = calendar.month_abbr[n]
+                    if MODE['quarter']:
+                        if 1 <= n <= 4: p.find(C + 'v').text = f'Q{n}'
+                    elif 1 <= n <= 12: p.find(C + 'v').text = calendar.month_abbr[n]
                 if ref.tag == C + 'numRef':
                     ref.tag = C + 'strRef'; cache.tag = C + 'strCache'
                     fc = cache.find(C + 'formatCode')

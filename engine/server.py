@@ -197,12 +197,14 @@ class H(BaseHTTPRequestHandler):
             finally: gc.collect()
     def _monthly(self, body):
         """Monthly deck: the same Victory Farms weekly template and slides, calculated per month (iso_week = month number)."""
-        try: year, month = int(body['year']), int(body['month'])
-        except (KeyError, TypeError, ValueError): return self._err(400, 'year and month are required')
-        if not (2020 <= year <= 2100 and 1 <= month <= 12): return self._err(400, 'bad month')
+        quarter = 'quarter' in body
+        try: year, month = int(body['year']), int(body['quarter'] if quarter else body['month'])
+        except (KeyError, TypeError, ValueError): return self._err(400, 'year and month (or quarter) are required')
+        if not (2020 <= year <= 2100 and 1 <= month <= (4 if quarter else 12)): return self._err(400, 'bad quarter' if quarter else 'bad month')
         import datetime as _dt
         tmp = tempfile.mkdtemp(prefix='bpm_'); out = os.path.join(tmp, 'monthly.pptx'); src = None
-        a = _dt.date(year, month, 1); b = _dt.date(year + (month == 12), month % 12 + 1, 1); dfield = {m['key']: m.get('dateField') for m in REG['modules']}
+        m0 = 3 * month - 2 if quarter else month; m1 = m0 + (2 if quarter else 0)
+        a = _dt.date(year, m0, 1); b = _dt.date(year + (m1 == 12), m1 % 12 + 1, 1); dfield = {m['key']: m.get('dateField') for m in REG['modules']}
         if LOCAL is not None: T = LOCAL
         else:
             tok = (self.headers.get('Authorization') or '')[7:]
@@ -231,7 +233,7 @@ class H(BaseHTTPRequestHandler):
             src = dict(bio=get(f'/rest/v1/bio_photos?select=id,log_date,location,item,file_path&log_date=gte.{a}&log_date=lte.{last}&order=log_date.desc,id.desc'),
                        hygiene=get(f'/rest/v1/bpm_hygiene_photos?select=area,item,status,photo_date,storage_path&photo_date=gte.{a}&photo_date=lte.{last}&order=photo_date.asc,created_at.asc&limit=24'),
                        pond=get('/rest/v1/bpm_pond_photos?select=pond,stage,photo_date,storage_path&order=photo_date.desc,created_at.desc&limit=500'), fetch=fetch)
-        pipeline.build_week(T, year, month, out, TEMPLATE, STAGE_DEFS, {}, [], [], photo_src=src, stat_specs=[], month=True)
+        pipeline.build_week(T, year, month, out, TEMPLATE, STAGE_DEFS, {}, [], [], photo_src=src, stat_specs=[], month=True, quarter=quarter)
         data = open(out, 'rb').read(); shutil.rmtree(tmp, ignore_errors=True)
         self.send_response(200); self._cors(); self.send_header('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'); self.send_header('Content-Length', str(len(data))); self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Report-Warnings', ' | '.join(pipeline.WARNINGS).encode('ascii', 'replace').decode()[:900]); self.send_header('Access-Control-Expose-Headers', 'X-Report-Warnings'); self.end_headers(); self.wfile.write(data)
@@ -265,7 +267,7 @@ class H(BaseHTTPRequestHandler):
             if n is None: return
             body = json.loads(self.rfile.read(n) or '{}')
             if self.path.startswith('/pqc/'): return self._pqc(body)
-            if 'month' in body: return self._monthly(body)
+            if 'month' in body or 'quarter' in body: return self._monthly(body)
             try: year, week = int(body['year']), int(body['week'])
             except (KeyError, TypeError, ValueError): return self._err(400, 'year and week are required')
             if not (2020 <= year <= 2100 and 1 <= week <= 53): return self._err(400, 'bad week')
