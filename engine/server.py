@@ -156,6 +156,29 @@ class H(BaseHTTPRequestHandler):
         if self.path.split('?')[0] == '/pqc/keys':
             b = json.dumps(pqc.public_info()).encode(); self.send_response(200); self._cors(); self.send_header('Content-Type', 'application/json'); self.send_header('Content-Length', str(len(b))); self.end_headers(); return self.wfile.write(b)
         b = b'ok'; self.send_response(200); self._cors(); self.send_header('Content-Length', '2'); self.end_headers(); self.wfile.write(b)
+    def _ai_comment(self):
+        """Rewrite a report comment with an NVIDIA NIM language model.  Needs NVIDIA_API_KEY (Render env); NVIDIA_MODEL optional.
+        The model only sees the section title, the auto-drafted comment and the numbers the page sends - never keys or other tables."""
+        key = os.environ.get('NVIDIA_API_KEY')
+        if not key: return self._err(503, 'AI is not switched on: add NVIDIA_API_KEY to the report service on Render')
+        n = body_len(self, 20000)
+        if n is None: return
+        u = user_token(self) if LOCAL is None else (None, {'id': 'local'})
+        if not u: return
+        try: b = json.loads(self.rfile.read(n) or '{}')
+        except ValueError: return self._err(400, 'bad request')
+        title, text, facts = str(b.get('title', ''))[:120], str(b.get('text', ''))[:3000], str(b.get('facts', ''))[:6000]
+        if not text.strip(): return self._err(400, 'nothing to improve')
+        sysmsg = ('You edit weekly hatchery report comments for Victory Farms (tilapia hatchery, Kenya). Rewrite the draft as 2 to 5 short bullet lines, plain English, '
+                  'one idea per line. Use ONLY facts and numbers present in the draft or the data given; never invent numbers, causes or actions. '
+                  'Keep any line that says [Add comment] unchanged. Keep pond and week numbers exactly. Output the bullets only, one per line, no markdown symbols.')
+        req = urllib.request.Request('https://integrate.api.nvidia.com/v1/chat/completions', method='POST', headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'},
+            data=json.dumps({'model': os.environ.get('NVIDIA_MODEL', 'meta/llama-3.3-70b-instruct'), 'temperature': 0.2, 'max_tokens': 500,
+                             'messages': [{'role': 'system', 'content': sysmsg}, {'role': 'user', 'content': f'Section: {title}\n\nDraft comment:\n{text}\n\nData:\n{facts}'}]}).encode())
+        try:
+            with urllib.request.urlopen(req, timeout=40) as r: out = json.loads(r.read())['choices'][0]['message']['content'].strip()
+        except Exception as e: return self._err(502, f'AI service failed: {type(e).__name__}'[:200])
+        return self._json({'text': out})
     def _speak(self):
         n = body_len(self, 20000)
         if n is None: return
@@ -189,6 +212,7 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         op = self.path.split('?')[0]
         if not rate_ok(self, 'post', 40): return self._err(429, 'too many requests, wait a minute')
+        if op == '/ai/comment': return self._ai_comment()
         if op in ('/tts', '/video/start'):
             try: return self._speak() if op == '/tts' else self._video_start()
             except Exception as e: import traceback; traceback.print_exc(file=sys.stderr); return self._err(500, f'{type(e).__name__}: {e}'[:300])

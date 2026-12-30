@@ -240,6 +240,7 @@ class SupabaseDB {
   }
   // ---- post-quantum layer: the report service (ML-KEM-768 sealing, ML-DSA-65 signed ledger). Failure never blocks the user's work.
   _pqc(path, body) { const u = new URL((window.BPM_CONFIG || {}).REPORT_API_URL || 'https://x.invalid'); return fetch(u.origin + '/pqc/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + this.tok }, body: JSON.stringify(body) }).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j; }); }
+  aiComment(title, text, facts) { return this._pqc('../ai/comment', { title, text, facts }).then(r => r.text); }
   async pqcSeal(ctx, items) { return (await this._pqc('seal', { ctx, items })).items; }
   async pqcOpen(ctx, items) { return (await this._pqc('open', { ctx, items })).items; }
   pqcLedger(kind, ref, subject) { if (this.user?.role !== 'admin') return; this._pqc('ledger', { kind, ref, subject }).catch(e => console.warn('ledger not written', e.message)); }

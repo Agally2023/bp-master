@@ -5,7 +5,7 @@ const ease = 'cubic-bezier(.2,.7,.2,1)';
 let first = true;
 const run = (el, kf, o) => { try { return el.animate(kf, { duration: 600, easing: ease, fill: 'backwards', ...o }); } catch { return null; } };
 
-import { odometer } from './fx.js?v=202612301037';
+import { odometer } from './fx.js?v=202612301045';
 function countUp(el, delay) {
   if (odometer(el, Math.max(0, delay))) return;
   const m = /^(-?\d[\d,]*(?:\.\d+)?)(.*)$/.exec(el.textContent.trim()); if (!m) return;
