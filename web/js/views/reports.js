@@ -1,22 +1,34 @@
-import { h, clear, pct, num, fmtDate, toast, download, weekRange } from '../util.js?v=202612301030';
-import { S, ensure } from '../state.js?v=202612301030';
-import { periodize, periodLabel, relabel, MONTHS } from '../period.js?v=202612301030';
-import { wsFrequencyBlock } from './wsfreq.js?v=202612301030';
-import { dykeBlocks, sinkersBlock, srEffBlock, srFeedBlock, washBlock, flipMatrixBlocks, summaryKpis } from './blocks.js?v=202612301030';
+import { h, clear, pct, num, fmtDate, toast, download, weekRange } from '../util.js?v=202612301037';
+import { S, ensure } from '../state.js?v=202612301037';
+import { periodize, periodLabel, relabel, MONTHS } from '../period.js?v=202612301037';
+import { wsFrequencyBlock } from './wsfreq.js?v=202612301037';
+import { dykeBlocks, sinkersBlock, srEffBlock, srFeedBlock, washBlock, flipMatrixBlocks, summaryKpis } from './blocks.js?v=202612301037';
 const sinceYear = () => S.week.y - (S.week.w <= (S.period === 'week' ? 12 : S.period === 'month' || S.period === 'year' ? 3 : S.period === 'quarter' ? 0 : 30) ? 1 : 0);   // trends read the selected year; the previous year is only needed in the first weeks
-import { db } from '../db.js?v=202612301030';
-import { statSection } from './statistics.js?v=202612301030';
-import * as A from '../analytics.js?v=202612301030';
-import { lineChart, barChart, PAL } from '../charts.js?v=202612301030';
+import { db } from '../db.js?v=202612301037';
+import { statSection } from './statistics.js?v=202612301037';
+import * as A from '../analytics.js?v=202612301037';
+import { grab, lineChart, barChart, PAL } from '../charts.js?v=202612301037';
 const shortD = d => { const t = new Date(d + 'T00:00:00Z'); return t.getUTCDate() + '/' + (t.getUTCMonth() + 1); };
-import { weekPicker, table, band, bioTable } from './common.js?v=202612301030';
-import { zipLib } from '../xlsx.js?v=202612301030';
+import { weekPicker, table, band, bioTable } from './common.js?v=202612301037';
+import { zipLib } from '../xlsx.js?v=202612301037';
 
 const KEYS = ['workstation_audits', 'biosecurity_audits', 'parasitology_samples', 'ras_water_volume', 'ras_parasite_prevalence', 'day3_recounts', 'stocking_audits', 'fry_transfers', 'egg_separation_ratings', 'egg_volumetric_jars', 'pond_flips', 'bottom_rope_audits', 'hapa_exchanges', 'broodstock_density', 'pond_prep_scoring', 'sr_efficiency', 'sex_reversal_feed', 'hapa_wash_dispatch', 'hapa_stocked', 'dirty_hapas'];
 const CFG = window.BPM_CONFIG || {};
 const has = a => a.some(v => v != null);
 const pc0 = v => (v * 100).toFixed(0) + '%';
 // Section list = slide order of the weekly deck.
+// Yearly / quarterly view: the numbers behind the charts, one column per month (or quarter), one row per series
+function periodNumbers(charts, title) {
+  const seen = new Set(), tabs = [];
+  for (const c of charts) {
+    const labels = (c.labels || []).map(String), key = labels.join('|') + '#' + (c.title || '') + c.series.map(x => x.name).join(','); if (seen.has(key)) continue; seen.add(key);
+    const rows = c.series.filter(x => (x.values || []).some(v => v != null && !Number.isNaN(v))).map(x => [{ v: (charts.length > 1 && c.title ? c.title + ': ' : '') + (x.name || c.yTitle || 'Value'), cls: 'plain' }, ...labels.map((_, i) => { const v = x.values?.[i]; return v == null || Number.isNaN(v) ? '' : (c.fmt ? c.fmt(v) : Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : String(Math.round(v * 100) / 100)); })]);
+    if (rows.length) tabs.push({ labels, rows, title: c.title });
+  }
+  if (!tabs.length) return h('p', { class: 'muted small' }, 'No numbers recorded for this section in the period yet.');
+  const word = S.period === 'quarter' ? 'quarter' : 'month';
+  return h('details', { class: 'pnum', open: true }, h('summary', {}, `Numbers by ${word}`), ...tabs.map(t => h('div', { class: 'tw' }, table(['', ...t.labels], t.rows))));
+}
 const SECTIONS = [
   { key: 'workstation', title: 'Incubation Workstation Compliance', slide: 2, an: (d, y, w) => ({ ...A.workstation(d, y, w), freq: A.wsFrequency(d, y, w) }),
     body: a => [has(a.trend) ? lineChart({ labels: a.labels, series: [{ name: 'Compliance', values: a.trend }], xTitle: 'Week', yTitle: 'Compliance (%)', min: 0, max: 1, fmt: pc0, target: 1, targetLabel: '100%', h: 190 }) : null, sn(a.ncAsOf), table(['Date', 'RAS', 'Score', 'Island', 'Reason'], a.nc.slice(0, 6).map(r => [fmtDate(r.audit_date), r.ras, pct(r.score), r.noncompliant_island, r.reason])), h('h3', {}, 'Non-conformances by incubation (all weeks)'), wsFrequencyBlock(a.freq), h('details', { class: 'note' }, h('summary', {}, 'Workstation compliance standard (RAS egg and fry stations)'), ...A.WS_STANDARD.flatMap(([t, l]) => [h('b', {}, t), h('ul', {}, ...l.map(x => h('li', {}, x)))]))] },
@@ -104,7 +116,8 @@ export async function render({ view, ctx }) {
       const lbl = periodLabel(S.period, y, w), kind = S.period === 'month' ? 'Monthly' : S.period === 'year' ? 'Yearly' : S.period === 'quarter' ? 'Quarterly' : 'Daily';
       body.append(h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { style: 'margin:0' }, `${kind} report: ${lbl}`), h('span', { class: 'sp' }), S.period === 'year' ? (isAdmin ? h('button', { class: 'btn', onclick: e => generateMonthly(y, w, e.currentTarget, false, true) }, 'Download PowerPoint') : h('span', { class: 'muted' }, 'PowerPoint download: administrators only')) : h('button', { class: 'btn sec', onclick: () => window.print() }, 'Print / save as PDF')),
         h('p', { class: 'muted' }, `Every slide below is calculated from the records dated in ${lbl}; trend charts run across the ${S.period === 'month' || S.period === 'year' ? 'months' : S.period === 'quarter' ? 'quarters' : 'days'} of the year. Comments are drafted from the data. Use the "Generate" buttons above for the monthly or yearly (quarterly) deck; weekly approval stays on the Weekly view.`)));
-      for (const s of SECTIONS.filter(x => !x.photos)) { const a = s.an(data, y, w); body.append(h('div', { class: 'slide' }, h('h3', {}, s.title), h('div', { class: 'sbody' }, h('div', {}, ...s.body(a)), h('div', {}, h('div', { class: 'sbox' }, h('p', {}, A.draftComment(s.key, a))))))); }
+      for (const s of SECTIONS.filter(x => !x.photos)) { const a = s.an(data, y, w); const yq = S.period === 'year' || S.period === 'quarter'; grab.list = []; grab.on = yq; let items; try { items = s.body(a); } finally { grab.on = false; }
+        body.append(h('div', { class: 'slide' }, h('h3', {}, s.title), h('div', { class: 'sbody' }, h('div', {}, ...items, ...(yq ? [periodNumbers(grab.list, s.title)] : [])), h('div', {}, h('div', { class: 'sbox' }, h('p', {}, A.draftComment(s.key, a))))))); }
       relabel(body, S.period); return;
     }
     let R = await db.report(y, w, false); const calc = Object.fromEntries(SECTIONS.map(s => [s.key, s.an(data, y, w)]));
@@ -137,7 +150,7 @@ export async function render({ view, ctx }) {
           h('div', { class: 'row mt' }, h('span', { class: 'muted' }, 'Analysed graph from PowerPoint/Excel (replaces the chart on the slide):'), uploadBtn(R, s.key, 1, 'analysed_graph', graph, locked || !canEdit, draw))))));
     }
     // Statistical analyses: own section in report format (objective, graph, table, editable Hypothesis comment, tick = PowerPoint slide)
-    try { const { recountCard } = await import('./recount.js?v=202612301030'); body.append(await recountCard({ y, R, canEdit, locked })); } catch (e) { console.error(e); }
+    try { const { recountCard } = await import('./recount.js?v=202612301037'); body.append(await recountCard({ y, R, canEdit, locked })); } catch (e) { console.error(e); }
     try { body.append(await statSection({ R, y, w, canEdit, locked })); } catch (e) { console.error(e); body.append(h('div', { class: 'note stale' }, 'Statistical analyses could not be loaded: ' + e.message)); }
   };
   let _n = 0; const draw = async () => { await draw0(); if (_n++) document.dispatchEvent(new CustomEvent('bpm:redrawn', { detail: { root: body } })); };
@@ -287,8 +300,8 @@ export async function deckFor(y, w, opts = {}) {   // opts.all: also return slid
       if (empty && !opts.all) continue;
       slides.push({ key: s.key, title: s.title, node, lines, photos: !!s.photos, empty });
     }
-    let weekly = []; try { await ensure(['weekly_report'], y - 1, false); weekly = (await import('../weekly.js?v=202612301030')).weekly(); } catch (e) { console.warn('weekly data', e); }
-    try { (await import('./presentation.js?v=202612301030')).enrich(slides, { w, weekly }); } catch (e) { console.warn('enrich', e); }   // short data comments on slides that have none, plus the objective / target / focus strip
+    let weekly = []; try { await ensure(['weekly_report'], y - 1, false); weekly = (await import('../weekly.js?v=202612301037')).weekly(); } catch (e) { console.warn('weekly data', e); }
+    try { (await import('./presentation.js?v=202612301037')).enrich(slides, { w, weekly }); } catch (e) { console.warn('enrich', e); }   // short data comments on slides that have none, plus the objective / target / focus strip
     return { report: R.report, slides };
   } finally { S.week = saveW; S.period = saveP; }
 }

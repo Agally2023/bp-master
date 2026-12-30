@@ -1,6 +1,6 @@
-import { download } from './util.js?v=202612301030';
-import { S } from './state.js?v=202612301030';
-import { periodWord } from './period.js?v=202612301030';
+import { download } from './util.js?v=202612301037';
+import { S } from './state.js?v=202612301037';
+import { periodWord } from './period.js?v=202612301037';
 // Dependency-free SVG charts in the Victory Farms palette.
 // Bars never use red (red is reserved for targets / non-compliance markers): their own palette, in order
 export const BARPAL = ['#0E812E', '#CB8306', '#00BDF0', '#3B6FD4', '#9B59D0', '#14A3A3'];
@@ -36,6 +36,8 @@ function recentWeeks(n) {
   for (const k of Object.keys(n)) if (!['labels', 'series', 'line'].includes(k) && Array.isArray(n[k]) && n[k].length === L) r[k] = n[k].slice(from);
   return r;
 }
+// Yearly / quarterly reports list the numbers behind every chart: while `grab.on` is set, each chart drawn is remembered here
+export const grab = { on: false, list: [] };
 function norm(o) {
   let n = { ...o, series: o.series.map(s => ({ ...s, color: s.color ? hue(s.color) : s.color })) };
   if (Array.isArray(n.labels)) n.labels = n.labels.map(l => typeof l === 'string' ? l.replace(/^(?:Wk|W)\s?(\d{1,2})$/i, '$1') : l);   // week numbers only on the x axis, no "W" or "Wk" prefix
@@ -88,7 +90,8 @@ function finish(c, o) {
   return wrap;
 }
 export function lineChart(o0) {
-  const o = norm(o0), c = frame(o), { svg, m, iw, y, f } = c, n = o.labels.length, x = i => m.l + (n === 1 ? iw / 2 : i * iw / (n - 1));
+  const o = norm(o0); if (grab.on) grab.list.push(o);
+  const c = frame(o), { svg, m, iw, y, f } = c, n = o.labels.length, x = i => m.l + (n === 1 ? iw / 2 : i * iw / (n - 1));
   if (o.dashSkipped) o.labels.forEach((l, i) => { if ((n - 1 - i) % c.step !== 0) svg.append(el('line', { x1: x(i), x2: x(i), y1: m.t, y2: c.H - m.b, stroke: '#999', 'stroke-width': 0.8, 'stroke-dasharray': '3 3', opacity: 0.6 })); });
   o.labels.forEach((l, i) => { if ((n - 1 - i) % c.step === 0) svg.append(el('text', { x: x(i), y: c.H - m.b + 15, 'text-anchor': 'middle', fill: '#444', ...(o.xFont ? { 'font-size': o.xFont } : {}) }, l)); });
   o.series.forEach((s, k) => {
@@ -105,7 +108,8 @@ export function lineChart(o0) {
   return finish(c, o);
 }
 export function barChart(o0) {
-  const o = norm(o0), c = frame(o), { svg, m, iw, y, f } = c, n = o.labels.length, gw = iw / n, k = o.stacked ? 1 : o.series.length, bw = Math.min(34, gw * 0.76 / k);
+  const o = norm(o0); if (grab.on) grab.list.push(o);
+  const c = frame(o), { svg, m, iw, y, f } = c, n = o.labels.length, gw = iw / n, k = o.stacked ? 1 : o.series.length, bw = Math.min(34, gw * 0.76 / k);
   o.labels.forEach((l, i) => {
     const cx = m.l + gw * (i + 0.5);
     if (o.dashSkipped && (o.labels.length - 1 - i) % c.step !== 0) svg.append(el('line', { x1: cx, x2: cx, y1: m.t, y2: c.H - m.b, stroke: '#999', 'stroke-width': 0.8, 'stroke-dasharray': '3 3', opacity: 0.6 }));

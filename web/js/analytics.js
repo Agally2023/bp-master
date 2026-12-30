@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202612301030';
+import { S } from './state.js?v=202612301037';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202612301030';
-import { MONTHS, dayShort } from './period.js?v=202612301030';
+import { mean, sum, weekRange } from './util.js?v=202612301037';
+import { MONTHS, dayShort } from './period.js?v=202612301037';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -287,7 +287,10 @@ export function flips(data, y, w) {
   const byFlip = new Map(); for (const r of data.pond_flips || []) { const k = [String(r.kind).toLowerCase(), r.pond, r.scheduled].join('|'); (byFlip.get(k) || byFlip.set(k, []).get(k)).push(r); }
   const rows = [...byFlip.values()].map(g => { const sd = {}; for (const r of [...g].sort((a, b) => Object.keys(a.stage_days || {}).length - Object.keys(b.stage_days || {}).length)) for (const [n, v] of Object.entries(r.stage_days || {})) if (Number.isFinite(Number(v)) && Math.abs(Number(v)) <= 366) sd[n] = Number(v); return { ...g[0], stage_days: sd }; });
   const inw = rows.filter(r => r.iso_year === y && r.iso_week === w);
-  const { sun } = weekRange(y, w), asOf = new Date(Math.min(Date.now(), sun.getTime()));
+  // the period: an ISO week, or (monthly / quarterly / yearly / daily views) the calendar span the number w stands for
+  const UT = (yy, m, d) => new Date(Date.UTC(yy, m, d)), pm = S.period;
+  const span = pm === 'week' ? null : pm === 'month' ? [UT(y, w - 1, 1), UT(y, w, 0)] : pm === 'quarter' ? [UT(y, 3 * w - 3, 1), UT(y, 3 * w, 0)] : pm === 'year' ? [UT(y, 0, 1), UT(y, w, 0)] : [UT(y, 0, w), UT(y, 0, w)];
+  const { sun: wsun } = weekRange(y, w), sun = span ? span[1] : wsun, asOf = new Date(Math.min(Date.now(), sun.getTime()));
   const stOf = r => defs[String(r.kind).toLowerCase()] || [];
   const prog = rows.map(r => {
     const kind = String(r.kind).toLowerCase(), st = stOf(r), done = st.filter(x => r.stage_days?.[x.name] != null);
@@ -296,9 +299,9 @@ export function flips(data, y, w) {
       complete: flipComplete(r, st, asOf), over: st.filter(x => (r.stage_days?.[x.name] ?? 0) > x.expected).map(x => ({ stage: x.name, days: r.stage_days[x.name], exp: x.expected })) };
   }).filter(r => r.total && !r.complete).sort((a, b) => a.kind.localeCompare(b.kind) || String(a.scheduled).localeCompare(String(b.scheduled)));
   // Days table ("Ponds - In days"): every pond whose flip started in the latest 3 weeks (the selected week and the 2 before it, e.g. wk 50 to wk 52), nursery and broodstock apart, finished or not.
-  const selMon = new Date(sun.getTime() - 6 * DAY), from = new Date(selMon.getTime() - 14 * DAY), to = sun, at = r => r.scheduled && new Date(r.scheduled + 'T00:00:00Z'), inWin = r => at(r) >= from && at(r) <= to;
+  const selMon = span ? span[0] : new Date(sun.getTime() - 6 * DAY), from = span ? span[0] : new Date(selMon.getTime() - 14 * DAY), to = sun, at = r => r.scheduled && new Date(r.scheduled + 'T00:00:00Z'), inWin = r => at(r) >= from && at(r) <= to;
   const fd = d => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' });
-  const windowText = `latest 3 weeks (${fd(from)} to ${fd(to)})`;
+  const windowText = span ? `period (${fd(from)} to ${fd(to)})` : `latest 3 weeks (${fd(from)} to ${fd(to)})`;
   const matrix = Object.fromEntries(['nursery', 'broodstock'].map(kind => {
     const st = defs[kind] || [], sel = rows.filter(r => String(r.kind).toLowerCase() === kind && inWin(r));
     const latest = new Map(); for (const r of sel) { const c = latest.get(r.pond); if (!c || String(r.scheduled) > String(c.scheduled) || (r.scheduled === c.scheduled && Object.keys(r.stage_days || {}).length >= Object.keys(c.stage_days || {}).length)) latest.set(r.pond, r); }
