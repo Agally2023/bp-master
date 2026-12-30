@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202612291246';
+import { S } from './state.js?v=202612301009';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202612291246';
-import { MONTHS, dayShort } from './period.js?v=202612291246';
+import { mean, sum, weekRange } from './util.js?v=202612301009';
+import { MONTHS, dayShort } from './period.js?v=202612301009';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -9,7 +9,7 @@ export const asOfNote = (a, w) => a && a.stale ? `No week ${w} data yet - showin
 const inYear = (rows, y) => (rows || []).filter(r => r.iso_year === y);
 const group = (rows, f) => { const m = new Map(); for (const r of rows) { const k = f(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); } return m; };
 const weeksTo = (week, n) => Array.from({ length: Math.min(n, week) }, (_, i) => week - Math.min(n, week) + 1 + i);
-const wl = w => S.period === 'year' ? 'Q' + w : S.period === 'month' ? (MONTHS[w - 1] || 'M' + w).slice(0, 3) : S.period === 'day' ? dayShort(S.week.y, w) : String(w);
+const wl = w => S.period === 'quarter' ? 'Q' + w : S.period === 'month' || S.period === 'year' ? (MONTHS[w - 1] || 'M' + w).slice(0, 3) : S.period === 'day' ? dayShort(S.week.y, w) : String(w);
 export const STAGES = ['Stage 2', 'Stage 3', 'Early Stage 4', 'Late Stage 4', 'Stage 1', 'Fry'];
 export const REASONS = [['Lunch break', /lunch/], ['Breakfast / tea break', /breakfast|tea/], ['Stocking / transfer duties', /stock|transfer/], ['Recount / sampling', /recount|sampl/], ['Meeting', /meeting|briefing/], ['Sump / maintenance', /sump|repair|maint/], ['Leave / sickness', /sick|leave|off duty|absent/], ['Washroom', /wash ?room|toilet|restroom/], ['Harvest / feeding', /harvest|feed/]];
 
@@ -214,8 +214,8 @@ export function srFeed(data, y, w) {
 // Key of a date in the current view: ISO week, month number or day of the year (same keys as period.js gives the other tables).
 const pkey = iso => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); if (!m) return null; const y = +m[1], mo = +m[2], d = +m[3];
-  if (S.period === 'month') return { y, w: mo };
-  if (S.period === 'year') return { y, w: Math.ceil(mo / 3) };
+  if (S.period === 'month' || S.period === 'year') return { y, w: mo };
+  if (S.period === 'quarter') return { y, w: Math.ceil(mo / 3) };
   if (S.period === 'day') return { y, w: Math.round((Date.UTC(y, mo - 1, d) - Date.UTC(y, 0, 1)) / DAY) + 1 };
   return isoOf(new Date(Date.UTC(y, mo - 1, d)));
 };
@@ -439,8 +439,8 @@ export function saltBath(data, y, w) {
 export function terminalCurve(data, y, w) {
   const mode = S.period, MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const perOf = ds => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(ds || '')); if (!m) return null; const t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
-    if (mode === 'month') return { y: +m[1], w: +m[2] };
-    if (mode === 'year') return { y: +m[1], w: Math.ceil(+m[2] / 3) };
+    if (mode === 'month' || mode === 'year') return { y: +m[1], w: +m[2] };
+    if (mode === 'quarter') return { y: +m[1], w: Math.ceil(+m[2] / 3) };
     if (mode === 'day') return { y: +m[1], w: Math.round((t - Date.UTC(+m[1], 0, 1)) / DAY) + 1 };
     const th = t + (3 - ((new Date(t).getUTCDay() + 6) % 7)) * DAY, y0 = new Date(th).getUTCFullYear(); return { y: y0, w: 1 + Math.floor((th - Date.UTC(y0, 0, 4) + ((new Date(Date.UTC(y0, 0, 4)).getUTCDay() + 6) % 7) * DAY) / (7 * DAY)) }; };
   const items = [], known = new Set();

@@ -1,8 +1,8 @@
-import { h, clear, pct, fmtDate } from '../util.js?v=202612291246';
-import { S, setWeek, setPeriod, currentWeek } from '../state.js?v=202612291246';
-import { MODES, periodize, periodLabel, periodRangeText, currentPeriod } from '../period.js?v=202612291246';
-import { weeksAvailable } from '../analytics.js?v=202612291246';
-import { weekRange } from '../util.js?v=202612291246';
+import { h, clear, pct, fmtDate } from '../util.js?v=202612301009';
+import { S, setWeek, setPeriod, currentWeek } from '../state.js?v=202612301009';
+import { MODES, periodize, periodLabel, periodRangeText, currentPeriod } from '../period.js?v=202612301009';
+import { weeksAvailable } from '../analytics.js?v=202612301009';
+import { weekRange } from '../util.js?v=202612301009';
 
 // Weekly / Monthly / Daily switch and the period list. `raw` is the loaded data; the list is built from the data re-keyed for the chosen view.
 export function weekPicker(ctx, raw, onChange) {
@@ -13,7 +13,7 @@ export function weekPicker(ctx, raw, onChange) {
     if (!avail.some(a => a.y === cur.y && a.w === cur.w)) avail.unshift(cur);
     if (!avail.some(a => a.y === S.week.y && a.w === S.week.w)) avail.push({ ...S.week });
     avail.sort((a, b) => b.y * 1000 + b.w - (a.y * 1000 + a.w));
-    clear(sel); for (const a of avail) sel.append(h('option', { value: `${a.y}-${a.w}`, selected: a.y === S.week.y && a.w === S.week.w }, periodLabel(S.period, a.y, a.w)));
+    clear(sel); for (const a of (S.period === 'year' ? [...avail.reduce((m, x) => (!m.has(x.y) || x.w > m.get(x.y).w ? m.set(x.y, x) : m), new Map()).values()] : avail)) sel.append(h('option', { value: `${a.y}-${a.w}`, selected: a.y === S.week.y && a.w === S.week.w }, periodLabel(S.period, a.y, a.w)));
     const t = periodRangeText(S.period, S.week.y, S.week.w), r = S.period === 'week' ? weekRange(S.week.y, S.week.w) : null;
     rng.textContent = t || `${fmtDate(r.monIso)} – ${fmtDate(r.sunIso)}`;
   };
