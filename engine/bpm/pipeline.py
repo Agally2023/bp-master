@@ -45,9 +45,9 @@ def rekey_month(T, quarter=False):
         out[k] = n
     return out
 
-def build_week(T, year, week, out, template, stage_defs, overrides=None, images=None, exclude=(), ras='RAS2', photo_src=None, stat_specs=None, month=False, quarter=False):
+def build_week(T, year, week, out, template, stage_defs, overrides=None, images=None, exclude=(), ras='RAS2', photo_src=None, stat_specs=None, month=False, quarter=False, annual=False):
     """T: {module_key: [row dicts]}; overrides: {section_key: comment text}; images: [{section_key, slot, kind, path}]; exclude: section keys to drop."""
-    flip_prog = flip_tot = None; WARNINGS.clear(); _P.MODE['month'] = bool(month); _P.MODE['quarter'] = bool(month and quarter)
+    flip_prog = flip_tot = None; WARNINGS.clear(); _P.MODE['month'] = bool(month); _P.MODE['quarter'] = bool(month and quarter); _P.MODE['annual'] = bool(month and annual)
     exclude = set(exclude or ())
     T = dict(T)
     for sec, tabs in (('stocking', ['stocking_audits']), ('transfers', ['fry_transfers']), ('eggs', ['egg_separation_ratings', 'egg_volumetric_jars']), ('biosecurity', ['biosecurity_audits']), ('ras_water', ['ras_water_volume', 'ras_parasite_prevalence']),
@@ -61,7 +61,8 @@ def build_week(T, year, week, out, template, stage_defs, overrides=None, images=
     gn, gb = A.bottom_rope_weekly(nur, year, week), A.bottom_rope_weekly(bro, year, week)
     cm = {'workstation': C.workstation(tr, nc, A.workstation_reasons(nc)), 'day3': C.day3(sub, year, week),
           'bottom_rope_nursery': C.bottom_rope(gn, week), 'bottom_rope_broodstock': C.bottom_rope(gb, week)}
-    if month and quarter: m0 = 3 * week - 2; mon = dt.date(year, m0, 1); sun = dt.date(year + (m0 == 10), (m0 + 2) % 12 + 1, 1) - dt.timedelta(days=1)    # week = quarter number (1-4)
+    if month and annual: mon = dt.date(year, 1, 1); sun = dt.date(year + (week == 12), week % 12 + 1, 1) - dt.timedelta(days=1)    # whole year: January to the latest month (week = that month's number)
+    elif month and quarter: m0 = 3 * week - 2; mon = dt.date(year, m0, 1); sun = dt.date(year + (m0 == 10), (m0 + 2) % 12 + 1, 1) - dt.timedelta(days=1)    # week = quarter number (1-4)
     elif month: mon = dt.date(year, week, 1); sun = dt.date(year + (week == 12), week % 12 + 1, 1) - dt.timedelta(days=1)    # week = month number
     else: mon = dt.date.fromisocalendar(year, week, 1); sun = mon + dt.timedelta(days=6)
     title = f"Day 3 survival (%) per unit – {_P.wk(week)} ({mon:%d %b %Y} – {sun:%d %b %Y})"
@@ -148,9 +149,9 @@ def build_week(T, year, week, out, template, stage_defs, overrides=None, images=
     if T.get('pond_prep_scoring'):          # latest scored record per pond for ponds flipped in the report's month
         latest = {}
         for r in T['pond_prep_scoring']:
-            if ((mon.isoformat() <= str(r.get('flipping_date', ''))[:10] <= sun.isoformat()) if (month and quarter) else str(r.get('flipping_date', ''))[:7] == sun.strftime('%Y-%m')) and (r['pond'] not in latest or str(r['flipping_date']) > str(latest[r['pond']]['flipping_date'])): latest[r['pond']] = r
+            if ((mon.isoformat() <= str(r.get('flipping_date', ''))[:10] <= sun.isoformat()) if (month and (quarter or annual)) else str(r.get('flipping_date', ''))[:7] == sun.strftime('%Y-%m')) and (r['pond'] not in latest or str(r['flipping_date']) > str(latest[r['pond']]['flipping_date'])): latest[r['pond']] = r
         try:
-            if 'prep_scoring' not in exclude: media.add_prep_slide(out, list(latest.values()), (f'Q{week} {year}' if (month and quarter) else sun.strftime('%B %Y')), note=(overrides or {}).get('prep_scoring') or None)
+            if 'prep_scoring' not in exclude: media.add_prep_slide(out, list(latest.values()), (f'Year {year}' if (month and annual) else f'Q{week} {year}' if (month and quarter) else sun.strftime('%B %Y')), note=(overrides or {}).get('prep_scoring') or None)
         except Exception as e: warn('Pond preparation scoring', e)
     try:
         if 'rope_analysis' not in exclude and (len(nur) or len(bro)):

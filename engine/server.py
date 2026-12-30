@@ -197,14 +197,14 @@ class H(BaseHTTPRequestHandler):
             finally: gc.collect()
     def _monthly(self, body):
         """Monthly deck: the same Victory Farms weekly template and slides, calculated per month (iso_week = month number)."""
-        quarter = 'quarter' in body
+        quarter = 'quarter' in body; annual = bool(body.get('annual')) and not quarter
         try: year, month = int(body['year']), int(body['quarter'] if quarter else body['month'])
         except (KeyError, TypeError, ValueError): return self._err(400, 'year and month (or quarter) are required')
         if not (2020 <= year <= 2100 and 1 <= month <= (4 if quarter else 12)): return self._err(400, 'bad quarter' if quarter else 'bad month')
         import datetime as _dt
         tmp = tempfile.mkdtemp(prefix='bpm_'); out = os.path.join(tmp, 'monthly.pptx'); src = None
         m0 = 3 * month - 2 if quarter else month; m1 = m0 + (2 if quarter else 0)
-        a = _dt.date(year, m0, 1); b = _dt.date(year + (m1 == 12), m1 % 12 + 1, 1); dfield = {m['key']: m.get('dateField') for m in REG['modules']}
+        a = _dt.date(year, 1 if annual else m0, 1); b = _dt.date(year + (m1 == 12), m1 % 12 + 1, 1); dfield = {m['key']: m.get('dateField') for m in REG['modules']}
         if LOCAL is not None: T = LOCAL
         else:
             tok = (self.headers.get('Authorization') or '')[7:]
@@ -233,7 +233,7 @@ class H(BaseHTTPRequestHandler):
             src = dict(bio=get(f'/rest/v1/bio_photos?select=id,log_date,location,item,file_path&log_date=gte.{a}&log_date=lte.{last}&order=log_date.desc,id.desc'),
                        hygiene=get(f'/rest/v1/bpm_hygiene_photos?select=area,item,status,photo_date,storage_path&photo_date=gte.{a}&photo_date=lte.{last}&order=photo_date.asc,created_at.asc&limit=24'),
                        pond=get('/rest/v1/bpm_pond_photos?select=pond,stage,photo_date,storage_path&order=photo_date.desc,created_at.desc&limit=500'), fetch=fetch)
-        pipeline.build_week(T, year, month, out, TEMPLATE, STAGE_DEFS, {}, [], [], photo_src=src, stat_specs=[], month=True, quarter=quarter)
+        pipeline.build_week(T, year, month, out, TEMPLATE, STAGE_DEFS, {}, [], [], photo_src=src, stat_specs=[], month=True, quarter=quarter, annual=annual)
         data = open(out, 'rb').read(); shutil.rmtree(tmp, ignore_errors=True)
         self.send_response(200); self._cors(); self.send_header('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'); self.send_header('Content-Length', str(len(data))); self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Report-Warnings', ' | '.join(pipeline.WARNINGS).encode('ascii', 'replace').decode()[:900]); self.send_header('Access-Control-Expose-Headers', 'X-Report-Warnings'); self.end_headers(); self.wfile.write(data)

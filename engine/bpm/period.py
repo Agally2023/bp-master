@@ -1,7 +1,7 @@
 """Monthly mode: the weekly deck is built unchanged, but every row's iso_week holds the month number (same trick as the app's Monthly view), so each
 'week' on a chart axis is a month. This module only carries the wording."""
 import re, calendar
-MODE = {'month': False, 'quarter': False}   # quarter: the yearly deck (month stays True so every month code path also serves it; iso_week = quarter 1-4)
+MODE = {'month': False, 'quarter': False, 'annual': False}   # quarter: the yearly deck (month stays True so every month code path also serves it; iso_week = quarter 1-4)
 def wl(n):      # axis label
     n = int(n)
     if MODE['quarter'] and 1 <= n <= 4: return f'Q{n}'
@@ -17,7 +17,8 @@ def monthify_text(prs, month=None, year=None):
             t = re.sub(r'\bthis week\b', 'this quarter', t); t = re.sub(r'\blast week\b', 'last quarter', t); t = re.sub(r'\bweekly\b', 'quarterly', t)
             t = re.sub(r'(?i)\b(?:week|wk)\s+([1-4])\b', lambda m: 'Q' + m.group(1), t)
             return re.sub(r'(?i)\b(?:Wk|Week)\s+\d{1,2}\b', 'the quarter', t)
-        t = re.sub(r'\bthis week\b', 'this month', t); t = re.sub(r'\blast week\b', 'last month', t); t = re.sub(r'\bweekly\b', 'monthly', t)
+        _tm = 'the latest month' if MODE['annual'] else 'this month'
+        t = re.sub(r'\bthis week\b', _tm, t); t = re.sub(r'\blast week\b', 'last month', t); t = re.sub(r'\bweekly\b', 'monthly', t)
         t = re.sub(r'(?i)\bweek\s+(\d{1,2})\b', lambda m: calendar.month_name[int(m.group(1))] if 1 <= int(m.group(1)) <= 12 else m.group(0), t)
         return re.sub(r'\bWk\s+(\d{1,2})\b', lambda m: calendar.month_abbr[int(m.group(1))] if 1 <= int(m.group(1)) <= 12 else m.group(0), t)
     def walk(shapes):
@@ -43,7 +44,7 @@ def monthify_text(prs, month=None, year=None):
             if sh.has_text_frame:
                 for p in sh.text_frame.paragraphs:
                     if re.search(r'Week\s*\d+', ''.join(r.text for r in p.runs)) and p.runs:
-                        p.runs[0].text = (f'Q{month} {year} Report' if MODE['quarter'] else f'{calendar.month_name[month]} {year} Report')
+                        p.runs[0].text = (f'Year {year} Report' if MODE['annual'] else f'Q{month} {year} Report' if MODE['quarter'] else f'{calendar.month_name[month]} {year} Report')
                         for r in p.runs[1:]: r.text = ''
     # charts: month names on the x axis, axis title 'Month'
     C = '{http://schemas.openxmlformats.org/drawingml/2006/chart}'
