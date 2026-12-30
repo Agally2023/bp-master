@@ -304,7 +304,7 @@ def build(template, out, year, week, report_date, ws_trend, ws_nc, comments, d3_
     set_lines(box, lines, size=14)
     # --- slide 8: day-3 recounts
     s = S(8)
-    replace_chart(shape(s, 'Chart 2'), list(d3_sub.unit), [float(v) for v in d3_sub.survival], '0.0%', d3_title, xt='Pond-Hapa unit', yt='3-day survival (%)')
+    replace_chart(shape(s, 'Chart 2'), list(d3_sub.unit), [float(v) for v in d3_sub.survival], '0.0%', d3_title, xt='Month' if (_P.MODE['quarter'] or _P.MODE['annual']) else 'Pond-Hapa unit', yt='Average 3-day survival (%)' if (_P.MODE['quarter'] or _P.MODE['annual']) else '3-day survival (%)')
     set_lines(shape(s, 'TextBox 23'), comments['day3'], size=14)
     # --- slide 12: bottom rope
     s = S(12)

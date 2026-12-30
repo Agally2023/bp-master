@@ -2,6 +2,7 @@
 from __future__ import annotations
 from . import period as _P
 import datetime as dt
+import calendar
 import pandas as pd
 from . import analytics as A, comments as C, deck, dbframes as F, media, extras as X
 
@@ -144,7 +145,13 @@ def build_week(T, year, week, out, template, stage_defs, overrides=None, images=
                 tag = k.split('_')[-1].capitalize() + ':'; other = ('Broodstock:' if tag == 'Nursery:' else 'Nursery:')
                 mine = [l[len(tag):].strip() if l.startswith(tag) else l for l in lines if not l.startswith(other)]
             if mine and k in cm: cm[k] = mine
-    deck.build(template, out, year, week, sun + dt.timedelta(days=2), tr, nc, cm, sub, title,
+    d3_chart = sub
+    if month and (quarter or annual):       # quarterly / yearly deck: the Day-3 slide shows the average survival of each month (January to the end of the quarter / the latest month), not one bar per pond
+        _m = d3[d3.iso_year == year].copy(); _m['_m'] = pd.to_datetime(_m.recount_date).dt.month; _m = _m[(_m._m <= (min(12, 3 * week) if quarter else week)) & _m.survival.notna()]
+        _g = _m.groupby('_m').survival.mean()
+        d3_chart = pd.DataFrame({'unit': [calendar.month_abbr[int(i)] for i in _g.index], 'recount_date': [''] * len(_g), 'survival': _g.values})
+        title = f"Average 3-day survival (%) per month – {year} ({'Q' + str(week) if quarter else 'January to ' + calendar.month_name[week]})"
+    deck.build(template, out, year, week, sun + dt.timedelta(days=2), tr, nc, cm, d3_chart, title,
                {'nursery': (gn, A.bottom_rope_by_pond(nur, year, week)), 'broodstock': (gb, A.bottom_rope_by_pond(bro, year, week))}, extra)
     if T.get('pond_prep_scoring'):          # latest scored record per pond for ponds flipped in the report's month
         latest = {}
