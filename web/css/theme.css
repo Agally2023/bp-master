@@ -675,3 +675,4 @@ td.bandblue{background:#BDD7EE!important}
 .kpi.hl-depth{padding:14px 16px}.kpi.hl-depth .dline{font-size:20px;font-weight:700;line-height:1.5}.kpi.hl-depth .dline b{font-size:34px}
 .kpi.hl-depth .dline.g{color:#0E812E}.kpi.hl-depth .dline.b{color:#1d5fa8}.kpi.hl-depth .dline.r{color:#c0182b}
 .depthact{font-size:15px;color:#7a1f1f;background:#fff3f3;border-left:4px solid #D7263D;padding:8px 12px;border-radius:6px}
+.card.depthcard{position:relative}.card.depthcard::after{content:"";position:absolute;top:10px;right:12px;width:36px;height:36px;background:url(../assets/vf-icon.png) no-repeat center/contain;pointer-events:none}

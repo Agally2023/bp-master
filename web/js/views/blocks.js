@@ -1,7 +1,7 @@
-import { h, pct } from '../util.js?v=202612311236';
-import { lineChart, barChart, depthChart } from '../charts.js?v=202612311236';
-import { table, kpi, card, noData } from './common.js?v=202612311236';
-import * as A from '../analytics.js?v=202612311236';
+import { h, pct } from '../util.js?v=202612311240';
+import { lineChart, barChart, depthChart } from '../charts.js?v=202612311240';
+import { table, kpi, card, noData } from './common.js?v=202612311240';
+import * as A from '../analytics.js?v=202612311240';
 // Blocks shared by the dashboard and the report preview.
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const has = a => (a || []).some(v => v != null);
@@ -118,7 +118,8 @@ export function depthBlocks(a) {
   const tab = has ? table(['Pond', 'Gauge reading (m)', 'Band', 'Top-up urgency'], a.ponds.map(p => [p.pond, p.gauge == null ? 'No gauge' : p.gauge.toFixed(1), { v: p.band, cls: bandCls[p.band] }, { v: p.urgency, cls: bandCls[p.band] }]), { num: [1] }) : null;
   const tr = a.greenTrend.filter(v => v != null).length > 1 ? lineChart({ labels: a.trendLabels, series: [{ name: 'Ponds at standard depth (green)', values: a.greenTrend }], xTitle: 'Week', yTitle: 'Ponds at standard depth (%)', min: 0, max: 1, fmt: v => (v * 100).toFixed(0) + '%', valueLabels: true, joinGaps: true }) : null;
   const act = low.length ? h('div', { class: 'note depthact' }, h('b', {}, 'Corrective action: '), `top up ${low.map(p => p.pond).join(', ')} to ${a.std} m` + (red ? ' (red: urgent).' : '.')) : null;
-  return [card('Pond depth audit', has ? h('div', {}, kp, depthChart(a)) : noData('No pond depth audit recorded yet'), act),
-    has ? card('Pond depth by pond', tab) : null,
+  const c1 = card('Pond depth audit', has ? h('div', {}, kp, depthChart(a)) : noData('No pond depth audit recorded yet'), act), c2 = has ? card('Pond depth by pond', tab) : null; c1.classList.add('depthcard');
+  return [c1,
+    c2,
     tr ? card('Ponds at standard depth, by week', tr) : null];
 }
