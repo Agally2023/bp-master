@@ -118,6 +118,40 @@ def dyke(rows, year, week):
                   lines=[f'{len(late)} of {len(cur)} ponds collected this week stayed longer than {tgt:g} hours' + (f' (first {len(tab)} shown, longest first).' if len(late) > len(tab) else ' (longest first).')])
     return [first, second]
 
+def pond_depth(rows, year, week):
+    """Pond depth audit: Green = 1.4 m standard, Blue = 1.3 m (low urgency), Red = below 1.3 m (top up now). Bars = % of ponds per 0.1 m class, line = normal curve about 1.4 m."""
+    import math
+    rows = [r for r in rows if r.get('iso_year') == year and r.get('iso_week') and r['iso_week'] <= week]
+    if not rows: return None
+    wk = max(r['iso_week'] for r in rows); last = {}
+    for r in sorted((r for r in rows if r['iso_week'] == wk), key=lambda r: (str(r.get('audit_date')), str(r.get('audit_time') or ''))): last[r.get('pond')] = r
+    band_of = lambda d: 'Green' if round(d, 2) >= 1.4 else 'Blue' if round(d, 2) >= 1.3 else 'Red'
+    nom = {'Green': 1.4, 'Blue': 1.3, 'Red': 1.2}; P = []
+    for pond, r in sorted(last.items(), key=lambda x: [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', str(x[0]))]):
+        g = _f(r.get('gauge_reading')); rec = next((b for b in nom if b.lower() == str(r.get('water_band') or '').strip().lower()), None)
+        band = band_of(g) if g is not None else rec
+        if not band: continue
+        iss = (r.get('gauge_issue') or '').strip()
+        P.append(dict(pond=pond, g=g, band=band, d=g if g is not None else nom[band], issue=iss, wrong=bool(re.search(r'wrong|position|shift', iss, re.I)) or (g is not None and rec and rec != band), nog=g is None))
+    n = len(P)
+    if not n: return None
+    cnt = {b: sum(1 for p in P if p['band'] == b) for b in nom}; gs = [p['g'] for p in P if p['g'] is not None]
+    mean = sum(gs) / len(gs) if gs else None; sd = max(0.05, math.sqrt(sum((v - 1.4) ** 2 for v in gs) / len(gs)) if gs else 0.05)
+    cdf = lambda x: 0.5 * (1 + math.erf((x - 1.4) / (sd * math.sqrt(2))))
+    cs = [1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6]; lab = ['1.0 or less', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6 or more']
+    obs = [100.0 * sum(1 for p in P if min(6, max(0, round((p['d'] - 1.0) * 10))) == i) / n for i in range(7)]
+    exp = [100.0 * ((1 if i == 6 else cdf(c + 0.05)) - (0 if i == 0 else cdf(c - 0.05))) for i, c in enumerate(cs)]
+    nm = lambda b: ', '.join(p['pond'] for p in P if p['band'] == b)
+    ln = [f"{cnt['Green']} of {n} ponds ({cnt['Green'] / n:.0%}) are in the green band at the 1.4 m standard depth ({nm('Green') or 'none'}); {cnt['Blue']} in the blue band ({nm('Blue') or 'none'}), low urgency for a top-up; {cnt['Red']} in the red band ({nm('Red') or 'none'})" + (', top up urgently.' if cnt['Red'] else '.')]
+    ng = [p['pond'] for p in P if p['nog']]; wr = [p['pond'] for p in P if p['wrong'] and not p['nog']]
+    if ng: ln.append(f"No gauge in {', '.join(ng)}; the band colour was used.")
+    if wr: ln.append(f"Gauge positioned wrongly in {', '.join(wr)}: re-fix the gauge so that its reading matches the band colour.")
+    ln.append('[Add comment]')
+    ch = [dict(kind='barline', cats=lab, series=[('Ponds at this depth (%)', obs, GREEN)], line=('Normal curve about 1.4 m (%)', exp, RED), fmt='0', y='% of ponds', x='Water depth (m)', h=0.34, min=0)]
+    tiles = [dict(head=['Green band (1.4 m)', 'Blue band (1.3 m)', 'Red band (below 1.3 m)', 'Average gauge reading', 'Gauge problems'],
+                  rows=[[f"{cnt['Green'] / n:.0%} ({cnt['Green']} of {n})", f"{cnt['Blue'] / n:.0%} ({cnt['Blue']})", f"{cnt['Red']} pond(s)" if cnt['Red'] else 'None', f"{mean:.2f} m" if mean is not None else '-', f"{len(ng) + len(wr)}"]], widths=[22, 20, 22, 20, 16])]
+    return dict(title='Pond Depth Audit: Water Level Bands', anchor='hapa exchange', charts=ch, tables=tiles, lines=ln)
+
 def sr_feed(rows, year, week):
     rows = [r for r in rows if r.get('iso_year') == year and r['iso_week'] <= week]
     if not rows: return None

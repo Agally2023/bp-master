@@ -4620,8 +4620,14 @@
       "fingerling_survival": "Fingerling -Survival, %",
       "fingerling_survival_target": "Fingerling -Survival, %-Target",
       "stock_lake": "Fingerling -Stock to lake",
-      "stock_lake_target": "Fingerling -Stock to lake-Target"
-     , "comp_ras1": "Incubation Workstation Compliance RAS1", "comp_ras2": "Incubation Workstation Compliance RAS2", "comp_sex_ratio": "Sex Ratio Compliance Rate", "comp_density": "Density Compliance Rate", "comp_pns": "PNS Compliance", "comp_bs": "BS Compliance"},
+      "stock_lake_target": "Fingerling -Stock to lake-Target",
+      "comp_ras1": "Incubation Workstation Compliance RAS1",
+      "comp_ras2": "Incubation Workstation Compliance RAS2",
+      "comp_sex_ratio": "Sex Ratio Compliance Rate",
+      "comp_density": "Density Compliance Rate",
+      "comp_pns": "PNS Compliance",
+      "comp_bs": "BS Compliance"
+     },
      "scale": {
       "stocked_ponds": 1000000.0,
       "stocked_ponds_target": 1000000.0,
@@ -4636,10 +4642,174 @@
       "comments": "From the Weekly report data, PPT sheet (VF KPI Pull)"
      }
     },
-    {"sheet": "Performance report summary", "header": "Period end date", "layout": "perf", "rows": {"egg_yield": "Broodstock-Egg Yield", "egg_kg": "Broodstock-Egg weight", "hatch_rate": "Incubation-Hatch Rate, (FIFO)", "stocked_ponds": "Incubation-Stocked to PNS1", "fingerling_survival": "Fingerling -Survival, %", "stock_lake": "Fingerling -Stock to lake"}}
-   ,
-    {"sheetRe": "^VF Hatchery\\s+Output Summary$", "header": "Week of:", "layout": "summary", "labels": {"eggs collected (kg)": ["egg_kg", "egg_kg_target"], "pond_g/m2": ["egg_yield", "egg_yield_target"], "hatch rate": ["hatch_rate", "hatch_target"], "pns1 stocked (pcs)": ["stocked_ponds", "stocked_ponds_target"], "pns1 survival": ["fingerling_survival", "fingerling_survival_target"], "sent to lake (pcs)": ["stock_lake", "stock_lake_target"]}}
-   
+    {
+     "sheet": "Performance report summary",
+     "header": "Period end date",
+     "layout": "perf",
+     "rows": {
+      "egg_yield": "Broodstock-Egg Yield",
+      "egg_kg": "Broodstock-Egg weight",
+      "hatch_rate": "Incubation-Hatch Rate, (FIFO)",
+      "stocked_ponds": "Incubation-Stocked to PNS1",
+      "fingerling_survival": "Fingerling -Survival, %",
+      "stock_lake": "Fingerling -Stock to lake"
+     }
+    },
+    {
+     "sheetRe": "^VF Hatchery\\s+Output Summary$",
+     "header": "Week of:",
+     "layout": "summary",
+     "labels": {
+      "eggs collected (kg)": [
+       "egg_kg",
+       "egg_kg_target"
+      ],
+      "pond_g/m2": [
+       "egg_yield",
+       "egg_yield_target"
+      ],
+      "hatch rate": [
+       "hatch_rate",
+       "hatch_target"
+      ],
+      "pns1 stocked (pcs)": [
+       "stocked_ponds",
+       "stocked_ponds_target"
+      ],
+      "pns1 survival": [
+       "fingerling_survival",
+       "fingerling_survival_target"
+      ],
+      "sent to lake (pcs)": [
+       "stock_lake",
+       "stock_lake_target"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "pond_depth",
+   "label": "Pond Depth Audit (water level bands)",
+   "group": "Broodstock",
+   "dateField": "audit_date",
+   "natural": [
+    "audit_date",
+    "pond"
+   ],
+   "fields": [
+    {
+     "name": "audit_date",
+     "label": "Date",
+     "type": "date",
+     "req": true
+    },
+    {
+     "name": "audit_time",
+     "label": "Time",
+     "type": "text",
+     "req": false
+    },
+    {
+     "name": "pond",
+     "label": "Pond",
+     "type": "text",
+     "req": true,
+     "pond": true
+    },
+    {
+     "name": "gauge_reading",
+     "label": "Gauge reading (m)",
+     "type": "num",
+     "req": false,
+     "min": 0,
+     "max": 5
+    },
+    {
+     "name": "water_band",
+     "label": "Water level band",
+     "type": "select",
+     "req": true,
+     "options": [
+      "Green",
+      "Blue",
+      "Red"
+     ]
+    },
+    {
+     "name": "top_up",
+     "label": "Top-up urgency",
+     "type": "text",
+     "req": false
+    },
+    {
+     "name": "gauge_issue",
+     "label": "Gauge issue (no gauge / wrong position)",
+     "type": "text",
+     "req": false
+    },
+    {
+     "name": "standard_depth",
+     "label": "Standard depth (m)",
+     "type": "num",
+     "req": false,
+     "min": 0,
+     "max": 5
+    },
+    {
+     "name": "auditor",
+     "label": "Auditor",
+     "type": "text",
+     "req": false
+    },
+    {
+     "name": "comments",
+     "label": "Comments",
+     "type": "text",
+     "req": false
+    },
+    {
+     "name": "iso_year",
+     "label": "ISO year",
+     "type": "int",
+     "derived": true
+    },
+    {
+     "name": "iso_week",
+     "label": "ISO week",
+     "type": "int",
+     "derived": true
+    }
+   ],
+   "derive": [
+    {
+     "fn": "default",
+     "field": "standard_depth",
+     "value": 1.4
+    },
+    {
+     "fn": "isoweek",
+     "date": "audit_date"
+    }
+   ],
+   "imports": [
+    {
+     "sheet": "Pond Depth Audit",
+     "header": "Date",
+     "exact": true,
+     "map": {
+      "audit_date": "date",
+      "audit_time": "time",
+      "pond": "pond",
+      "gauge_reading": "gauge reading (m)",
+      "water_band": "water level band",
+      "top_up": "top-up urgency",
+      "gauge_issue": "gauge issue",
+      "standard_depth": "standard depth (m)",
+      "auditor": "auditor",
+      "comments": "comments"
+     }
+    }
    ]
   }
  ],

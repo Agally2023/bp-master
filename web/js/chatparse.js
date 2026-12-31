@@ -1,6 +1,6 @@
 // WhatsApp chat cleaning: split an exported/pasted chat into messages, remove personal details, route each message to a module and
 // pull out its fields with rules. (The AI extraction in views/chat.js is used on top of this, and these rules are the fallback.)
-import { pondCanon } from './engine.js?v=202612310400';
+import { pondCanon } from './engine.js?v=202612311200';
 const pad = n => String(n).padStart(2, '0');
 // "[12/06/2026, 14:32:10] Name: text", "12/06/2026, 14:32 - Name: text", "6/12/26, 2:32 PM - Name: text"
 const HEAD = /^[‎‏]?\[?(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp]\.?[Mm]\.?)?\]?\s*(?:-\s*)?(.*)$/;
@@ -36,6 +36,7 @@ const KW = {
   hapa_stocked: [/install/i, /hapas? stocked/i],
   hapa_exchanges: [/exchang/i],
   dirty_hapas: [/dirty hapa/i, /\bdyke\b/i],
+  pond_depth: [/pond depth/i, /gauge reading/i, /water level/i],
   transfer_to_lake: [/\blake\b/i, /\bcage\b/i, /fingerling/i],
   ras_water_volume: [/water (added|used|top)/i, /\b(litres|liters|ltrs)\b/i],
   stocking_audits: [/fry.{0,8}pond/i, /stocking (audit|number)/i],

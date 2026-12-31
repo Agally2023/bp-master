@@ -176,7 +176,7 @@ def build_week(T, year, week, out, template, stage_defs, overrides=None, images=
                 for spec in reversed(X.days_late(*extra['flip'][kind], label, extra['flip']['since'], extra['flip']['until'])): media.add_spec_slide(out, spec, anchor='pond flipping')
     except Exception as e: warn('Days late summary', e)
     for key, fn_, tbl in (('sinkers', X.sinkers, 'bottom_rope_audits'), ('ws_frequency', X.ws_frequency, 'workstation_audits'), ('sr_efficiency', X.sr_efficiency, 'sr_efficiency'),
-                          ('sr_feed', X.sr_feed, 'sex_reversal_feed'), ('hapa_wash', X.hapa_wash, 'hapa_wash_dispatch'), ('dyke', X.dyke, 'dirty_hapas')):
+                          ('sr_feed', X.sr_feed, 'sex_reversal_feed'), ('hapa_wash', X.hapa_wash, 'hapa_wash_dispatch'), ('dyke', X.dyke, 'dirty_hapas'), ('pond_depth', X.pond_depth, 'pond_depth')):
         try:
             if key in exclude or not (T.get(tbl) or (key == 'hapa_wash' and (T.get('hapa_stocked') or T.get('hapa_exchanges')))): continue
             spec = fn_(T.get(tbl) or [], year, week, exchanges=T.get('hapa_exchanges'), stocked=T.get('hapa_stocked'), flips=T.get('pond_flips'), stage_defs=stage_defs, density=T.get('broodstock_density')) if key == 'hapa_wash' else fn_(T[tbl], year, week)

@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202612310400';
+import { S } from './state.js?v=202612311200';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202612310400';
-import { MONTHS, dayShort } from './period.js?v=202612310400';
+import { mean, sum, weekRange } from './util.js?v=202612311200';
+import { MONTHS, dayShort } from './period.js?v=202612311200';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -350,6 +350,11 @@ export function draftComment(key, a) {
     case 'brood_density': { const bd = a, f = (l, fn, nm) => l ? `${nm} ${fn(l.v)}${bd.thisWeek && l.w === bd.week ? '' : ` (no recounts this week; last recorded week ${l.w})`}` : `${nm}: no recounts recorded`;
       return `Broodstock ${f(bd.lastRatio, v => `${v.toFixed(2)}:1, ${(v / SEX_TARGET * 100).toFixed(0)}% of the 3:1 standard`, 'sex ratio was')}; ${f(bd.lastDensity, v => `${v.toFixed(2)} kg/m2, ${(v / bd.target_density * 100).toFixed(0)}% of the ${bd.target_density} kg/m2 target`, 'mean stocking density was')}.${bd.thisWeek ? ` ${bd.hapas} hapas were recounted this week.` : ''}`; }
     case 'prep_scoring': return a.length ? `${a.length} pond(s) flipped this month were scored; lowest overall: ${a[0].pond} at ${a[0].overall_score == null ? '-' : (a[0].overall_score * 100).toFixed(0) + '%'}.` : 'No ponds were scored this month.';
+    case 'pond_depth': { if (!a.n) return 'No pond depth audit was recorded this week.'; const L = k => a.ponds.filter(p => p.band === k).map(p => p.pond), nm = l => l.length ? ` (${l.join(', ')})` : '';
+      const out = [`${a.cnt.Green} of ${a.n} ponds (${(a.pct.Green * 100).toFixed(0)}%) are in the green band at the ${a.std} m standard depth${nm(L('Green'))}; ${a.cnt.Blue} in the blue band${nm(L('Blue'))}, low urgency for a top-up; ${a.cnt.Red} in the red band${nm(L('Red'))}${a.cnt.Red ? ', top up urgently' : ''}.`];
+      if (a.noGauge.length) out.push(`No gauge in ${a.noGauge.map(p => p.pond).join(', ')}; the band colour was used.`);
+      if (a.wrongGauge.length) out.push(`Gauge positioned wrongly in ${a.wrongGauge.map(p => p.pond).join(', ')}: re-fix the gauge so that its reading matches the band colour.`);
+      return out.join('\n'); }
     case 'dyke': { const st = a.st; if (!a.cur.length) return 'No dirty hapas were collected this week.';
       const why = a.reasons.map(r => `${r.why} (${r.batches} pond${r.batches > 1 ? 's' : ''})`).join('; ');
       return `${st.within} of ${st.hapas} hapas (${(st.pct * 100).toFixed(0)}%) were collected within ${a.target} hours of exchange this week; average ${st.avg.toFixed(1)} h, longest ${st.max.toFixed(1)} h (${st.late.length} of ${st.batches} ponds over the maximum).${why ? '\nReasons: ' + why + '.' : ''}`; }
@@ -466,4 +471,31 @@ export function dyke(data, y, w) {
   const cur = recs.filter(r => r.per === w), by = group(recs, r => r.per), pers = weeksTo(w, 12), st = stat(cur);
   const reasons = [...group(st.late, r => r.why || 'No reason recorded')].map(([why, l]) => ({ why, batches: l.length, hapas: l.reduce((s, r) => s + r.n, 0), avgOver: l.reduce((s, r) => s + (r.h - r.t), 0) / l.length })).sort((a, b) => b.hapas - a.hapas);
   return { cur, st, reasons, target: cur[0]?.t || 24, labels: cur.map(r => r.pond), values: cur.map(r => r.h), trendLabels: pers.map(wl), avgTrend: pers.map(x => by.has(x) ? stat(by.get(x)).avg : null), pctTrend: pers.map(x => by.has(x) ? stat(by.get(x)).pct : null) };
+}
+
+// Pond depth audit: gauge reading / water level band per pond. Green = 1.4 m standard (no top-up), Blue = 1.3 m (low urgency), Red = below 1.3 m (top up now).
+// The distribution is compared with the normal curve centred on the 1.4 m standard (spread = the observed spread about 1.4 m, never narrower than 0.05 m).
+export const DEPTH_STD = 1.4, DEPTH_NOM = { Green: 1.4, Blue: 1.3, Red: 1.2 };
+export const depthBand = d => { const r = Math.round(d * 100) / 100; return r >= 1.4 ? 'Green' : r >= 1.3 ? 'Blue' : 'Red'; };
+const ncdf = (x, mu, sd) => { const z = (x - mu) / (sd * Math.SQRT2), t = 1 / (1 + 0.3275911 * Math.abs(z)), pl = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))), e = 1 - pl * Math.exp(-z * z); return 0.5 * (1 + (z >= 0 ? e : -e)); };
+const depthSet = rows => {
+  const last = new Map(); for (const r of rows.slice().sort((a, b) => String(a.audit_date).localeCompare(String(b.audit_date)) || String(a.audit_time || '').localeCompare(String(b.audit_time || '')))) last.set(r.pond, r);   // latest audit of each pond
+  return [...last.values()].map(r => {
+    const g = r.gauge_reading == null || r.gauge_reading === '' ? null : Number(r.gauge_reading), rec = ['Green', 'Blue', 'Red'].find(b => b.toLowerCase() === String(r.water_band || '').trim().toLowerCase()) || null;
+    const band = g != null && !Number.isNaN(g) ? depthBand(g) : rec, depth = g != null && !Number.isNaN(g) ? g : band ? DEPTH_NOM[band] : null, issue = (r.gauge_issue || '').trim();
+    const urg = (r.top_up || '').trim() || (band === 'Green' ? 'No top-up needed' : band === 'Blue' ? 'Low' : band === 'Red' ? 'High' : '');
+    return { pond: r.pond, date: r.audit_date, gauge: g, band, depth, est: g == null, urgency: urg, issue, mismatch: g != null && rec && rec !== band, wrong: /wrong|position|shift/i.test(issue), nogauge: g == null, why: (r.comments || '').trim() };
+  }).filter(p => p.band).sort((a, b) => String(a.pond).localeCompare(String(b.pond), undefined, { numeric: true }));
+};
+export function pondDepth(data, y, w) {
+  const all = yearRows(data.pond_depth, y, w), wk = all.length ? Math.max(...all.map(r => r.iso_week)) : w, ponds = depthSet(all.filter(r => r.iso_week === wk));
+  const n = ponds.length, cnt = { Green: 0, Blue: 0, Red: 0 }; for (const p of ponds) cnt[p.band]++;
+  const gs = ponds.filter(p => p.gauge != null).map(p => p.gauge), mean = avg(gs), sd = Math.max(0.05, gs.length ? Math.sqrt(gs.reduce((s, v) => s + (v - DEPTH_STD) ** 2, 0) / gs.length) : 0.05);
+  const centres = [1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6], cls = centres.map(c => ({ c, label: c === 1.0 ? '1.0 or less' : c === 1.6 ? '1.6 or more' : c.toFixed(1), n: 0, band: depthBand(c) }));
+  for (const p of ponds) cls[Math.max(0, Math.min(6, Math.round((p.depth - 1.0) * 10)))].n++;
+  cls.forEach((c, i) => { c.pct = n ? c.n / n : 0; const lo = i === 0 ? -Infinity : c.c - 0.05, hi = i === 6 ? Infinity : c.c + 0.05; c.exp = (hi === Infinity ? 1 : ncdf(hi, DEPTH_STD, sd)) - (lo === -Infinity ? 0 : ncdf(lo, DEPTH_STD, sd)); });
+  const by = group(all, r => r.iso_week), pers = weeksTo(w, 12), set = x => by.has(x) ? depthSet(by.get(x)) : null;
+  return { week: wk, w: wk, stale: all.length > 0 && wk !== w, ponds, n, cnt, pct: { Green: n ? cnt.Green / n : null, Blue: n ? cnt.Blue / n : null, Red: n ? cnt.Red / n : null }, mean, sd, cls, std: DEPTH_STD,
+    noGauge: ponds.filter(p => p.nogauge), wrongGauge: ponds.filter(p => p.wrong || p.mismatch), topUp: ponds.filter(p => p.band !== 'Green'), high: ponds.filter(p => p.band === 'Red'),
+    trendLabels: pers.map(wl), greenTrend: pers.map(x => { const l = set(x); return l && l.length ? l.filter(p => p.band === 'Green').length / l.length : null; }), avgTrend: pers.map(x => { const l = set(x); return l ? avg(l.filter(p => p.gauge != null).map(p => p.gauge)) : null; }) };
 }
