@@ -209,6 +209,11 @@ def add_spec_slide(out, spec, anchor=None, after=None):
             old_sp = lser.find(qn('c:spPr'))
             if old_sp is not None: lser.remove(old_sp)
             lser.find(qn('c:tx')).addnext(sp)
+            if c.get('smooth'):      # smooth curve (no kinks, no point markers), like the dashboard's normal curve
+                for e in lser.findall(qn('c:smooth')): lser.remove(e)
+                for e in lser.findall(qn('c:marker')): lser.remove(e)
+                mk_ = etree.Element(qn('c:marker')); etree.SubElement(mk_, qn('c:symbol')).set('val', 'none'); sp.addnext(mk_)
+                etree.SubElement(lser, qn('c:smooth')).set('val', '1')
         for se, (nm, vals, col) in zip(ch.plots[0].series, c['series']):
             if c['kind'] in ('bar', 'barline'): se.format.fill.solid(); se.format.fill.fore_color.rgb = rgb(col)
             else:

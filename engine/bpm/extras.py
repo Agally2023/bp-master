@@ -149,7 +149,7 @@ def pond_depth(rows, year, week):
     exp = [100.0 * ((1 if i == 6 else cdf(c + 0.05)) - (0 if i == 0 else cdf(c - 0.05))) for i, c in enumerate(cs)]
     low = [p['pond'] for p in P if p['band'] != 'Green']; green = [p['pond'] for p in P if p['band'] == 'Green']; red = cnt['Red'] > 0
     ln = [f"{cnt['Green'] / n:.0%} - 1.4 m ({', '.join(green) or 'none'})", f"{len(low) / n:.0%} - below 1.4 m" + (f" ({', '.join(low)})" if low else ''), '[Add comment]']
-    ch = [dict(kind='barline', cats=lab, series=[('Ponds at this depth (%)', obs, '0B8A2E')], line=('Normal curve about 1.4 m (%)', exp, '222222'), fmt='0"%"', y='% of ponds', x='Water depth (m)', h=0.32, min=0,
+    ch = [dict(kind='barline', cats=lab, series=[('Ponds at this depth (%)', obs, '0B8A2E')], line=('Normal curve about 1.4 m (%)', exp, '222222'), fmt='0"%"', y='% of ponds', x='Water depth (m)', h=0.32, min=0, smooth=True,
                point_colors=[BAND_HEX[band_of(c)] for c in cs], labels=[f'{o:.0f}% ({v})' if v else '' for o, v in zip(obs, num)])]
     below = n - cnt['Green']
     hl = dict(fill='FDE6E9' if red else 'E4EFFB' if below else 'E6F6EA', edge='D7263D' if red else '2F7FD1' if below else '0E812E', label='Pond depth',
