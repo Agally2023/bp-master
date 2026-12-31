@@ -182,7 +182,7 @@ def build_week(T, year, week, out, template, stage_defs, overrides=None, images=
             spec = fn_(T.get(tbl) or [], year, week, exchanges=T.get('hapa_exchanges'), stocked=T.get('hapa_stocked'), flips=T.get('pond_flips'), stage_defs=stage_defs, density=T.get('broodstock_density')) if key == 'hapa_wash' else fn_(T[tbl], year, week)
             specs = spec if isinstance(spec, list) else ([spec] if spec else [])          # an analysis can span more than one slide
             if specs and (overrides or {}).get(key): specs[0]['lines'] = [l.strip() for l in overrides[key].split('\n') if l.strip()]
-            for sp_ in reversed(specs): media.add_spec_slide(out, sp_)
+            if specs: media.add_spec_slides(out, specs)
         except Exception as e: warn('Slide ' + key, e)
     for sp in reversed(stat_specs or []):                    # Statistics tab: each ticked analysis is a slide (chart, table, hypothesis comment), placed after the flipping slides
         try:

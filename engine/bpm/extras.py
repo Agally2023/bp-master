@@ -119,36 +119,58 @@ def dyke(rows, year, week):
     return [first, second]
 
 def pond_depth(rows, year, week):
-    """Pond depth audit: Green = 1.4 m standard, Blue = 1.3 m (low urgency), Red = below 1.3 m (top up now). Bars = % of ponds per 0.1 m class, line = normal curve about 1.4 m."""
+    """Pond depth audit, drawn like the dashboard card: Green = 1.4 m standard, Blue = 1.3 m (low urgency), Red = below 1.3 m (top up now).
+    Slide 1: highlight tile + bars coloured by band + normal curve + corrective action; slide 2: pond table coloured by band; slide 3: ponds at standard depth by week."""
     import math
     rows = [r for r in rows if r.get('iso_year') == year and r.get('iso_week') and r['iso_week'] <= week]
     if not rows: return None
-    wk = max(r['iso_week'] for r in rows); last = {}
-    for r in sorted((r for r in rows if r['iso_week'] == wk), key=lambda r: (str(r.get('audit_date')), str(r.get('audit_time') or ''))): last[r.get('pond')] = r
+    BAND_HEX = {'Green': '0B8A2E', 'Blue': '1769E0', 'Red': 'E0102B'}
     band_of = lambda d: 'Green' if round(d, 2) >= 1.4 else 'Blue' if round(d, 2) >= 1.3 else 'Red'
-    nom = {'Green': 1.4, 'Blue': 1.3, 'Red': 1.2}; P = []
-    for pond, r in sorted(last.items(), key=lambda x: [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', str(x[0]))]):
-        g = _f(r.get('gauge_reading')); rec = next((b for b in nom if b.lower() == str(r.get('water_band') or '').strip().lower()), None)
-        band = band_of(g) if g is not None else rec
-        if not band: continue
-        iss = (r.get('gauge_issue') or '').strip()
-        P.append(dict(pond=pond, g=g, band=band, d=g if g is not None else nom[band], issue=iss, wrong=bool(re.search(r'wrong|position|shift', iss, re.I)) or (g is not None and rec and rec != band), nog=g is None))
-    n = len(P)
+    nom = {'Green': 1.4, 'Blue': 1.3, 'Red': 1.2}
+    def pondset(wk_rows):
+        last = {}
+        for r in sorted(wk_rows, key=lambda r: (str(r.get('audit_date')), str(r.get('audit_time') or ''))): last[r.get('pond')] = r
+        out = []
+        for pond, r in sorted(last.items(), key=lambda x: [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', str(x[0]))]):
+            g = _f(r.get('gauge_reading')); rec = next((b for b in nom if b.lower() == str(r.get('water_band') or '').strip().lower()), None)
+            band = band_of(g) if g is not None else rec
+            if not band: continue
+            urg = (r.get('top_up') or '').strip() or {'Green': 'No top-up needed', 'Blue': 'Low', 'Red': 'High'}[band]
+            out.append(dict(pond=pond, g=g, band=band, d=g if g is not None else nom[band], urg=urg))
+        return out
+    wk = max(r['iso_week'] for r in rows); P = pondset([r for r in rows if r['iso_week'] == wk]); n = len(P)
     if not n: return None
     cnt = {b: sum(1 for p in P if p['band'] == b) for b in nom}; gs = [p['g'] for p in P if p['g'] is not None]
-    mean = sum(gs) / len(gs) if gs else None; sd = max(0.05, math.sqrt(sum((v - 1.4) ** 2 for v in gs) / len(gs)) if gs else 0.05)
+    sd = max(0.05, math.sqrt(sum((v - 1.4) ** 2 for v in gs) / len(gs)) if gs else 0.05)
     cdf = lambda x: 0.5 * (1 + math.erf((x - 1.4) / (sd * math.sqrt(2))))
     cs = [1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6]; lab = ['1.0 or less', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6 or more']
-    obs = [100.0 * sum(1 for p in P if min(6, max(0, round((p['d'] - 1.0) * 10))) == i) / n for i in range(7)]
+    k_of = lambda p: min(6, max(0, round((p['d'] - 1.0) * 10)))
+    num = [sum(1 for p in P if k_of(p) == i) for i in range(7)]; obs = [100.0 * v / n for v in num]
     exp = [100.0 * ((1 if i == 6 else cdf(c + 0.05)) - (0 if i == 0 else cdf(c - 0.05))) for i, c in enumerate(cs)]
-    low = [p['pond'] for p in P if p['band'] != 'Green']; green = [p['pond'] for p in P if p['band'] == 'Green']
-    ln = [f"{cnt['Green'] / n:.0%} - 1.4 m ({', '.join(green) or 'none'})", f"{len(low) / n:.0%} - below 1.4 m" + (f" ({', '.join(low)})" if low else '')]
-    if low: ln.append(f"Corrective action: top up {', '.join(low)} to 1.4 m" + (' (red: urgent).' if cnt['Red'] else '.'))
-    ng = [p['pond'] for p in P if p['nog']]; wr = [p['pond'] for p in P if p['wrong'] and not p['nog']]
-    ln.append('[Add comment]')
-    ch = [dict(kind='barline', cats=lab, series=[('Ponds at this depth (%)', obs, GREEN)], line=('Normal curve about 1.4 m (%)', exp, RED), fmt='0', y='% of ponds', x='Water depth (m)', h=0.34, min=0)]
-    tiles = [dict(head=['1.4 m', 'Below 1.4 m'], rows=[[f"{cnt['Green'] / n:.0%}", f"{len(low) / n:.0%}"]], widths=[50, 50])]
-    return dict(title='Pond Depth Audit: Water Level Bands', anchor='hapa exchange', charts=ch, tables=tiles, lines=ln)
+    low = [p['pond'] for p in P if p['band'] != 'Green']; green = [p['pond'] for p in P if p['band'] == 'Green']; red = cnt['Red'] > 0
+    ln = [f"{cnt['Green'] / n:.0%} - 1.4 m ({', '.join(green) or 'none'})", f"{len(low) / n:.0%} - below 1.4 m" + (f" ({', '.join(low)})" if low else ''), '[Add comment]']
+    ch = [dict(kind='barline', cats=lab, series=[('Ponds at this depth (%)', obs, '0B8A2E')], line=('Normal curve about 1.4 m (%)', exp, '222222'), fmt='0"%"', y='% of ponds', x='Water depth (m)', h=0.32, min=0,
+               point_colors=[BAND_HEX[band_of(c)] for c in cs], labels=[f'{o:.0f}% ({v})' if v else '' for o, v in zip(obs, num)])]
+    below = n - cnt['Green']
+    hl = dict(fill='FDE6E9' if red else 'E4EFFB' if below else 'E6F6EA', edge='D7263D' if red else '2F7FD1' if below else '0E812E', label='Pond depth',
+              lines=[(f"{cnt['Green'] / n:.0%}", '1.4 m', '0E812E'), (f'{below / n:.0%}', 'below 1.4 m', 'C0182B' if red else '1D5FA8')])
+    first = dict(title='Pond Depth Audit: Water Level Bands', anchor='hapa exchange', charts=ch, hl=hl, tables=[], lines=ln,
+                 key=[('1.4 m', BAND_HEX['Green']), ('1.3 m', BAND_HEX['Blue']), ('Below 1.3 m', BAND_HEX['Red']), ('Normal curve', '222222')],
+                 act=(f"top up {', '.join(low)} to 1.4 m" + (' (red: urgent).' if red else '.')) if low else None)
+    FILL = {'Green': 'C6EFCE', 'Blue': 'BDD7EE', 'Red': 'FFC7CE'}
+    shown = P[:14]
+    cells = [[i, c, FILL[p['band']], '000000'] for i, p in enumerate(shown, 1) for c in (2, 3)]
+    second = dict(title='Pond Depth by Pond', anchor='hapa exchange', charts=[], lines=[f'{len(P)} ponds audited in week {wk}' + (f' (first {len(shown)} shown).' if len(P) > len(shown) else '.')],
+                  tables=[dict(head=['Pond', 'Gauge reading (m)', 'Band', 'Top-up urgency'], rows=[[p['pond'], 'No gauge' if p['g'] is None else f"{p['g']:.1f}", p['band'], p['urg']] for p in shown], widths=[16, 24, 20, 40], cells=cells)])
+    specs = [first, second]
+    weeks = [w for w in range(max(1, week - 5), week + 1)]
+    tr = []
+    for w in weeks:
+        sset = pondset([r for r in rows if r['iso_week'] == w]); tr.append(100.0 * sum(1 for p in sset if p['band'] == 'Green') / len(sset) if sset else None)
+    if sum(v is not None for v in tr) > 1:
+        specs.append(dict(title='Ponds at Standard Depth, by Week', anchor='hapa exchange', charts=[dict(kind='line', cats=[str(w) for w in weeks], series=[('Ponds at standard depth (green) (%)', tr, '0B8A2E')], fmt='0"%"', y='Ponds at standard depth (%)', x='Week', h=0.45, min=0, max=100)], tables=[],
+                          lines=['Share of audited ponds that are at the 1.4 m standard, week by week.']))
+    return specs
 
 def sr_feed(rows, year, week):
     rows = [r for r in rows if r.get('iso_year') == year and r['iso_week'] <= week]

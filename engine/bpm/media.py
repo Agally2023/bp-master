@@ -145,13 +145,23 @@ def add_prep_slide(out, rows, month, anchor='flip', note=None):
     r.text = note or f'Ponds flipped in {month}, lowest overall score first. Overall = average of preparation (stage KPIs met / 5) and post-stocking results.'; r.font.size = Pt(10); r.font.color.rgb = RGBColor(0x26, 0x26, 0x26)
     move_slide(prs, len(prs.slides) - 1, last + 1); prs.save(out)
 
-def add_spec_slide(out, spec, anchor=None):
+def anchor_index(out, anchor):
+    prs = Presentation(out); anchor = (anchor or '').lower()
+    return max((i for i, s in enumerate(prs.slides) if anchor and anchor in _texts(s).lower()), default=max(0, len(prs.slides) - 2))   # no anchor slide: before the closing slide
+
+def add_spec_slides(out, specs, anchor=None):
+    """Several slides of one analysis, in order, one after the other behind the anchor slide."""
+    base = anchor_index(out, anchor or specs[0].get('anchor'))
+    for k, sp in enumerate(specs): add_spec_slide(out, sp, anchor=anchor, after=base + k)
+
+def add_spec_slide(out, spec, anchor=None, after=None):
     """Generic native slide from a spec (bpm.extras): up to two charts across the top, tables under them, comment lines at the bottom."""
     from pptx.chart.data import CategoryChartData
     from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
     from . import deck
     prs = Presentation(out); anchor = (anchor or spec.get('anchor') or '').lower()
     last = max((i for i, s in enumerate(prs.slides) if anchor and anchor in _texts(s).lower()), default=max(0, len(prs.slides) - 2))   # no anchor slide in this deck: go before the closing (green logo) slide, with a content slide's layout
+    if after is not None: last = after
     s = prs.slides.add_slide(prs.slides[last].slide_layout); title = spec['title']
     if s.shapes.title is not None: s.shapes.title.text = title
     else:
@@ -162,6 +172,18 @@ def add_spec_slide(out, spec, anchor=None):
             ph._element.getparent().remove(ph._element)
     W, H = prs.slide_width, prs.slide_height; y = 0.13; charts = spec.get('charts') or []
     rgb = lambda h: RGBColor(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+    hl = spec.get('hl')
+    if hl:      # highlight tile like the dashboard's: tinted card, coloured left edge, big coloured lines, small label under them
+        from pptx.enum.shapes import MSO_SHAPE
+        tw, th = 0.34, 0.20
+        card = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Emu(int(W * 0.04)), Emu(int(H * y)), Emu(int(W * tw)), Emu(int(H * th))); card.fill.solid(); card.fill.fore_color.rgb = rgb(hl['fill']); card.line.color.rgb = rgb(hl['edge']); card.line.width = Pt(1.25); card.shadow.inherit = False
+        bar = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Emu(int(W * 0.04)), Emu(int(H * y)), Emu(int(W * 0.007)), Emu(int(H * th))); bar.fill.solid(); bar.fill.fore_color.rgb = rgb(hl['edge']); bar.line.fill.background(); bar.shadow.inherit = False
+        tb = s.shapes.add_textbox(Emu(int(W * 0.058)), Emu(int(H * (y + 0.008))), Emu(int(W * (tw - 0.03))), Emu(int(H * (th - 0.016)))); tf = tb.text_frame; tf.word_wrap = True
+        for k, (big, rest, col) in enumerate(hl['lines']):
+            pp = tf.paragraphs[0] if k == 0 else tf.add_paragraph(); r1 = pp.add_run(); r1.text = big; r1.font.size = Pt(30); r1.font.bold = True; r1.font.name = 'Calibri'; r1.font.color.rgb = rgb(col)
+            r2 = pp.add_run(); r2.text = ' – ' + rest; r2.font.size = Pt(16); r2.font.bold = True; r2.font.name = 'Calibri'; r2.font.color.rgb = rgb(col)
+        pp = tf.add_paragraph(); r3 = pp.add_run(); r3.text = hl['label']; r3.font.size = Pt(11); r3.font.name = 'Calibri'; r3.font.color.rgb = rgb('595959')
+        y += th + 0.02
     for k, c in enumerate(charts):
         cd = CategoryChartData(); cd.categories = c['cats']
         for nm, vals, col in c['series']: cd.add_series(nm, [None if v is None else float(v) for v in vals])
@@ -191,6 +213,17 @@ def add_spec_slide(out, spec, anchor=None):
             if c['kind'] in ('bar', 'barline'): se.format.fill.solid(); se.format.fill.fore_color.rgb = rgb(col)
             else:
                 se.format.line.color.rgb = rgb(col); se.format.line.width = Pt(2.25); se.smooth = False; se.marker.format.fill.solid(); se.marker.format.fill.fore_color.rgb = rgb(col)
+        if c.get('point_colors'):          # bars coloured by band, like the dashboard chart
+            se0 = ch.plots[0].series[0]
+            for i_, col_ in enumerate(c['point_colors']):
+                pt_ = se0.points[i_]; pt_.format.fill.solid(); pt_.format.fill.fore_color.rgb = rgb(col_); pt_.format.line.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+        if c.get('labels'):
+            from pptx.enum.chart import XL_LABEL_POSITION
+            se0 = ch.plots[0].series[0]
+            for i_, lab_ in enumerate(c['labels']):
+                if not lab_: continue
+                dl_ = se0.points[i_].data_label; dl_.text_frame.text = lab_; dl_.position = XL_LABEL_POSITION.OUTSIDE_END
+                for r_ in dl_.text_frame.paragraphs[0].runs: r_.font.size = Pt(11); r_.font.bold = True; r_.font.color.rgb = RGBColor(0x22, 0x22, 0x22)
         if c['kind'] == 'line' and len(ch.plots[0].series) > 1 and c['series'][-1][0].lower().startswith(('standard', 'target')): ch.plots[0].series[-1].marker.style = None
         if c['kind'] == 'line':
             from lxml import etree
@@ -209,7 +242,23 @@ def add_spec_slide(out, spec, anchor=None):
             fl_, co_, rf_ = t.get('fills', {}), t.get('colors', {}), t.get('row_fill', {})
             kw = dict(fill_fn=lambda r, c, v: rgb(fl_[(r, c)]) if (r, c) in fl_ else (rgb(rf_[r]) if r in rf_ else (RGBColor(0xFF, 0xFF, 0xFF) if c == 0 else None)),
                       color_fn=lambda r, c, v: rgb(co_[(r, c)]) if (r, c) in co_ else (RGBColor(0x1F, 0x2D, 0xE0) if c > 0 and v != '' else None))
+        if t.get('cells'):         # per-cell colours [[row, col, fillhex, texthex], ...] (band-coloured pond table)
+            cm_ = {(r_, c_): (f_, k_) for r_, c_, f_, k_ in t['cells']}
+            kw = dict(fill_fn=lambda r, c, v: rgb(cm_[(r, c)][0]) if (r, c) in cm_ and cm_[(r, c)][0] else None, color_fn=lambda r, c, v: rgb(cm_[(r, c)][1]) if (r, c) in cm_ and cm_[(r, c)][1] else None)
         deck.table(s, box, t['head'], t['rows'], t['widths'], deck.BLUE_DARK, font=font, **kw); y += 0.047 * (len(t['rows']) + 1) * (1.2 if t.get('excel') else 1) + 0.02
+    if spec.get('key'):        # colour key under the chart: [(text, hex), ...]
+        kb = s.shapes.add_textbox(Emu(int(W * 0.04)), Emu(int(H * (y - 0.01))), Emu(int(W * 0.92)), Emu(int(H * 0.04))); pk = kb.text_frame.paragraphs[0]
+        for txt_, col_ in spec['key']:
+            r_ = pk.add_run(); r_.text = '■ '; r_.font.size = Pt(12); r_.font.color.rgb = rgb(col_); r2_ = pk.add_run(); r2_.text = txt_ + '     '; r2_.font.size = Pt(11); r2_.font.name = 'Calibri'; r2_.font.color.rgb = RGBColor(0x26, 0x26, 0x26)
+        y += 0.045
+    if spec.get('act'):        # corrective-action box like the dashboard's (pale red, red left edge)
+        from pptx.enum.shapes import MSO_SHAPE
+        ab = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Emu(int(W * 0.04)), Emu(int(H * y)), Emu(int(W * 0.92)), Emu(int(H * 0.06))); ab.fill.solid(); ab.fill.fore_color.rgb = rgb('FFF3F3'); ab.line.fill.background(); ab.shadow.inherit = False
+        eb = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Emu(int(W * 0.04)), Emu(int(H * y)), Emu(int(W * 0.005)), Emu(int(H * 0.06))); eb.fill.solid(); eb.fill.fore_color.rgb = rgb('D7263D'); eb.line.fill.background(); eb.shadow.inherit = False
+        tf_ = ab.text_frame; tf_.word_wrap = True; tf_.margin_left = Emu(int(W * 0.015)); tf_.vertical_anchor = MSO_ANCHOR.MIDDLE; pa_ = tf_.paragraphs[0]; pa_.alignment = PP_ALIGN.LEFT
+        r_ = pa_.add_run(); r_.text = 'Corrective action: '; r_.font.bold = True; r_.font.size = Pt(14); r_.font.name = 'Calibri'; r_.font.color.rgb = rgb('7A1F1F')
+        r2_ = pa_.add_run(); r2_.text = spec['act']; r2_.font.size = Pt(14); r2_.font.name = 'Calibri'; r2_.font.color.rgb = rgb('7A1F1F')
+        y += 0.075
     lines = [l for l in spec.get('lines') or [] if l]
     if lines:
         box = s.shapes.add_textbox(Emu(int(W * 0.04)), Emu(int(H * min(y, 0.86))), Emu(int(W * 0.92)), Emu(int(H * 0.1))); tf = box.text_frame; tf.word_wrap = True
