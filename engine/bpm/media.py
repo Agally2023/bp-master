@@ -151,7 +151,7 @@ def add_spec_slide(out, spec, anchor=None):
     from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
     from . import deck
     prs = Presentation(out); anchor = (anchor or spec.get('anchor') or '').lower()
-    last = max((i for i, s in enumerate(prs.slides) if anchor and anchor in _texts(s).lower()), default=len(prs.slides) - 1)
+    last = max((i for i, s in enumerate(prs.slides) if anchor and anchor in _texts(s).lower()), default=max(0, len(prs.slides) - 2))   # no anchor slide in this deck: go before the closing (green logo) slide, with a content slide's layout
     s = prs.slides.add_slide(prs.slides[last].slide_layout); title = spec['title']
     if s.shapes.title is not None: s.shapes.title.text = title
     else:
@@ -222,7 +222,7 @@ def add_brood_slide(out, bd, lines, anchor='hapa exchange'):
     from pptx.chart.data import CategoryChartData
     from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
     prs = Presentation(out)
-    last = max((i for i, s in enumerate(prs.slides) if anchor in _texts(s).lower()), default=len(prs.slides) - 1)
+    last = max((i for i, s in enumerate(prs.slides) if anchor in _texts(s).lower()), default=max(0, len(prs.slides) - 2))
     s = prs.slides.add_slide(prs.slides[last].slide_layout)
     title = 'Broodstock Stocking Density and Sex Ratio'
     if s.shapes.title is not None: s.shapes.title.text = title
