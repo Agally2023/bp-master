@@ -68,7 +68,7 @@ def test_days_late_summary_slides_present():
     from pptx import Presentation
     out, w = build(T0, 47); assert not w
     txt = [' '.join(sh.text_frame.text for sh in s.shapes if sh.has_text_frame) for s in Presentation(out).slides]
-    assert any('Days Late Summary: Broodstock' in t for t in txt) and any('Days Late Summary: Nursery' in t for t in txt)
+    assert any('Broodstock Ponds - In days' in t for t in txt) and any('Nursery Ponds - In days' in t for t in txt)
 
 
 def test_statistics_slides_from_payload():
