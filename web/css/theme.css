@@ -609,3 +609,53 @@ body[data-route=present] .fab,body:has(#login:not([hidden])) .fab{display:none}
 #boot::after,.view-busy::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 6px rgba(14,129,46,.42),inset 0 0 14px 1px rgba(46,190,95,.55);animation:edge-pulse 2.6s ease-in-out infinite}
 @keyframes edge-pulse{0%,100%{opacity:.45}50%{opacity:1}}
 :root[data-theme=amoled] #boot::after,:root[data-theme=amoled] .view-busy::after{box-shadow:inset 0 0 90px 6px rgba(46,190,95,.4),inset 0 0 14px 1px rgba(123,229,157,.5)}
+
+/* ---------- glass floating side bar over the Victory Farms cover picture (same photo as the PowerPoint intro) ---------- */
+:root{--spring:cubic-bezier(.34,1.56,.64,1)}
+html{background:var(--bg)} body{background:transparent}
+body::before{content:'';position:fixed;inset:0;z-index:-2;background:url(../assets/vf-cover.jpg) center/cover no-repeat}
+body::after{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 22%,transparent),color-mix(in srgb,var(--bg) 46%,transparent))}
+:root[data-theme=amoled] body::before,:root[data-theme=amoled] body::after{display:none}
+.login{background:linear-gradient(135deg,rgba(7,63,23,.62),rgba(14,129,46,.28)),url(../assets/vf-cover.jpg) center/cover no-repeat}
+:root[data-theme=amoled] .login{background:#000}
+#dtip{position:fixed;z-index:60;pointer-events:none;padding:6px 12px;border-radius:12px;font-size:13px;font-weight:600;color:#0b3a1c;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);box-shadow:0 6px 20px rgba(0,30,15,.25);opacity:0;transform:translateX(-8px) scale(.85);transform-origin:left center;transition:opacity .15s,transform .35s var(--spring);white-space:nowrap}
+#dtip.on{opacity:1;transform:none}
+.navpill{position:absolute;left:8px;right:8px;top:0;height:0;border-radius:18px;background:#fff;box-shadow:0 6px 18px rgba(0,30,15,.3);z-index:0;pointer-events:none;transition:top .65s var(--spring),height .65s var(--spring),opacity .2s;opacity:0}
+.navpill.on{opacity:1}
+.nrip{position:fixed;z-index:60;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;border:2px solid rgba(0,189,240,.85);pointer-events:none;animation:nrip .6s ease-out forwards}
+@keyframes nrip{to{transform:scale(5);opacity:0}}
+@media (min-width:901px){
+  .side{margin:14px 0 14px 14px;position:sticky;top:14px;height:calc(100vh / var(--z,1) - 28px);border-radius:30px;color:#fff;
+    background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.06)),rgba(8,72,40,.46);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);
+    border:1px solid rgba(255,255,255,.4);box-shadow:0 18px 50px rgba(0,30,15,.35),inset 0 1px 0 rgba(255,255,255,.5);transition:width .8s var(--spring),flex-basis .8s var(--spring)}
+  .side .brand{background:transparent;margin:0;padding:18px 14px 8px}
+  .side .brand img{height:34px;max-width:140px;opacity:1;transition:max-width .6s var(--spring),opacity .3s}
+  .side .brand .icon-btn{background:rgba(255,255,255,.9);border-color:transparent;color:var(--vf-green-dk);border-radius:50%;transition:transform .6s var(--spring),background .2s}
+  .side .brand .icon-btn:hover{background:#fff;transform:scale(1.12)}
+  .appname,.side-foot .who,.side-foot #signout{transition:opacity .3s .1s,max-height .5s var(--spring),transform .5s var(--spring)}
+  .appname{border-bottom-color:rgba(255,255,255,.22);max-height:80px;overflow:hidden;white-space:nowrap}
+  nav{position:relative;padding:10px 8px;gap:6px;overflow-x:hidden}
+  nav button{position:relative;z-index:1;overflow:hidden;white-space:nowrap;border-radius:18px;padding:11px 15px;transition:background .2s,color .25s,transform .35s var(--spring)}
+  nav button:hover{background:rgba(255,255,255,.16)}
+  nav button[aria-current=page]{background:transparent;color:var(--vf-green-dk)}
+  nav button svg{transition:transform .18s var(--spring)}
+  nav button .lbl{transition:opacity .3s .12s,transform .55s var(--spring)}
+  nav.dockhov button svg{transform:scale(var(--s,1))}
+  .app:not(.collapsed) nav button:hover{transform:translateX(4px)}
+  .app.collapsed .side{width:var(--side-w-c);flex-basis:var(--side-w-c)}
+  .app.collapsed .side .brand{padding:18px 6px 8px}
+  .app.collapsed .side .brand img{display:block;max-width:0;opacity:0}
+  .app.collapsed nav button{justify-content:flex-start;padding:11px 15px}
+  .app.collapsed nav .lbl{display:inline;opacity:0;transform:translateX(-10px)}
+  .app.collapsed .appname{display:flex;opacity:0;max-height:0;padding-top:0;padding-bottom:0;border-bottom-color:transparent}
+  .app.collapsed .who,.app.collapsed #signout{display:revert;opacity:0;max-height:0;overflow:hidden;padding:0;border-width:0;pointer-events:none}
+  .app.collapsed .side-foot{padding:6px 14px}
+  .top{background:rgba(255,255,255,.74);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom-color:rgba(255,255,255,.5)}
+  :root[data-theme=amoled] .top{background:#000}
+  :root[data-theme=amoled] .side{background:#000;backdrop-filter:none;border:1px solid #16231a;box-shadow:none}
+  :root[data-theme=amoled] .navpill{background:#103a1c}
+  :root[data-theme=amoled] nav button[aria-current=page]{color:#7be59d}
+}
+@media (max-width:900px){.side{background:linear-gradient(180deg,rgba(10,95,34,.92),rgba(7,63,23,.94));backdrop-filter:blur(18px);border-radius:0 26px 26px 0}.navpill{display:none}nav button[aria-current=page]{background:#fff;color:var(--vf-green-dk)}}
+:root[data-motion=reduce] .side,:root[data-motion=reduce] .navpill,:root[data-motion=reduce] nav button,:root[data-motion=reduce] .appname{transition:none!important}
+@media print{body::before,body::after{display:none}}

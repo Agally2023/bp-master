@@ -1,9 +1,9 @@
 // WhatsApp tab: paste a chat, clean it, route every message to its form, review and correct, then import through the normal review card.
-import { h, clear, toast, sha256 } from '../util.js?v=202612301045';
-import { S } from '../state.js?v=202612301045';
-import { db, isDemo } from '../db.js?v=202612301045';
-import { parseChat, anonymise, classify, extract } from '../chatparse.js?v=202612301045';
-import { cardFrom } from './import.js?v=202612301045';
+import { h, clear, toast, sha256 } from '../util.js?v=202612310400';
+import { S } from '../state.js?v=202612310400';
+import { db, isDemo } from '../db.js?v=202612310400';
+import { parseChat, anonymise, classify, extract } from '../chatparse.js?v=202612310400';
+import { cardFrom } from './import.js?v=202612310400';
 
 const entryFields = m => m.fields.filter(f => !f.derived && !f.virtual && f.type !== 'stages');
 const shown = m => { const a = entryFields(m); return [...a.filter(f => f.req), ...a.filter(f => !f.req)].slice(0, 8); };
