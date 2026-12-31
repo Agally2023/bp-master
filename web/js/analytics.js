@@ -1,7 +1,7 @@
-import { S } from './state.js?v=202612311200';
+import { S } from './state.js?v=202612311236';
 // Weekly analytics for the dashboard & report preview. Mirrors engine/bpm/analytics.py.
-import { mean, sum, weekRange } from './util.js?v=202612311200';
-import { MONTHS, dayShort } from './period.js?v=202612311200';
+import { mean, sum, weekRange } from './util.js?v=202612311236';
+import { MONTHS, dayShort } from './period.js?v=202612311236';
 const inWeek = (rows, y, w) => (rows || []).filter(r => r.iso_year === y && r.iso_week === w);
 // Weekly tables that have no rows for the selected week show the latest earlier week that has some (flagged via asOf).
 const lastWk = (rows, y, w) => { rows = rows || []; if (rows.some(r => r.iso_year === y && r.iso_week === w)) return { y, w, stale: false }; const k = y * 1000 + w; const m = Math.max(0, ...rows.map(r => (r.iso_year || 0) * 1000 + (r.iso_week || 0)).filter(v => v < k)); return m ? { y: Math.floor(m / 1000), w: m % 1000, stale: true } : { y, w, stale: false }; };
@@ -350,10 +350,9 @@ export function draftComment(key, a) {
     case 'brood_density': { const bd = a, f = (l, fn, nm) => l ? `${nm} ${fn(l.v)}${bd.thisWeek && l.w === bd.week ? '' : ` (no recounts this week; last recorded week ${l.w})`}` : `${nm}: no recounts recorded`;
       return `Broodstock ${f(bd.lastRatio, v => `${v.toFixed(2)}:1, ${(v / SEX_TARGET * 100).toFixed(0)}% of the 3:1 standard`, 'sex ratio was')}; ${f(bd.lastDensity, v => `${v.toFixed(2)} kg/m2, ${(v / bd.target_density * 100).toFixed(0)}% of the ${bd.target_density} kg/m2 target`, 'mean stocking density was')}.${bd.thisWeek ? ` ${bd.hapas} hapas were recounted this week.` : ''}`; }
     case 'prep_scoring': return a.length ? `${a.length} pond(s) flipped this month were scored; lowest overall: ${a[0].pond} at ${a[0].overall_score == null ? '-' : (a[0].overall_score * 100).toFixed(0) + '%'}.` : 'No ponds were scored this month.';
-    case 'pond_depth': { if (!a.n) return 'No pond depth audit was recorded this week.'; const L = k => a.ponds.filter(p => p.band === k).map(p => p.pond), nm = l => l.length ? ` (${l.join(', ')})` : '';
-      const out = [`${a.cnt.Green} of ${a.n} ponds (${(a.pct.Green * 100).toFixed(0)}%) are in the green band at the ${a.std} m standard depth${nm(L('Green'))}; ${a.cnt.Blue} in the blue band${nm(L('Blue'))}, low urgency for a top-up; ${a.cnt.Red} in the red band${nm(L('Red'))}${a.cnt.Red ? ', top up urgently' : ''}.`];
-      if (a.noGauge.length) out.push(`No gauge in ${a.noGauge.map(p => p.pond).join(', ')}; the band colour was used.`);
-      if (a.wrongGauge.length) out.push(`Gauge positioned wrongly in ${a.wrongGauge.map(p => p.pond).join(', ')}: re-fix the gauge so that its reading matches the band colour.`);
+    case 'pond_depth': { if (!a.n) return 'No pond depth audit was recorded this week.'; const low = a.ponds.filter(q => q.band !== 'Green'), nm = l => l.map(q => q.pond).join(', '), pc = v => Math.round(v * 100) + '%';
+      const out = [`${pc(a.cnt.Green / a.n)} - ${a.std} m (${nm(a.ponds.filter(q => q.band === 'Green')) || 'none'})`, `${pc(low.length / a.n)} - below ${a.std} m${low.length ? ' (' + nm(low) + ')' : ''}`];
+      if (low.length) out.push(`Corrective action: top up ${nm(low)} to ${a.std} m${a.cnt.Red ? ' (red: urgent)' : ''}.`);
       return out.join('\n'); }
     case 'dyke': { const st = a.st; if (!a.cur.length) return 'No dirty hapas were collected this week.';
       const why = a.reasons.map(r => `${r.why} (${r.batches} pond${r.batches > 1 ? 's' : ''})`).join('; ');

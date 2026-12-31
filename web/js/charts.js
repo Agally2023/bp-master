@@ -1,6 +1,6 @@
-import { download } from './util.js?v=202612311200';
-import { S } from './state.js?v=202612311200';
-import { periodWord } from './period.js?v=202612311200';
+import { download } from './util.js?v=202612311236';
+import { S } from './state.js?v=202612311236';
+import { periodWord } from './period.js?v=202612311236';
 // Dependency-free SVG charts in the Victory Farms palette.
 // Bars never use red (red is reserved for targets / non-compliance markers): their own palette, in order
 export const BARPAL = ['#0E812E', '#CB8306', '#00BDF0', '#3B6FD4', '#9B59D0', '#14A3A3'];
@@ -208,21 +208,21 @@ export function violinChart(o0) {
 // Pond depth: % of ponds in each depth class (bars coloured by band) with the normal curve centred on the standard depth, and the Green / Blue / Red zones shaded behind.
 const ncdf = (x, mu, sd) => { const z = (x - mu) / (sd * Math.SQRT2), t = 1 / (1 + 0.3275911 * Math.abs(z)), pl = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))), e = 1 - pl * Math.exp(-z * z); return 0.5 * (1 + (z >= 0 ? e : -e)); };
 export function depthChart(a) {
-  const BAND = { Green: '#0E812E', Blue: '#2F7FD1', Red: '#D7263D' }, ZONE = { Green: 'rgba(14,129,46,.10)', Blue: 'rgba(47,127,209,.12)', Red: 'rgba(215,38,61,.10)' };
+  const BAND = { Green: '#0B8A2E', Blue: '#1769E0', Red: '#E0102B' }, ZONE = { Green: 'rgba(11,138,46,.22)', Blue: 'rgba(23,105,224,.22)', Red: 'rgba(224,16,43,.20)' };
   const cls = a.cls, top = Math.max(...cls.map(c => c.pct), ...cls.map(c => c.exp), 0.05);
   const o = { labels: cls.map(c => c.label), series: [{ name: 'Ponds (%)', values: [...cls.map(c => c.pct * 100)] }], min: 0, max: Math.ceil(top * 10 + 1.5) * 10, fmt: v => Math.round(v) + '%', yTitle: '% of ponds', xTitle: 'Water depth (m)', noRecent: true, w: 560, h: 270 };
   if (grab.on) grab.list.push({ ...o, series: [{ name: 'Ponds (%)', values: cls.map(c => c.pct * 100) }, { name: 'Normal curve (%)', values: cls.map(c => c.exp * 100) }] });
   const c = frame({ ...o, labels: ['1', '2', '3'] }), { svg, m, iw, ih, y } = c, x0 = 0.95, x1 = 1.65, X = d => m.l + (d - x0) / (x1 - x0) * iw, bw = (X(1.1) - X(1.0)) * 0.78;
-  const zone = (lo, hi, b) => { const r = el('rect', { x: X(lo), y: m.t, width: X(hi) - X(lo), height: ih, fill: ZONE[b] }); svg.insertBefore(r, svg.firstChild); svg.append(el('text', { x: (X(lo) + X(hi)) / 2, y: m.t + 12, 'text-anchor': 'middle', fill: BAND[b], 'font-weight': 700, 'font-size': 11 }, b === 'Green' ? 'GREEN: standard' : b === 'Blue' ? 'BLUE: low urgency' : 'RED: top up now')); };
+  const zone = (lo, hi, b) => { const r = el('rect', { x: X(lo), y: m.t, width: X(hi) - X(lo), height: ih, fill: ZONE[b] }); svg.insertBefore(r, svg.firstChild); svg.append(el('text', { x: (X(lo) + X(hi)) / 2, y: m.t + 12, 'text-anchor': 'middle', fill: BAND[b], 'font-weight': 700, 'font-size': 11 }, b === 'Green' ? '1.4 m' : b === 'Blue' ? '1.3 m' : 'below 1.3 m')); };
   zone(x0, 1.25, 'Red'); zone(1.25, 1.35, 'Blue'); zone(1.35, x1, 'Green');
   cls.forEach(k => { const cx = X(k.c), v = k.pct * 100; svg.append(el('text', { x: cx, y: c.H - m.b + 15, 'text-anchor': 'middle', fill: '#444' }, k.label.replace(' or less', '−').replace(' or more', '+')));
-    if (!v) return; const r = el('rect', { x: cx - bw / 2, y: y(v), width: bw, height: y(0) - y(v), fill: BAND[k.band], rx: 3, opacity: 0.92 }); r.append(el('title', {}, `${k.label} m: ${k.n} pond(s), ${v.toFixed(0)}%`)); svg.append(r);
+    if (!v) return; const r = el('rect', { x: cx - bw / 2, y: y(v), width: bw, height: y(0) - y(v), fill: BAND[k.band], stroke: '#fff', 'stroke-width': 1.5, rx: 3 }); r.append(el('title', {}, `${k.label} m: ${k.n} pond(s), ${v.toFixed(0)}%`)); svg.append(r);
     svg.append(el('text', { x: cx, y: y(v) - 5, 'text-anchor': 'middle', fill: '#222', 'font-weight': 700 }, `${v.toFixed(0)}% (${k.n})`)); });
   let d = ''; for (let i = 0; i <= 120; i++) { const t = x0 + (x1 - x0) * i / 120, v = (ncdf(t + 0.05, a.std, a.sd) - ncdf(t - 0.05, a.std, a.sd)) * 100;; d += `${i ? 'L' : 'M'}${X(t).toFixed(1)},${y(Math.min(v, c.hi)).toFixed(1)}`; }
   svg.append(el('path', { d, fill: 'none', stroke: '#222', 'stroke-width': 2.4, 'stroke-linejoin': 'round' }));
-  svg.append(el('line', { x1: X(a.std), x2: X(a.std), y1: m.t + 16, y2: y(0), stroke: '#222', 'stroke-dasharray': '4 4', 'stroke-width': 1.2 }), el('text', { x: X(a.std) + 4, y: m.t + 28, fill: '#222', 'font-size': 10 }, `standard ${a.std} m`));
+  svg.append(el('line', { x1: X(a.std), x2: X(a.std), y1: m.t + 16, y2: y(0), stroke: '#222', 'stroke-dasharray': '4 4', 'stroke-width': 1.2 }), el('text', { x: X(a.std) + 4, y: m.t + 28, fill: '#222', 'font-size': 10 }, `${a.std} m`));
   if (a.mean != null) svg.append(el('line', { x1: X(a.mean), x2: X(a.mean), y1: y(0), y2: y(0) - 14, stroke: '#CB8306', 'stroke-width': 3 }), el('text', { x: X(a.mean), y: y(0) - 17, 'text-anchor': 'middle', fill: '#CB8306', 'font-size': 10, 'font-weight': 700 }, `mean ${a.mean.toFixed(2)} m`));
   const wrap = document.createElement('div'); wrap.className = 'chartbox'; const lg = document.createElement('div'); lg.className = 'legend';
-  for (const [t, col] of [['Green band: 1.4 m or more', BAND.Green], ['Blue band: 1.3 m', BAND.Blue], ['Red band: below 1.3 m', BAND.Red], ['Normal curve about 1.4 m', '#222']]) { const sp = document.createElement('span'), sw = document.createElement('i'); sw.style.background = col; sp.append(sw, t); lg.append(sp); }
+  for (const [t, col] of [['1.4 m', BAND.Green], ['1.3 m', BAND.Blue], ['Below 1.3 m', BAND.Red], ['Normal curve', '#222']]) { const sp = document.createElement('span'), sw = document.createElement('i'); sw.style.background = col; sp.append(sw, t); lg.append(sp); }
   wrap.append(svg, lg); return wrap;
 }

@@ -1,7 +1,7 @@
-import { h, pct } from '../util.js?v=202612311200';
-import { lineChart, barChart, depthChart } from '../charts.js?v=202612311200';
-import { table, kpi, card, noData } from './common.js?v=202612311200';
-import * as A from '../analytics.js?v=202612311200';
+import { h, pct } from '../util.js?v=202612311236';
+import { lineChart, barChart, depthChart } from '../charts.js?v=202612311236';
+import { table, kpi, card, noData } from './common.js?v=202612311236';
+import * as A from '../analytics.js?v=202612311236';
 // Blocks shared by the dashboard and the report preview.
 const chunks = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const has = a => (a || []).some(v => v != null);
@@ -109,18 +109,16 @@ export function dykeBlocks(a) {
 
 // Pond depth audit: highlight tiles, the bell-curve chart (normal curve about the 1.4 m standard), a pond table coloured by band, and the trend of ponds at standard depth
 export function depthBlocks(a) {
-  const has = a.n > 0, nm = l => l.length ? l.map(p => p.pond).join(', ') : '', pc0 = v => v == null ? '–' : (v * 100).toFixed(0) + '%';
-  const kp = has ? h('div', { class: 'kpis' },
-    kpi('Pond depth: green band (standard ' + a.std + ' m)', pc0(a.pct.Green), { cls: 'hl-green', note: `${a.cnt.Green} of ${a.n} ponds · no top-up needed` }),
-    kpi('Pond depth: blue band (1.3 m)', pc0(a.pct.Blue), { cls: 'hl-blue', note: a.cnt.Blue ? `${nm(a.ponds.filter(p => p.band === 'Blue'))} · low urgency` : 'none' }),
-    kpi('Pond depth: red band (below 1.3 m)', String(a.cnt.Red), { cls: a.cnt.Red ? 'hl-red' : 'hl-green', note: a.cnt.Red ? `top up now: ${nm(a.high)}` : 'no pond needs an urgent top-up', good: a.cnt.Red === 0 }),
-    kpi('Pond depth: average gauge reading', a.mean == null ? '–' : a.mean.toFixed(2) + ' m', { cls: 'hl-gold', note: `standard ${a.std} m · spread ±${a.sd.toFixed(2)} m` }),
-    kpi('Pond depth: gauge problems', String(a.noGauge.length + a.wrongGauge.filter(p => !p.nogauge).length), { cls: a.noGauge.length || a.wrongGauge.length ? 'hl-amber' : 'hl-green', note: [a.noGauge.length ? `no gauge: ${nm(a.noGauge)}` : '', a.wrongGauge.filter(p => !p.nogauge).length ? `wrong position: ${nm(a.wrongGauge.filter(p => !p.nogauge))}` : ''].filter(Boolean).join(' · ') || 'all gauges in order', good: !a.noGauge.length && !a.wrongGauge.length })) : null;
+  const has = a.n > 0, pc0 = v => (v * 100).toFixed(0) + '%', low = a.ponds.filter(p => p.band !== 'Green'), below = a.n - a.cnt.Green, red = a.cnt.Red > 0;
+  const kp = has ? h('div', { class: 'kpis' }, h('div', { class: 'kpi hl-depth ' + (red ? 'hl-red' : below ? 'hl-blue' : 'hl-green') },
+    h('div', { class: 'dline g' }, h('b', {}, pc0(a.cnt.Green / a.n)), ' – ' + a.std + ' m'),
+    h('div', { class: 'dline ' + (red ? 'r' : 'b') }, h('b', {}, pc0(below / a.n)), ' – below ' + a.std + ' m'),
+    h('div', { class: 'l' }, 'Pond depth'))) : null;
   const bandCls = { Green: 'good', Blue: 'bandblue', Red: 'poor' };
-  const tab = has ? table(['Pond', 'Gauge reading (m)', 'Band', 'Top-up urgency', 'Remark'], a.ponds.map(p => [p.pond, p.gauge == null ? 'No gauge' : p.gauge.toFixed(1), { v: p.band, cls: bandCls[p.band] }, { v: p.urgency, cls: bandCls[p.band] }, [p.issue, p.mismatch ? `gauge shows ${A.depthBand(p.gauge)}, band recorded differently` : '', p.why].filter(Boolean).join('; ') || '–']), { num: [1] }) : null;
+  const tab = has ? table(['Pond', 'Gauge reading (m)', 'Band', 'Top-up urgency'], a.ponds.map(p => [p.pond, p.gauge == null ? 'No gauge' : p.gauge.toFixed(1), { v: p.band, cls: bandCls[p.band] }, { v: p.urgency, cls: bandCls[p.band] }]), { num: [1] }) : null;
   const tr = a.greenTrend.filter(v => v != null).length > 1 ? lineChart({ labels: a.trendLabels, series: [{ name: 'Ponds at standard depth (green)', values: a.greenTrend }], xTitle: 'Week', yTitle: 'Ponds at standard depth (%)', min: 0, max: 1, fmt: v => (v * 100).toFixed(0) + '%', valueLabels: true, joinGaps: true }) : null;
-  return [card('Pond depth audit: distribution of water depth against the normal curve', has ? h('div', {}, kp, depthChart(a)) : noData('No pond depth audit recorded yet'),
-      h('div', { class: 'note' }, has ? `${a.n} ponds audited${a.week ? ' (week ' + a.week + ')' : ''}. Bars are the % of ponds at each depth; the black curve is the normal distribution centred on the ${a.std} m standard (spread ${a.sd.toFixed(2)} m). Green = ${a.std} m, no top-up; blue = 1.3 m, low urgency; red = below 1.3 m, high urgency. A pond without a gauge is placed by its band colour.` : '')),
+  const act = low.length ? h('div', { class: 'note depthact' }, h('b', {}, 'Corrective action: '), `top up ${low.map(p => p.pond).join(', ')} to ${a.std} m` + (red ? ' (red: urgent).' : '.')) : null;
+  return [card('Pond depth audit', has ? h('div', {}, kp, depthChart(a)) : noData('No pond depth audit recorded yet'), act),
     has ? card('Pond depth by pond', tab) : null,
     tr ? card('Ponds at standard depth, by week', tr) : null];
 }

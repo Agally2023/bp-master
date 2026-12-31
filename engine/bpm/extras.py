@@ -141,15 +141,13 @@ def pond_depth(rows, year, week):
     cs = [1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6]; lab = ['1.0 or less', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6 or more']
     obs = [100.0 * sum(1 for p in P if min(6, max(0, round((p['d'] - 1.0) * 10))) == i) / n for i in range(7)]
     exp = [100.0 * ((1 if i == 6 else cdf(c + 0.05)) - (0 if i == 0 else cdf(c - 0.05))) for i, c in enumerate(cs)]
-    nm = lambda b: ', '.join(p['pond'] for p in P if p['band'] == b)
-    ln = [f"{cnt['Green']} of {n} ponds ({cnt['Green'] / n:.0%}) are in the green band at the 1.4 m standard depth ({nm('Green') or 'none'}); {cnt['Blue']} in the blue band ({nm('Blue') or 'none'}), low urgency for a top-up; {cnt['Red']} in the red band ({nm('Red') or 'none'})" + (', top up urgently.' if cnt['Red'] else '.')]
+    low = [p['pond'] for p in P if p['band'] != 'Green']; green = [p['pond'] for p in P if p['band'] == 'Green']
+    ln = [f"{cnt['Green'] / n:.0%} - 1.4 m ({', '.join(green) or 'none'})", f"{len(low) / n:.0%} - below 1.4 m" + (f" ({', '.join(low)})" if low else '')]
+    if low: ln.append(f"Corrective action: top up {', '.join(low)} to 1.4 m" + (' (red: urgent).' if cnt['Red'] else '.'))
     ng = [p['pond'] for p in P if p['nog']]; wr = [p['pond'] for p in P if p['wrong'] and not p['nog']]
-    if ng: ln.append(f"No gauge in {', '.join(ng)}; the band colour was used.")
-    if wr: ln.append(f"Gauge positioned wrongly in {', '.join(wr)}: re-fix the gauge so that its reading matches the band colour.")
     ln.append('[Add comment]')
     ch = [dict(kind='barline', cats=lab, series=[('Ponds at this depth (%)', obs, GREEN)], line=('Normal curve about 1.4 m (%)', exp, RED), fmt='0', y='% of ponds', x='Water depth (m)', h=0.34, min=0)]
-    tiles = [dict(head=['Green band (1.4 m)', 'Blue band (1.3 m)', 'Red band (below 1.3 m)', 'Average gauge reading', 'Gauge problems'],
-                  rows=[[f"{cnt['Green'] / n:.0%} ({cnt['Green']} of {n})", f"{cnt['Blue'] / n:.0%} ({cnt['Blue']})", f"{cnt['Red']} pond(s)" if cnt['Red'] else 'None', f"{mean:.2f} m" if mean is not None else '-', f"{len(ng) + len(wr)}"]], widths=[22, 20, 22, 20, 16])]
+    tiles = [dict(head=['1.4 m', 'Below 1.4 m'], rows=[[f"{cnt['Green'] / n:.0%}", f"{len(low) / n:.0%}"]], widths=[50, 50])]
     return dict(title='Pond Depth Audit: Water Level Bands', anchor='hapa exchange', charts=ch, tables=tiles, lines=ln)
 
 def sr_feed(rows, year, week):
